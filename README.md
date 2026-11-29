@@ -55,6 +55,7 @@ In Neon Console, open the database branch and choose **Connect**. This repositor
 | `JWT_REFRESH_TOKEN_TTL_DAYS` | `7` | Rotating refresh-token lifetime (7 days); accepted range is 1–90 days. |
 | `PORT` | `3000` | API listen port. |
 | `TZ` | `UTC` | Timestamp handling; persisted timestamps use UTC and are converted at API/UI boundaries. |
+| `SHOWTIME_TURNOVER_MINUTES` | `15` | Minimum interval between screenings in the same room, from 0 to 1440 minutes. |
 | `RESERVATION_HOLD_MINUTES` | `5` | Active seat-hold duration. |
 | `PAYMENT_RECONCILIATION_TIMEOUT_MINUTES` | `30` | Deadline before an unresolved payment requires manual reconciliation, per ADR-003. |
 | `TMDB_API_READ_ACCESS_TOKEN` | optional | Backend-only TMDB read token for admin movie search/import. Leave blank to disable TMDB; never expose it to the browser. |

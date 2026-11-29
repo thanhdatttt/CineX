@@ -1,6 +1,7 @@
 export interface AppConfig {
   databaseUrl: string;
   port: number;
+  showtimeTurnoverMinutes: number;
   reservationHoldMinutes: number;
   paymentReconciliationTimeoutMinutes: number;
   jwtSecret: string;
@@ -19,6 +20,29 @@ function positiveInteger(
     throw new Error(`${name} must be a positive integer.`);
   }
   return parsed;
+}
+
+function nonNegativeInteger(
+  name: string,
+  value: string | undefined,
+  fallback: number,
+): number {
+  if (value === undefined || value.trim() === '') return fallback;
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > 1440) {
+    throw new Error(`${name} must be an integer between 0 and 1440.`);
+  }
+  return parsed;
+}
+
+export function showtimeTurnoverMinutes(
+  env: NodeJS.ProcessEnv = process.env,
+): number {
+  return nonNegativeInteger(
+    'SHOWTIME_TURNOVER_MINUTES',
+    env.SHOWTIME_TURNOVER_MINUTES,
+    15,
+  );
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -71,6 +95,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   return {
     databaseUrl,
+    showtimeTurnoverMinutes: showtimeTurnoverMinutes(env),
     port: positiveInteger('PORT', env.PORT, 3000),
     reservationHoldMinutes: positiveInteger(
       'RESERVATION_HOLD_MINUTES',

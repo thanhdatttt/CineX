@@ -11,3 +11,5 @@
 **Implementation steps.** Require authenticated owner and idempotency key; reject duplicate IDs; in a short transaction lock inventory in ascending ID order; revalidate showtime/membership/state and server price; claim and persist reservation/items/result atomically.
 
 **Acceptance criteria.** Unavailable seat causes full rollback; same seat cannot have two active owners; cross-room/unknown seats fail; price and expiry come from server/database; concurrent identical retries replay one result.
+
+**M1-T05 acceptance coverage.** Lock the showtime before locking inventory and recheck that it is scheduled and has not started. Add PostgreSQL HTTP tests proving that requests to hold seats in cancelled or started showtimes return `409 SHOWTIME_CLOSED` and leave inventory unchanged.

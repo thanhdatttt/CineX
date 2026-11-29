@@ -1,0 +1,216 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { PaginationQueryDto } from '../common/request-validation';
+import { showtimeTurnoverMinutes } from '../config';
+import { PrismaService } from '../database/prisma.service';
+import { Prisma } from '../generated/prisma/client';
+import {
+  InventoryStatus,
+  RecordStatus,
+  ShowtimeStatus,
+} from '../generated/prisma/enums';
+import type { CreateShowtimeDto, UpdateShowtimeDto } from './showtime.dto';
+
+@Injectable()
+export class ShowtimesService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async list({ page, limit }: PaginationQueryDto) {
+    const [data, total] = await this.prisma.$transaction([
+      this.prisma.showtime.findMany({
+        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.showtime.count(),
+    ]);
+    return {
+      data,
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async create(input: CreateShowtimeDto) {
+    const startsAt = parseInstant(input.startsAt);
+    const endsAt = parseInstant(input.endsAt);
+    validateTime(startsAt, endsAt);
+    return this.prisma.$transaction(async (tx) => {
+      await lockRoom(tx, input.roomId);
+      const room = await tx.cinemaRoom.findUnique({
+        where: { id: input.roomId },
+        include: { cinema: true },
+      });
+      if (!room || room.cinemaId !== input.cinemaId)
+        throw new NotFoundException('Room not found in this cinema.');
+      if (
+        room.status !== RecordStatus.ACTIVE ||
+        room.cinema.status !== RecordStatus.ACTIVE
+      )
+        throw new ConflictException('Cinema and room must be active.');
+      await requireMovie(tx, input.movieId);
+      await checkOverlap(tx, input.roomId, startsAt, endsAt);
+      const seats = await tx.seat.findMany({
+        where: { roomId: input.roomId, isEnabled: true },
+        orderBy: { id: 'asc' },
+      });
+      if (seats.length === 0)
+        throw new ConflictException('Room has no eligible seats.');
+      const data = await tx.showtime.create({
+        data: {
+          movieId: input.movieId,
+          roomId: input.roomId,
+          startsAt,
+          endsAt,
+        },
+      });
+      await tx.showtimeSeat.createMany({
+        data: seats.map((seat) => ({
+          showtimeId: data.id,
+          seatId: seat.id,
+          priceMinor: input.prices[seat.seatType],
+        })),
+      });
+      return { data };
+    });
+  }
+
+  async update(id: string, input: UpdateShowtimeDto) {
+    return this.change(id, input, false);
+  }
+
+  async cancel(id: string) {
+    return this.change(id, {}, true);
+  }
+
+  private async change(id: string, input: UpdateShowtimeDto, cancel: boolean) {
+    return this.prisma.$transaction(async (tx) => {
+      const initial = await tx.showtime.findUnique({
+        where: { id },
+        select: { roomId: true },
+      });
+      if (!initial) throw new NotFoundException('Showtime not found.');
+      await lockRoom(tx, initial.roomId);
+      const [locked] = await tx.$queryRaw<
+        { id: string }[]
+      >`SELECT id FROM showtimes WHERE id = ${id}::uuid FOR UPDATE`;
+      if (!locked) throw new NotFoundException('Showtime not found.');
+      const showtime = await tx.showtime.findUniqueOrThrow({ where: { id } });
+      if (
+        showtime.status !== ShowtimeStatus.SCHEDULED ||
+        showtime.startsAt <= new Date()
+      )
+        throw new ConflictException('Showtime is closed.');
+      const startsAt =
+        input.startsAt === undefined
+          ? showtime.startsAt
+          : parseInstant(input.startsAt);
+      const endsAt =
+        input.endsAt === undefined
+          ? showtime.endsAt
+          : parseInstant(input.endsAt);
+      validateTime(startsAt, endsAt);
+      const scheduleChanged =
+        startsAt.getTime() !== showtime.startsAt.getTime() ||
+        endsAt.getTime() !== showtime.endsAt.getTime() ||
+        (input.movieId !== undefined && input.movieId !== showtime.movieId);
+      if (cancel || scheduleChanged) {
+        await tx.$queryRaw`SELECT id FROM showtime_seats WHERE showtime_id = ${id}::uuid ORDER BY id FOR UPDATE`;
+        const occupied = await tx.showtimeSeat.count({
+          where: {
+            showtimeId: id,
+            status: { in: [InventoryStatus.HELD, InventoryStatus.BOOKED] },
+          },
+        });
+        if (occupied)
+          throw new ConflictException('Showtime has held or booked seats.');
+      }
+      if (input.movieId !== undefined) await requireMovie(tx, input.movieId);
+      if (scheduleChanged)
+        await checkOverlap(tx, showtime.roomId, startsAt, endsAt, id);
+      if (input.prices) {
+        const seats = await tx.showtimeSeat.findMany({
+          where: { showtimeId: id, status: InventoryStatus.AVAILABLE },
+          orderBy: { id: 'asc' },
+          include: { seat: true },
+        });
+        for (const seat of seats) {
+          await tx.showtimeSeat.updateMany({
+            where: { id: seat.id, status: InventoryStatus.AVAILABLE },
+            data: { priceMinor: input.prices[seat.seat.seatType] },
+          });
+        }
+      }
+      const data = await tx.showtime.update({
+        where: { id },
+        data: {
+          movieId: input.movieId,
+          startsAt,
+          endsAt,
+          ...(cancel ? { status: ShowtimeStatus.CANCELLED } : {}),
+        },
+      });
+      return { data };
+    });
+  }
+}
+
+async function lockRoom(tx: Prisma.TransactionClient, roomId: string) {
+  const rows = await tx.$queryRaw<
+    { id: string }[]
+  >`SELECT id FROM cinema_rooms WHERE id = ${roomId}::uuid FOR NO KEY UPDATE`;
+  if (!rows.length) throw new NotFoundException('Room not found.');
+}
+
+async function requireMovie(tx: Prisma.TransactionClient, movieId: string) {
+  if (
+    !(await tx.movie.findUnique({
+      where: { id: movieId },
+      select: { id: true },
+    }))
+  )
+    throw new NotFoundException('Movie not found.');
+}
+
+async function checkOverlap(
+  tx: Prisma.TransactionClient,
+  roomId: string,
+  startsAt: Date,
+  endsAt: Date,
+  excludeId?: string,
+) {
+  const buffer = showtimeTurnoverMinutes() * 60_000;
+  const conflict = await tx.showtime.findFirst({
+    where: {
+      roomId,
+      status: { not: ShowtimeStatus.CANCELLED },
+      ...(excludeId ? { id: { not: excludeId } } : {}),
+      startsAt: { lt: new Date(endsAt.getTime() + buffer) },
+      endsAt: { gt: new Date(startsAt.getTime() - buffer) },
+    },
+    select: { id: true },
+  });
+  if (conflict)
+    throw new ConflictException(
+      'Showtime overlaps another screening or its turnover interval.',
+    );
+}
+
+function parseInstant(value: string) {
+  if (!/(?:Z|[+-]\d{2}:\d{2})$/i.test(value))
+    throw new BadRequestException('Showtime timestamps require a UTC offset.');
+  const instant = new Date(value);
+  if (Number.isNaN(instant.getTime()))
+    throw new BadRequestException('Invalid showtime timestamp.');
+  return instant;
+}
+
+function validateTime(startsAt: Date, endsAt: Date) {
+  if (endsAt <= startsAt)
+    throw new BadRequestException('Showtime end must be after its start.');
+  if (startsAt <= new Date())
+    throw new BadRequestException('Showtime start must be in the future.');
+}

@@ -458,6 +458,88 @@ paths:
         '403': *forbidden
         '404': *notFound
         '409': { $ref: '#/components/responses/RoomConflict' }
+  /admin/showtimes:
+    get:
+      summary: List showtimes (admin)
+      description: Sorts by start time, then by ID.
+      security: *bearer
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated showtimes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Showtime' }
+                  meta:
+                    type: object
+                    required: [page, limit, total, totalPages]
+                    properties:
+                      page: { type: integer, minimum: 1 }
+                      limit: { type: integer, minimum: 1 }
+                      total: { type: integer, minimum: 0 }
+                      totalPages: { type: integer, minimum: 0 }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+    post:
+      summary: Create a showtime and its seat inventory (admin)
+      security: *bearer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateShowtime' }
+      responses:
+        '201': { $ref: '#/components/responses/ShowtimeResult' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
+        '409': { $ref: '#/components/responses/ShowtimeConflict' }
+        '413': *tooLarge
+        '415': *unsupported
+  /admin/showtimes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      summary: Update a showtime or its available seat prices (admin)
+      security: *bearer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateShowtime' }
+      responses:
+        '200': { $ref: '#/components/responses/ShowtimeResult' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
+        '409': { $ref: '#/components/responses/ShowtimeConflict' }
+        '413': *tooLarge
+        '415': *unsupported
+  /admin/showtimes/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Cancel a future showtime with no held or booked seats (admin)
+      description: Retains inventory and historical records.
+      security: *bearer
+      responses:
+        '201': { $ref: '#/components/responses/ShowtimeResult' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
+        '409': { $ref: '#/components/responses/ShowtimeConflict' }
 components:
   securitySchemes:
     bearerAuth:
@@ -495,6 +577,48 @@ components:
       required: true
       schema: *id
   schemas:
+    Showtime:
+      type: object
+      required: [id, movieId, roomId, startsAt, endsAt, status, createdAt, updatedAt]
+      properties:
+        id: *id
+        movieId: *id
+        roomId: *id
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        status: { type: string, enum: [SCHEDULED, CANCELLED, COMPLETED] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CreateShowtime:
+      type: object
+      additionalProperties: false
+      required: [cinemaId, roomId, movieId, startsAt, endsAt, prices]
+      properties:
+        cinemaId: *id
+        roomId: *id
+        movieId: *id
+        startsAt: &showtimeStart { type: string, format: date-time, description: Future instant with an explicit UTC offset. }
+        endsAt: &showtimeEnd { type: string, format: date-time, description: Instant after startsAt with an explicit UTC offset. }
+        prices: &showtimePrices { $ref: '#/components/schemas/ShowtimeSeatPrices' }
+    UpdateShowtime:
+      type: object
+      additionalProperties: false
+      description: Held and booked seats block movie and time changes. Price updates affect available seats only.
+      properties:
+        movieId: *id
+        startsAt: *showtimeStart
+        endsAt: *showtimeEnd
+        prices: *showtimePrices
+    ShowtimeSeatPrices:
+      type: object
+      additionalProperties: false
+      description: Prices in integer VND đồng by seat type.
+      required: [STANDARD, VIP, COUPLE]
+      properties:
+        STANDARD: &showtimePrice { type: integer, minimum: 0, maximum: 2147483647 }
+        VIP: *showtimePrice
+        COUPLE: *showtimePrice
+      example: { STANDARD: 50000, VIP: 80000, COUPLE: 100000 }
     CreateRoom:
       type: object
       additionalProperties: false
@@ -621,5 +745,18 @@ components:
       content: *errorContent
     RoomConflict:
       description: Layout is immutable (ROOM_LAYOUT_LOCKED), room has seats or showtimes (ROOM_IN_USE), or label/name already exists (CONFLICT)
+      headers: *requestIdHeader
+      content: *errorContent
+    ShowtimeResult:
+      description: Showtime record
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/Showtime' }
+    ShowtimeConflict:
+      description: Showtime is closed, overlaps another screening or its turnover interval, has held or booked seats, or the cinema or room cannot host it (CONFLICT).
       headers: *requestIdHeader
       content: *errorContent
