@@ -28,10 +28,13 @@ describe('AppController (e2e)', () => {
     refreshToken: { create: jest.fn(({ data }) => saveRefreshToken(data)) },
     $transaction: jest.fn((callback) =>
       callback({
+        $queryRaw: () => [{ lock: '' }],
         refreshToken: {
           findUnique: ({ where }) => {
-            const record = refreshRecords.find(
-              (item) => item.tokenHash === where.tokenHash,
+            const record = refreshRecords.find((item) =>
+              where.id
+                ? item.id === where.id
+                : item.tokenHash === where.tokenHash,
             );
             return record ? { ...record, user: storedUser } : null;
           },
@@ -52,6 +55,11 @@ describe('AppController (e2e)', () => {
     ),
     user: {
       create: jest.fn(({ data }) => {
+        if (storedUser?.normalizedEmail === data.normalizedEmail) {
+          throw Object.assign(new Error('Unique constraint'), {
+            code: 'P2002',
+          });
+        }
         const user = {
           id: customerId,
           status: 'ACTIVE',
@@ -128,21 +136,25 @@ describe('AppController (e2e)', () => {
       })
       .expect(400);
 
-    const response = await request(app.getHttpServer())
-      .post('/auth/register')
+    for (const [email, password] of [
+      ['alice@example.com', 'correct horse battery staple'],
+      ['ALICE@example.com', 'different valid password'],
+    ]) {
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({ email, password })
+        .expect(202, { accepted: true });
+    }
+    expect(storedUser?.role).toBe('CUSTOMER');
+    expect(storedUser?.passwordHash).not.toBe('correct horse battery staple');
+    expect(refreshRecords).toHaveLength(0);
+    await request(app.getHttpServer())
+      .post('/auth/login')
       .send({
         email: 'alice@example.com',
         password: 'correct horse battery staple',
       })
-      .expect(201);
-
-    expect(response.body.user).toEqual({
-      id: customerId,
-      email: 'alice@example.com',
-      role: 'CUSTOMER',
-    });
-    expect(response.body).not.toHaveProperty('passwordHash');
-    expect(storedUser?.passwordHash).not.toBe('correct horse battery staple');
+      .expect(200);
   });
 
   it('authenticates requests and returns 403 for forbidden roles', async () => {
@@ -201,14 +213,16 @@ describe('AppController (e2e)', () => {
 
   it('requires an admin for TMDB search, detail, and import', async () => {
     const server = request(app.getHttpServer());
-    const registration = await server
-      .post('/auth/register')
-      .send({
-        email: 'alice@example.com',
-        password: 'correct horse battery staple',
-      })
-      .expect(201);
-    const token = `Bearer ${registration.body.accessToken}`;
+    const credentials = {
+      email: 'alice@example.com',
+      password: 'correct horse battery staple',
+    };
+    await server.post('/auth/register').send(credentials).expect(202);
+    const login = await server
+      .post('/auth/login')
+      .send(credentials)
+      .expect(200);
+    const token = `Bearer ${login.body.accessToken}`;
 
     const tmdbRequests = () => [
       server.get('/admin/tmdb/movies?query=Film'),

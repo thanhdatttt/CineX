@@ -8,5 +8,6 @@ import { ShowtimesService } from './showtimes.service';
   imports: [AuthModule],
   controllers: [ShowtimesController, PublicShowtimesController],
   providers: [ShowtimesService],
+  exports: [ShowtimesService],
 })
 export class ShowtimesModule {}

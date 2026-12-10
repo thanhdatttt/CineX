@@ -9,8 +9,8 @@ info:
     integers must be numbers. Movie and cinema text fields reject NUL characters.
     Bodies use application/json and are limited to
     100 KiB. Operations without a request body accept no fields in the body.
-    No current operation consumes Idempotency-Key. Future reservation and
-    payment contracts will declare it on the operations that require it.
+    Reservation creation requires Idempotency-Key. Future payment contracts
+    will declare the header on the operations that require it.
 paths:
   /:
     get:
@@ -26,16 +26,24 @@ paths:
         '400': *badRequest
   /auth/register:
     post:
-      summary: Register a customer
+      summary: Accept a customer registration
+      description: New and existing emails receive the same acknowledgment. Use login to obtain tokens.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/Register' }
       responses:
-        '201': { description: Customer and issued tokens }
+        '202':
+          description: Registration acknowledged
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accepted]
+                properties:
+                  accepted: { type: boolean, enum: [true] }
         '400': *badRequest
-        '409': &conflict { $ref: '#/components/responses/Conflict' }
         '413': &tooLarge { $ref: '#/components/responses/PayloadTooLarge' }
         '415': &unsupported { $ref: '#/components/responses/UnsupportedMediaType' }
   /auth/login:
@@ -311,7 +319,7 @@ paths:
         '401': *unauthenticated
         '403': *forbidden
         '404': *notFound
-        '409': *conflict
+        '409': { $ref: '#/components/responses/Conflict' }
         '413': *tooLarge
         '415': *unsupported
         '503': *unavailable
@@ -528,6 +536,68 @@ paths:
                   data: { $ref: '#/components/schemas/PublicSeatMap' }
         '400': *badRequest
         '404': *notFound
+  /reservations:
+    post:
+      summary: Atomically hold seats for the authenticated customer
+      description: Replays the original result for the same customer, key and normalized request for seven days.
+      security: *bearer
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: One value with visible ASCII characters, excluding commas.
+          schema: { type: string, minLength: 1, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [showtimeId, seatIds]
+              properties:
+                showtimeId: *id
+                seatIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  uniqueItems: true
+                  items: *id
+      responses:
+        '201':
+          description: New or replayed reservation with authoritative price and expiry
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [id, status, showtimeId, seatIds, expiresAt, price]
+                    properties:
+                      id: *id
+                      status: { type: string, enum: [ACTIVE] }
+                      showtimeId: *id
+                      seatIds: { type: array, items: *id }
+                      expiresAt: { type: string, format: date-time }
+                      price:
+                        type: object
+                        required: [totalMinor, currency]
+                        properties:
+                          totalMinor: { type: integer, minimum: 0, format: int64 }
+                          currency: { type: string, enum: [VND] }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
+        '409':
+          description: SHOWTIME_CLOSED, SEAT_UNAVAILABLE, IDEMPOTENCY_KEY_REUSED, or IDEMPOTENCY_IN_PROGRESS
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '413': *tooLarge
+        '415': *unsupported
   /admin/showtimes:
     get:
       summary: List showtimes (admin)

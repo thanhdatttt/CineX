@@ -13,3 +13,5 @@
 **Acceptance criteria.** Unavailable seat causes full rollback; same seat cannot have two active owners; cross-room/unknown seats fail; price and expiry come from server/database; concurrent identical retries replay one result.
 
 **M1-T05 acceptance coverage.** Lock the showtime before locking inventory and recheck that it is scheduled and has not started. Add PostgreSQL HTTP tests proving that requests to hold seats in cancelled or started showtimes return `409 SHOWTIME_CLOSED` and leave inventory unchanged.
+
+**Acceptance evidence (2026-12-10).** `POST /reservations` accepts one to ten seats and takes the showtime lock before ordered inventory locks. PostgreSQL HTTP coverage verifies closed-showtime rejection, competing holds, all-or-nothing rollback, inventory membership, persisted prices and server expiry, idempotent retries, conditional expiry, and payment-pending protection. See the [API contract](../../architecture/api-design.md#reservation-creation).

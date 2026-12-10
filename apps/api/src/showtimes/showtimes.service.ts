@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { PaginationQueryDto } from '../common/request-validation';
+import { ApiError } from '../common/api-error';
 import { showtimeTurnoverMinutes } from '../config';
 import { PrismaService } from '../database/prisma.service';
 import { Prisma } from '../generated/prisma/client';
@@ -152,6 +153,27 @@ export class ShowtimesService {
     };
   }
 
+  async lockForReservation(tx: Prisma.TransactionClient, id: string) {
+    const [locked] = await tx.$queryRaw<
+      { id: string }[]
+    >`SELECT id FROM showtimes WHERE id = ${id}::uuid FOR UPDATE`;
+    if (!locked) {
+      throw new ApiError(404, 'RESOURCE_NOT_FOUND', 'Showtime not found.');
+    }
+
+    const showtime = await tx.showtime.findUnique({
+      where: { ...publicShowtimeWhere(), id },
+      select: { startsAt: true },
+    });
+    const [clock] = await tx.$queryRaw<{ now: Date }[]>`
+      SELECT clock_timestamp() AS now
+    `;
+    if (!showtime || showtime.startsAt <= clock.now) {
+      throw new ApiError(409, 'SHOWTIME_CLOSED', 'Showtime is closed.');
+    }
+    return { startsAt: showtime.startsAt, now: clock.now };
+  }
+
   async create(input: CreateShowtimeDto) {
     const startsAt = parseInstant(input.startsAt);
     const endsAt = parseInstant(input.endsAt);
@@ -277,11 +299,11 @@ export class ShowtimesService {
 }
 
 function publicShowtimeWhere(
-  now: Date,
+  now?: Date,
   cinemaId?: string,
 ): Prisma.ShowtimeWhereInput {
   return {
-    startsAt: { gt: now },
+    startsAt: now === undefined ? undefined : { gt: now },
     status: ShowtimeStatus.SCHEDULED,
     movie: { status: PublicationStatus.PUBLISHED },
     room: { cinemaId, cinema: { status: RecordStatus.ACTIVE } },
