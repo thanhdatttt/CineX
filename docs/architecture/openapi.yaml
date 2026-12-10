@@ -458,6 +458,76 @@ paths:
         '403': *forbidden
         '404': *notFound
         '409': { $ref: '#/components/responses/RoomConflict' }
+  /cinemas/{id}/showtimes:
+    parameters: *idParameters
+    get:
+      summary: List upcoming public showtimes at an active cinema
+      description: Sorts by start time, then by ID. Returns an empty page when no showtimes match.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: date
+          in: query
+          description: Start date in the cinema's time zone. Omit to include all eligible start dates.
+          schema: { type: string, format: date, pattern: '^(?!0000)\d{4}-\d{2}-\d{2}$' }
+      responses:
+        '200':
+          description: Paginated public showtimes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PublicShowtime' }
+                  meta:
+                    type: object
+                    required: [page, limit, total, totalPages]
+                    properties:
+                      page: { type: integer, minimum: 1 }
+                      limit: { type: integer, minimum: 1, maximum: 100 }
+                      total: { type: integer, minimum: 0 }
+                      totalPages: { type: integer, minimum: 0 }
+        '400': *badRequest
+        '404': *notFound
+  /showtimes/{id}:
+    parameters: *idParameters
+    get:
+      summary: Read an upcoming public showtime
+      responses:
+        '200':
+          description: Public showtime details
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/PublicShowtime' }
+        '400': *badRequest
+        '404': *notFound
+  /showtimes/{id}/seats:
+    parameters: *idParameters
+    get:
+      summary: Read the seat map for an upcoming public showtime
+      description: Inventory snapshot sorted by row label and numeric seat number. Availability may change after the read.
+      responses:
+        '200':
+          description: Showtime seat map with current state and price
+          headers:
+            Cache-Control:
+              schema: { type: string, enum: [no-store] }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/PublicSeatMap' }
+        '400': *badRequest
+        '404': *notFound
   /admin/showtimes:
     get:
       summary: List showtimes (admin)
@@ -577,6 +647,58 @@ components:
       required: true
       schema: *id
   schemas:
+    PublicShowtime:
+      type: object
+      description: A scheduled showtime before its start, for a published movie at an active cinema.
+      additionalProperties: false
+      required: [id, startsAt, endsAt, status, movie, room]
+      properties:
+        id: *id
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        status: { type: string, enum: [SCHEDULED] }
+        movie:
+          type: object
+          additionalProperties: false
+          required: [id, title]
+          properties:
+            id: *id
+            title: { type: string }
+        room:
+          type: object
+          additionalProperties: false
+          required: [id, name, cinema]
+          properties:
+            id: *id
+            name: { type: string }
+            cinema:
+              type: object
+              additionalProperties: false
+              required: [id, name, timezone]
+              properties:
+                id: *id
+                name: { type: string }
+                timezone: { type: string, example: Asia/Ho_Chi_Minh }
+    PublicSeatMap:
+      type: object
+      additionalProperties: false
+      required: [showtimeId, seats]
+      properties:
+        showtimeId: *id
+        seats:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [seatId, rowLabel, seatNumber, seatType, status, priceMinor, currency]
+            properties:
+              seatId: *id
+              rowLabel: { type: string }
+              seatNumber: { type: integer, minimum: 1 }
+              seatType: { type: string, enum: [STANDARD, VIP, COUPLE] }
+              status: { type: string, enum: [AVAILABLE, HELD, BOOKED] }
+              priceMinor: { type: integer, minimum: 0, maximum: 2147483647 }
+              currency: { type: string, minLength: 3, maxLength: 3, example: VND }
     Showtime:
       type: object
       required: [id, movieId, roomId, startsAt, endsAt, status, createdAt, updatedAt]

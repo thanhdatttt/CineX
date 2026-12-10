@@ -10,14 +10,127 @@ import { PrismaService } from '../database/prisma.service';
 import { Prisma } from '../generated/prisma/client';
 import {
   InventoryStatus,
+  PublicationStatus,
   RecordStatus,
   ShowtimeStatus,
 } from '../generated/prisma/enums';
-import type { CreateShowtimeDto, UpdateShowtimeDto } from './showtime.dto';
+import type {
+  CreateShowtimeDto,
+  PublicShowtimesQueryDto,
+  UpdateShowtimeDto,
+} from './showtime.dto';
+
+const publicShowtimeFields = {
+  id: true,
+  startsAt: true,
+  endsAt: true,
+  status: true,
+  movie: { select: { id: true, title: true } },
+  room: {
+    select: {
+      id: true,
+      name: true,
+      cinema: { select: { id: true, name: true, timezone: true } },
+    },
+  },
+} satisfies Prisma.ShowtimeSelect;
 
 @Injectable()
 export class ShowtimesService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async listPublic(
+    cinemaId: string,
+    { date, page, limit }: PublicShowtimesQueryDto,
+  ) {
+    const now = new Date();
+    return this.prisma.$transaction(
+      async (tx) => {
+        const cinema = await tx.cinema.findUnique({
+          where: { id: cinemaId, status: RecordStatus.ACTIVE },
+          select: { timezone: true },
+        });
+        if (!cinema) throw new NotFoundException('Cinema not found.');
+
+        // Bound the indexed UTC scan, then compare the exact local date for DST.
+        const matching = date
+          ? await tx.$queryRaw<{ id: string }[]>`
+              SELECT s.id FROM showtimes s
+              JOIN cinema_rooms r ON r.id = s.room_id
+              WHERE r.cinema_id = ${cinemaId}::uuid
+                AND s.starts_at > ${now}
+                AND s.starts_at >= ((${date}::date - 1)::timestamp AT TIME ZONE 'UTC')
+                AND s.starts_at < ((${date}::date + 2)::timestamp AT TIME ZONE 'UTC')
+                AND (s.starts_at AT TIME ZONE ${cinema.timezone})::date = ${date}::date
+            `
+          : undefined;
+        const where: Prisma.ShowtimeWhereInput = {
+          ...publicShowtimeWhere(now, cinemaId),
+          ...(matching && { id: { in: matching.map(({ id }) => id) } }),
+        };
+        const data = await tx.showtime.findMany({
+          where,
+          select: publicShowtimeFields,
+          orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+          skip: (page - 1) * limit,
+          take: limit,
+        });
+        const total = await tx.showtime.count({ where });
+        return {
+          data,
+          meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+
+  async getPublic(id: string) {
+    const data = await this.prisma.showtime.findUnique({
+      where: { ...publicShowtimeWhere(new Date()), id },
+      select: publicShowtimeFields,
+    });
+    if (!data) throw new NotFoundException('Showtime not found.');
+    return { data };
+  }
+
+  async getPublicSeatMap(id: string) {
+    const [showtime] = await this.prisma.$transaction(
+      [
+        this.prisma.showtime.findUnique({
+          where: { ...publicShowtimeWhere(new Date()), id },
+          select: {
+            seats: {
+              orderBy: [
+                { seat: { rowLabel: 'asc' } },
+                { seat: { seatNumber: 'asc' } },
+              ],
+              select: {
+                seatId: true,
+                status: true,
+                priceMinor: true,
+                currency: true,
+                seat: {
+                  select: { rowLabel: true, seatNumber: true, seatType: true },
+                },
+              },
+            },
+          },
+        }),
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+    if (!showtime) throw new NotFoundException('Showtime not found.');
+    return {
+      data: {
+        showtimeId: id,
+        seats: showtime.seats.map(({ seat, ...inventory }) => ({
+          ...inventory,
+          ...seat,
+        })),
+      },
+    };
+  }
 
   async list({ page, limit }: PaginationQueryDto) {
     const [data, total] = await this.prisma.$transaction([
@@ -156,6 +269,18 @@ export class ShowtimesService {
       return { data };
     });
   }
+}
+
+function publicShowtimeWhere(
+  now: Date,
+  cinemaId?: string,
+): Prisma.ShowtimeWhereInput {
+  return {
+    startsAt: { gt: now },
+    status: ShowtimeStatus.SCHEDULED,
+    movie: { status: PublicationStatus.PUBLISHED },
+    room: { cinemaId, cinema: { status: RecordStatus.ACTIVE } },
+  };
 }
 
 async function lockRoom(tx: Prisma.TransactionClient, roomId: string) {

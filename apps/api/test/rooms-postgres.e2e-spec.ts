@@ -7,7 +7,7 @@ import { AppModule } from '../src/app.module';
 import { AUTH_SETTINGS } from '../src/auth/auth.settings';
 import { configureHttp } from '../src/common/configure-http';
 import { PrismaService } from '../src/database/prisma.service';
-import { UserRole } from '../src/generated/prisma/enums';
+import { SeatType, UserRole } from '../src/generated/prisma/enums';
 
 const databaseUrl = process.env.CINEX_ROOM_TEST_DATABASE_URL;
 const suite = databaseUrl ? describe : describe.skip;
@@ -662,6 +662,350 @@ suite('Room layouts against isolated PostgreSQL', () => {
           meta: { page: 1, limit: 1 },
         });
       });
+  });
+
+  describe('public showtimes', () => {
+    it('filters by cinema-local start date and paginates by start time and ID', async () => {
+      const { cinema, movie, room } = await publicCatalogue();
+      const inactiveRoom = await db.cinemaRoom.create({
+        data: {
+          cinemaId: cinema.id,
+          name: 'Inactive room',
+          status: 'INACTIVE',
+        },
+      });
+      const [before, first, second, later, next] = await Promise.all([
+        screening(room.id, movie.id, '2090-01-01T16:59:59.999Z'),
+        screening(room.id, movie.id, '2090-01-01T17:00:00Z'),
+        screening(inactiveRoom.id, movie.id, '2090-01-01T17:00:00Z'),
+        screening(room.id, movie.id, '2090-01-02T16:59:59.999Z'),
+        screening(room.id, movie.id, '2090-01-02T17:00:00Z'),
+      ]);
+      const tied = [first.id, second.id].sort();
+      const path = `/cinemas/${cinema.id}/showtimes`;
+      const server = request(app.getHttpServer());
+
+      const all: { body: unknown } = await server.get(path).expect(200);
+      expect(all.body).toMatchObject({
+        data: [before.id, ...tied, later.id, next.id].map((id) => ({ id })),
+        meta: { page: 1, limit: 20, total: 5, totalPages: 1 },
+      });
+      const localDay: { body: unknown } = await server
+        .get(`${path}?date=2090-01-02&limit=2`)
+        .expect(200);
+      expect(localDay.body).toMatchObject({
+        data: tied.map((id) => ({ id })),
+        meta: { page: 1, limit: 2, total: 3, totalPages: 2 },
+      });
+      const secondPage: { body: unknown } = await server
+        .get(`${path}?date=2090-01-02&limit=2&page=2`)
+        .expect(200);
+      expect(secondPage.body).toMatchObject({
+        data: [{ id: later.id, startsAt: '2090-01-02T16:59:59.999Z' }],
+        meta: { page: 2, limit: 2, total: 3, totalPages: 2 },
+      });
+      await server.get(`${path}?date=2090-01-04`).expect(200, {
+        data: [],
+        meta: { page: 1, limit: 20, total: 0, totalPages: 0 },
+      });
+    });
+
+    it('uses the cinema day even when daylight saving shortens it', async () => {
+      const { cinema, room, movie } = await publicCatalogue('America/New_York');
+      const first = await screening(room.id, movie.id, '2090-03-12T05:00:00Z');
+      const last = await screening(room.id, movie.id, '2090-03-13T03:59:59Z');
+      await screening(room.id, movie.id, '2090-03-13T04:00:00Z');
+      const result: { body: unknown } = await request(app.getHttpServer())
+        .get(`/cinemas/${cinema.id}/showtimes?date=2090-03-12`)
+        .expect(200);
+      expect(result.body).toMatchObject({
+        data: [{ id: first.id }, { id: last.id }],
+        meta: { total: 2 },
+      });
+    });
+
+    it('applies the same visibility rules to lists, details and seat maps', async () => {
+      const { cinema, movie, room } = await publicCatalogue();
+      const other = await publicCatalogue();
+      const start = '2090-01-01T18:00:00Z';
+      const draft = await db.movie.create({
+        data: { title: 'Draft movie', durationMins: 90 },
+      });
+      const now = Date.now();
+      const [visible, unpublished, cancelled, completed, started, elsewhere] =
+        await Promise.all([
+          screening(room.id, movie.id, start),
+          screening(room.id, draft.id, start),
+          screening(room.id, movie.id, start, 'CANCELLED'),
+          screening(room.id, movie.id, start, 'COMPLETED'),
+          screening(room.id, movie.id, new Date(now - 60_000).toISOString()),
+          screening(other.room.id, other.movie.id, start),
+        ]);
+      await db.cinemaRoom.update({
+        where: { id: room.id },
+        data: { status: 'INACTIVE' },
+      });
+      const server = request(app.getHttpServer());
+      const path = `/cinemas/${cinema.id}/showtimes`;
+      const listed: { body: unknown } = await server.get(path).expect(200);
+      expect(listed.body).toMatchObject({
+        data: [{ id: visible.id }],
+        meta: { total: 1 },
+      });
+      const detail: { body: unknown } = await server
+        .get(`/showtimes/${visible.id}`)
+        .expect(200);
+      expect(detail.body).toEqual({
+        data: {
+          id: visible.id,
+          startsAt: '2090-01-01T18:00:00.000Z',
+          endsAt: '2090-01-01T19:30:00.000Z',
+          status: 'SCHEDULED',
+          movie: { id: movie.id, title: movie.title },
+          room: {
+            id: room.id,
+            name: room.name,
+            cinema: {
+              id: cinema.id,
+              name: cinema.name,
+              timezone: cinema.timezone,
+            },
+          },
+        },
+      });
+      await server.get(`/showtimes/${visible.id}/seats`).expect(200);
+
+      await db.cinema.update({
+        where: { id: other.cinema.id },
+        data: { status: 'INACTIVE' },
+      });
+      await server.get(`/cinemas/${other.cinema.id}/showtimes`).expect(404);
+      await server.get(`/cinemas/${randomUUID()}/showtimes`).expect(404);
+      for (const id of [
+        unpublished.id,
+        cancelled.id,
+        completed.id,
+        started.id,
+        elsewhere.id,
+        randomUUID(),
+      ]) {
+        await server.get(`/showtimes/${id}`).expect(404);
+        await server.get(`/showtimes/${id}/seats`).expect(404);
+      }
+    });
+
+    it('rejects malformed IDs, invalid dates, unrecognized and repeated query values', async () => {
+      const { cinema, room, movie } = await publicCatalogue();
+      const showtime = await screening(
+        room.id,
+        movie.id,
+        '2090-01-01T18:00:00Z',
+      );
+      const path = `/cinemas/${cinema.id}/showtimes`;
+      const server = request(app.getHttpServer());
+      for (const url of [
+        '/cinemas/not-a-uuid/showtimes',
+        '/showtimes/not-a-uuid',
+        '/showtimes/not-a-uuid/seats',
+        `${path}?date=2090-02-30`,
+        `${path}?date=0000-01-01`,
+        `${path}?date=2090-01-01T00:00:00Z`,
+        `${path}?date=`,
+        `${path}?date=2090-01-01&date=2090-01-02`,
+        `${path}?page=0`,
+        `${path}?limit=101`,
+        `${path}?status=SCHEDULED`,
+        `/showtimes/${showtime.id}?include=reservations`,
+        `/showtimes/${showtime.id}/seats?include=owner`,
+      ]) {
+        const response: { body: unknown } = await server.get(url).expect(400);
+        expect(response.body).toMatchObject({
+          error: { code: 'VALIDATION_ERROR' },
+        });
+      }
+    });
+
+    it('returns only showtime inventory and refreshes committed states without exposing owners', async () => {
+      const { cinema, room, movie } = await publicCatalogue();
+      const [late, first, second] = await Promise.all(
+        [
+          {
+            roomId: room.id,
+            rowLabel: 'B',
+            seatNumber: 1,
+            seatType: SeatType.COUPLE,
+          },
+          {
+            roomId: room.id,
+            rowLabel: 'A',
+            seatNumber: 2,
+            seatType: SeatType.STANDARD,
+          },
+          {
+            roomId: room.id,
+            rowLabel: 'A',
+            seatNumber: 10,
+            seatType: SeatType.VIP,
+          },
+          { roomId: room.id, rowLabel: 'A', seatNumber: 1, isEnabled: false },
+        ].map((data) => db.seat.create({ data })),
+      );
+      const server = request(app.getHttpServer());
+      const created: { body: unknown } = await server
+        .post('/admin/showtimes')
+        .set('Authorization', adminToken)
+        .send({
+          cinemaId: cinema.id,
+          roomId: room.id,
+          movieId: movie.id,
+          startsAt: '2090-01-01T18:00:00Z',
+          endsAt: '2090-01-01T19:30:00Z',
+          prices: { STANDARD: 50000, VIP: 80000, COUPLE: 100000 },
+        })
+        .expect(201);
+      const showtime = expectRoom(created.body, {
+        roomId: room.id,
+        movieId: movie.id,
+      });
+      const otherShowtime = await screening(
+        room.id,
+        movie.id,
+        '2090-01-02T18:00:00Z',
+      );
+      await db.showtimeSeat.create({
+        data: {
+          showtimeId: otherShowtime.id,
+          seatId: first.id,
+          priceMinor: 30000,
+        },
+      });
+      await db.seat.update({
+        where: { id: first.id },
+        data: { isEnabled: false },
+      });
+      const path = `/showtimes/${showtime.id}/seats`;
+      const originalSeats = [
+        {
+          seatId: first.id,
+          rowLabel: 'A',
+          seatNumber: 2,
+          seatType: 'STANDARD',
+          status: 'AVAILABLE',
+          priceMinor: 50000,
+          currency: 'VND',
+        },
+        {
+          seatId: second.id,
+          rowLabel: 'A',
+          seatNumber: 10,
+          seatType: 'VIP',
+          status: 'AVAILABLE',
+          priceMinor: 80000,
+          currency: 'VND',
+        },
+        {
+          seatId: late.id,
+          rowLabel: 'B',
+          seatNumber: 1,
+          seatType: 'COUPLE',
+          status: 'AVAILABLE',
+          priceMinor: 100000,
+          currency: 'VND',
+        },
+      ];
+      await server.get(path).expect(200, {
+        data: { showtimeId: showtime.id, seats: originalSeats },
+      });
+
+      const held = await db.reservation.create({
+        data: {
+          userId: customerId,
+          showtimeId: showtime.id,
+          expiresAt: new Date(Date.now() + 300_000),
+        },
+      });
+      const confirmed = await db.reservation.create({
+        data: {
+          userId: customerId,
+          showtimeId: showtime.id,
+          status: 'CONFIRMED',
+          expiresAt: new Date(),
+        },
+      });
+      const booking = await db.booking.create({
+        data: {
+          userId: customerId,
+          showtimeId: showtime.id,
+          reservationId: confirmed.id,
+          status: 'CONFIRMED',
+          totalMinor: 100000,
+        },
+      });
+      await db.$transaction([
+        db.showtimeSeat.update({
+          where: {
+            showtimeId_seatId: { showtimeId: showtime.id, seatId: second.id },
+          },
+          data: { status: 'HELD', reservationId: held.id },
+        }),
+        db.showtimeSeat.update({
+          where: {
+            showtimeId_seatId: { showtimeId: showtime.id, seatId: late.id },
+          },
+          data: { status: 'BOOKED', bookingId: booking.id },
+        }),
+      ]);
+      await server
+        .get(path)
+        .expect('Cache-Control', 'no-store')
+        .expect(200, {
+          data: {
+            showtimeId: showtime.id,
+            seats: [
+              originalSeats[0],
+              { ...originalSeats[1], status: 'HELD' },
+              { ...originalSeats[2], status: 'BOOKED' },
+            ],
+          },
+        });
+      await server.get(`/showtimes/${otherShowtime.id}/seats`).expect(200, {
+        data: {
+          showtimeId: otherShowtime.id,
+          seats: [{ ...originalSeats[0], priceMinor: 30000 }],
+        },
+      });
+    });
+
+    async function publicCatalogue(timezone = 'Asia/Ho_Chi_Minh') {
+      const cinema = await db.cinema.create({
+        data: { name: 'Public cinema', address: 'Test address', timezone },
+      });
+      const room = await db.cinemaRoom.create({
+        data: { cinemaId: cinema.id, name: 'Room 1' },
+      });
+      const movie = await db.movie.create({
+        data: { title: 'Public movie', durationMins: 90, status: 'PUBLISHED' },
+      });
+      return { cinema, room, movie };
+    }
+
+    function screening(
+      roomId: string,
+      movieId: string,
+      start: string,
+      status: 'SCHEDULED' | 'CANCELLED' | 'COMPLETED' = 'SCHEDULED',
+    ) {
+      const startsAt = new Date(start);
+      return db.showtime.create({
+        data: {
+          roomId,
+          movieId,
+          status,
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + 90 * 60_000),
+        },
+      });
+    }
   });
 
   async function waitForRoomLock() {

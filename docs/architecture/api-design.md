@@ -44,9 +44,16 @@ Keep TMDB credentials and outbound calls in the backend integration adapter. Sea
 - Updates accept `movieId`, `startsAt`, `endsAt`, and `prices`. A change to movie or time and cancellation are rejected while any seat is held or booked. Price updates affect available seats only. Started, cancelled, or completed showtimes cannot be modified. Showtime room and cinema cannot be changed.
 - Writes to the same room serialize using the room lock shared with layout edits. Scheduled and completed screenings block overlapping schedules with `SHOWTIME_TURNOVER_MINUTES` between them, defaulting to 15 minutes. Cancellation leaves inventory and historical records intact. Reservation creation must lock the showtime before its inventory rows and recheck that it is scheduled and has not started inside its transaction.
 
+### Public showtimes and seat maps (M1-T06)
+
+- `GET /cinemas/:id/showtimes?page=1&limit=20` lists eligible showtimes at an active cinema. The optional `date=YYYY-MM-DD` filters by the screening's start date in the cinema's time zone. Without `date`, any eligible start date is included. Results sort by start time, then ID. An active cinema with no matches returns an empty page.
+- `GET /showtimes/:id` returns the showtime's start/end in UTC, its status, movie ID and title, and room and cinema details including the cinema time zone. List entries use the same fields. All three public routes expose only scheduled showtimes that have yet to start, for a published movie at an active cinema. Room status affects future scheduling. Unknown or non-public cinemas/showtimes return 404.
+- `GET /showtimes/:id/seats` returns `{ data: { showtimeId, seats } }`. Each seat includes `seatId`, row label, seat number, seat type, `AVAILABLE`/`HELD`/`BOOKED` status, `priceMinor` and `currency`. The map uses the inventory created for that showtime and sorts by row label, then numeric seat number. It excludes reservation, booking, and customer identifiers.
+- The seat map reads committed PostgreSQL inventory on each request and uses `Cache-Control: no-store`. Its snapshot can become stale after the read. A hold must lock and revalidate the showtime and inventory in PostgreSQL as specified in M2-T03.
+
 ## Request and response rules
 
-[OpenAPI contract for implemented endpoints](openapi.yaml) covers auth, users, catalogue, optional TMDB, rooms, seats, and admin showtimes.
+[OpenAPI contract for implemented endpoints](openapi.yaml) covers auth, users, catalogue, optional TMDB, rooms, seats, and public and admin showtimes.
 
 - The API validates JSON bodies, path parameters, and query parameters with DTOs before invoking business services. Undeclared properties, unexpected query keys, and repeated scalar parameters return `400 VALIDATION_ERROR`. Routes without body fields accept an omitted body or an empty JSON object.
 - Send request bodies as `application/json`. Invalid JSON and non-object bodies return 400, bodies larger than 100 KiB return 413, and unsupported body media types return 415 on routes with body DTOs.
