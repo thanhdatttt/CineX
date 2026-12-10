@@ -724,6 +724,26 @@ suite('Room layouts against isolated PostgreSQL', () => {
       });
     });
 
+    it('uses ISO offset signs for cinemas configured with fixed UTC offsets', async () => {
+      const cases = [
+        { timezone: '+07:00', midnight: '2090-01-01T17:00:00Z' },
+        { timezone: '-0730', midnight: '2090-01-02T07:30:00Z' },
+      ];
+      for (const { timezone, midnight } of cases) {
+        const { cinema, room, movie } = await publicCatalogue(timezone);
+        const before = new Date(Date.parse(midnight) - 1).toISOString();
+        await screening(room.id, movie.id, before);
+        const first = await screening(room.id, movie.id, midnight);
+        const result: { body: unknown } = await request(app.getHttpServer())
+          .get(`/cinemas/${cinema.id}/showtimes?date=2090-01-02`)
+          .expect(200);
+        expect(result.body).toMatchObject({
+          data: [{ id: first.id }],
+          meta: { total: 1 },
+        });
+      }
+    });
+
     it('applies the same visibility rules to lists, details and seat maps', async () => {
       const { cinema, movie, room } = await publicCatalogue();
       const other = await publicCatalogue();

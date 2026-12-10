@@ -61,7 +61,7 @@ export class ShowtimesService {
                 AND s.starts_at > ${now}
                 AND s.starts_at >= ((${date}::date - 1)::timestamp AT TIME ZONE 'UTC')
                 AND s.starts_at < ((${date}::date + 2)::timestamp AT TIME ZONE 'UTC')
-                AND (s.starts_at AT TIME ZONE ${cinema.timezone})::date = ${date}::date
+                AND (s.starts_at AT TIME ZONE ${postgresTimeZone(cinema.timezone)})::date = ${date}::date
             `
           : undefined;
         const where: Prisma.ShowtimeWhereInput = {
@@ -86,10 +86,15 @@ export class ShowtimesService {
   }
 
   async getPublic(id: string) {
-    const data = await this.prisma.showtime.findUnique({
-      where: { ...publicShowtimeWhere(new Date()), id },
-      select: publicShowtimeFields,
-    });
+    const [data] = await this.prisma.$transaction(
+      [
+        this.prisma.showtime.findUnique({
+          where: { ...publicShowtimeWhere(new Date()), id },
+          select: publicShowtimeFields,
+        }),
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
     if (!data) throw new NotFoundException('Showtime not found.');
     return { data };
   }
@@ -281,6 +286,14 @@ function publicShowtimeWhere(
     movie: { status: PublicationStatus.PUBLISHED },
     room: { cinemaId, cinema: { status: RecordStatus.ACTIVE } },
   };
+}
+
+function postgresTimeZone(timeZone: string): Prisma.Sql {
+  if (!/^[+-]/.test(timeZone)) return Prisma.sql`${timeZone}::text`;
+  // PostgreSQL uses POSIX signs for text offsets and ISO signs for intervals.
+  const offset = new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions()
+    .timeZone;
+  return Prisma.sql`${offset}::interval`;
 }
 
 async function lockRoom(tx: Prisma.TransactionClient, roomId: string) {
