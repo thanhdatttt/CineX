@@ -10,11 +10,13 @@ Tasks: [M0-T01](tasks/M0-T01-bootstrap-repository.md), [M0-T02](tasks/M0-T02-loc
 
 ## M1 — Identity and catalogue
 
+Handover: [M1 implementation and verification summary](m1-handover.md).
+
 Tasks: [M1-T01](tasks/M1-T01-domain-schema.md), [M1-T02](tasks/M1-T02-auth-and-authorization.md), [M1-T03](tasks/M1-T03-catalogue-management.md), [M1-T04](tasks/M1-T04-rooms-and-layout-policy.md), [M1-T05](tasks/M1-T05-showtime-and-inventory.md), [M1-T06](tasks/M1-T06-public-catalogue-and-seat-map.md).
 
 **Exit:** admin manages supported catalogue/schedules; public users browse movies, cinemas, showtimes and seat maps; inventory is unique per showtime/seat and layout history is safe.
 
-**Exit evidence (2026-12-10).** The project owner confirmed all four migrations on Neon. The full suite passed 42 unit tests and 94 HTTP tests. The isolated local PostgreSQL 18 scenarios covered duplicate inventory, layout history, token-family revocation, public showtimes and seat maps, and `SHOWTIME_CLOSED` with unchanged inventory. Root lint, typecheck and build, Prisma validation, and OpenAPI YAML and reference checks also passed. The isolated Neon integration run is pending.
+**Acceptance (2026-12-10).** M1 is accepted based on the local PostgreSQL 18 integration results and the project owner's confirmation that all four migrations applied on Neon. The full suite passed 42 unit tests and 94 HTTP tests, including duplicate inventory, layout history, token-family revocation, public showtimes and seat maps, and `SHOWTIME_CLOSED` with unchanged inventory. Root lint, typecheck and build, Prisma validation, and OpenAPI YAML and reference checks also passed. The project owner deferred the isolated Neon integration run to [M6-T01](tasks/M6-T01-ci-and-clean-setup.md).
 
 ## M2 — Safe reservations
 
