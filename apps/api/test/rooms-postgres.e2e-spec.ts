@@ -6,10 +6,13 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { AUTH_SETTINGS } from '../src/auth/auth.settings';
 import { configureHttp } from '../src/common/configure-http';
+import { reservationHoldMinutes } from '../src/config';
 import { PrismaService } from '../src/database/prisma.service';
 import { SeatType, UserRole } from '../src/generated/prisma/enums';
 
-const databaseUrl = process.env.CINEX_ROOM_TEST_DATABASE_URL;
+const localDatabaseUrl = process.env.CINEX_ROOM_TEST_DATABASE_URL;
+const neonDatabaseUrl = process.env.CINEX_NEON_TEST_DATABASE_URL;
+const databaseUrl = neonDatabaseUrl ?? localDatabaseUrl;
 const suite = databaseUrl ? describe : describe.skip;
 const secret = 'room-layout-e2e-test-secret-more-than-32-bytes';
 
@@ -24,10 +27,24 @@ suite('Room layouts against isolated PostgreSQL', () => {
   let staffToken: string;
 
   beforeAll(async () => {
-    if (!databaseUrl) throw new Error('Set CINEX_ROOM_TEST_DATABASE_URL.');
+    if (!databaseUrl || (localDatabaseUrl && neonDatabaseUrl)) {
+      throw new Error('Select exactly one isolated PostgreSQL test target.');
+    }
     const target = new URL(databaseUrl);
-    if (
-      !['postgres:', 'postgresql:'].includes(target.protocol) ||
+    if (!['postgres:', 'postgresql:'].includes(target.protocol)) {
+      throw new Error('The test target must be a PostgreSQL URL.');
+    }
+    if (neonDatabaseUrl) {
+      if (
+        !target.hostname.endsWith('.neon.tech') ||
+        target.hostname.includes('-pooler') ||
+        target.searchParams.get('sslmode') !== 'require'
+      ) {
+        throw new Error(
+          'Use a direct URL with sslmode=require from the isolated Neon test branch.',
+        );
+      }
+    } else if (
       !['127.0.0.1', 'localhost'].includes(target.hostname) ||
       target.pathname !== '/cinex_room_test'
     ) {
@@ -763,6 +780,59 @@ suite('Room layouts against isolated PostgreSQL', () => {
       }
     });
 
+    it('rolls back when the showtime starts before the inventory claim', async () => {
+      const [clock] = await db.$queryRaw<
+        { now: Date }[]
+      >`SELECT clock_timestamp() AS now`;
+      const { showtime, seats } = await reservationLayout(
+        new Date(clock.now.getTime() + 2_000),
+      );
+      const acquired = deferred();
+      const release = deferred();
+      const blocker = db.$transaction(async (tx) => {
+        await tx.$executeRaw`LOCK TABLE reservation_items IN SHARE MODE`;
+        acquired.resolve();
+        await release.promise;
+      });
+      let pending: Promise<request.Response> | undefined;
+      try {
+        await Promise.race([acquired.promise, blocker]);
+        pending = reserve(showtime.id, [seats[0].seatId]).then(
+          (response) => response,
+        );
+        for (let attempt = 0; ; attempt++) {
+          const [row] = await db.$queryRaw<{ waiting: boolean }[]>`
+            SELECT EXISTS (
+              SELECT 1 FROM pg_stat_activity
+              WHERE datname = current_database() AND wait_event_type = 'Lock'
+                AND query LIKE '%INSERT%' AND query LIKE '%reservation_items%'
+            ) AS waiting
+          `;
+          if (row.waiting) break;
+          if (attempt === 75)
+            throw new Error('Reservation did not reach the blocked insert.');
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        await db.$queryRaw`
+          SELECT pg_sleep(greatest(extract(epoch FROM (${showtime.startsAt}::timestamptz - clock_timestamp())), 0))::text
+        `;
+      } finally {
+        release.resolve();
+        await blocker;
+      }
+      const response = await pending;
+      expect(response.status).toBe(409);
+      expect(response.body).toMatchObject({
+        error: { code: 'SHOWTIME_CLOSED' },
+      });
+      expect(
+        await db.reservation.count({ where: { showtimeId: showtime.id } }),
+      ).toBe(0);
+      expect(
+        await db.showtimeSeat.findUnique({ where: { id: seats[0].id } }),
+      ).toMatchObject({ status: 'AVAILABLE', reservationId: null });
+    });
+
     it('validates identity, key, and distinct physical seats at the HTTP boundary', async () => {
       const { showtime, seats } = await reservationLayout();
       const seatId = seats[0].seatId;
@@ -790,6 +860,13 @@ suite('Room layouts against isolated PostgreSQL', () => {
       await reserve(showtime.id, []).expect(400);
       await reserve(showtime.id, [randomUUID()]).expect(404);
       await reserve(randomUUID(), [seatId]).expect(404);
+      const elsewhere = await reservationLayout();
+      await reserve(showtime.id, [seatId, elsewhere.seats[0].seatId]).expect(
+        404,
+      );
+      expect(
+        await db.showtimeSeat.findUnique({ where: { id: seats[0].id } }),
+      ).toMatchObject({ status: 'AVAILABLE', reservationId: null });
       expect(
         await db.reservation.count({ where: { showtimeId: showtime.id } }),
       ).toBe(0);
@@ -799,7 +876,9 @@ suite('Room layouts against isolated PostgreSQL', () => {
       const { showtime, seats } = await reservationLayout();
       const ids = seats.map(({ seatId }) => seatId).sort();
       const key = randomUUID();
-      const before = Date.now();
+      const [before] = await db.$queryRaw<
+        { now: Date }[]
+      >`SELECT clock_timestamp() AS now`;
       const [first, replay] = await Promise.all([
         reserve(showtime.id, ids, key).expect(201),
         reserve(showtime.id, [...ids].reverse(), key).expect(201),
@@ -822,12 +901,15 @@ suite('Room layouts against isolated PostgreSQL', () => {
       expect(persisted[0].items.map(({ priceMinor }) => priceMinor)).toEqual([
         50000, 80000,
       ]);
-      const after = Date.now();
+      const [after] = await db.$queryRaw<
+        { now: Date }[]
+      >`SELECT clock_timestamp() AS now`;
+      const holdMilliseconds = reservationHoldMinutes() * 60_000;
       expect(persisted[0].expiresAt.getTime()).toBeGreaterThanOrEqual(
-        before + 299_000,
+        before.now.getTime() + holdMilliseconds,
       );
       expect(persisted[0].expiresAt.getTime()).toBeLessThanOrEqual(
-        after + 301_000,
+        after.now.getTime() + holdMilliseconds,
       );
       const reused = await reserve(showtime.id, [ids[0]], key).expect(409);
       expect(reused.body).toMatchObject({

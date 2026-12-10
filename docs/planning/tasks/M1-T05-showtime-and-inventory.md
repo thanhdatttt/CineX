@@ -14,4 +14,4 @@
 
 **Implementation status.** Admin schedule and inventory operations are implemented. On 2026-11-29, four migrations applied to an isolated local PostgreSQL 18 database. The API suite passed 39 unit tests and 80 HTTP tests, including concurrent create/create and create/reschedule requests, inventory generation, layout locking, held-seat and booked-seat protections, preservation of booking prices, authorization, and the turnover boundary. The OpenAPI contract documents the four admin operations. Root typecheck and build passed.
 
-**Acceptance evidence (2026-12-10).** The [M2-T03](M2-T03-atomic-seat-reservation.md) PostgreSQL HTTP regression verifies that cancelled and started showtimes return `409 SHOWTIME_CLOSED`, create no reservation, and leave every inventory row unchanged.
+**Acceptance evidence (2026-12-10).** The [M2-T03](M2-T03-atomic-seat-reservation.md) local PostgreSQL HTTP tests verify that cancelled showtimes, already-started showtimes, and showtimes that start during a reservation transaction return `409 SHOWTIME_CLOSED`, create no reservation and leave every inventory row unchanged.

@@ -14,7 +14,7 @@ Tasks: [M1-T01](tasks/M1-T01-domain-schema.md), [M1-T02](tasks/M1-T02-auth-and-a
 
 **Exit:** admin manages supported catalogue/schedules; public users browse movies, cinemas, showtimes and seat maps; inventory is unique per showtime/seat and layout history is safe.
 
-**Exit evidence (2026-12-10).** The project owner confirmed all four migrations on Neon. The full suite passed 42 unit tests and 93 HTTP tests. The isolated PostgreSQL 18 scenarios covered duplicate inventory, layout history, token-family revocation, public showtimes and seat maps, and `SHOWTIME_CLOSED` with unchanged inventory. Root lint, typecheck and build, Prisma validation, and OpenAPI YAML and reference checks also passed.
+**Exit evidence (2026-12-10).** The project owner confirmed all four migrations on Neon. The full suite passed 42 unit tests and 94 HTTP tests. The isolated local PostgreSQL 18 scenarios covered duplicate inventory, layout history, token-family revocation, public showtimes and seat maps, and `SHOWTIME_CLOSED` with unchanged inventory. Root lint, typecheck and build, Prisma validation, and OpenAPI YAML and reference checks also passed. The isolated Neon integration run is pending.
 
 ## M2 — Safe reservations
 

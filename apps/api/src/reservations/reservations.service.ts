@@ -127,20 +127,24 @@ export class ReservationsService {
       },
       select: { id: true, status: true, expiresAt: true },
     });
-    const claim = await tx.showtimeSeat.updateMany({
-      where: {
-        showtimeId,
-        id: { in: inventory.map(({ id }) => id) },
-        status: InventoryStatus.AVAILABLE,
-        reservationId: null,
-        bookingId: null,
-      },
-      data: {
-        status: InventoryStatus.HELD,
-        reservationId: reservation.id,
-        version: { increment: 1 },
-      },
-    });
+    const [claim] = await tx.$queryRaw<{ open: boolean; count: number }[]>`
+      WITH availability AS MATERIALIZED (
+        SELECT status = 'SCHEDULED' AND starts_at > clock_timestamp() AS open
+        FROM showtimes WHERE id = ${showtimeId}::uuid
+      ), changed AS (
+        UPDATE showtime_seats
+        SET status = 'HELD', reservation_id = ${reservation.id}::uuid,
+            version = version + 1, updated_at = clock_timestamp()
+        WHERE showtime_id = ${showtimeId}::uuid AND seat_id IN (${seatList})
+          AND status = 'AVAILABLE' AND reservation_id IS NULL AND booking_id IS NULL
+          AND (SELECT open FROM availability)
+        RETURNING 1
+      )
+      SELECT (SELECT open FROM availability) AS open, count(*)::int AS count FROM changed
+    `;
+    if (!claim.open) {
+      throw new ApiError(409, 'SHOWTIME_CLOSED', 'Showtime is closed.');
+    }
     if (claim.count !== inventory.length) {
       throw new ApiError(
         409,
