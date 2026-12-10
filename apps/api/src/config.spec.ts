@@ -12,6 +12,7 @@ describe('loadConfig', () => {
     ).toEqual({
       databaseUrl,
       port: 3000,
+      showtimeTurnoverMinutes: 15,
       reservationHoldMinutes: 5,
       paymentReconciliationTimeoutMinutes: 30,
       jwtSecret,
@@ -34,6 +35,24 @@ describe('loadConfig', () => {
         PORT: '0',
       }),
     ).toThrow('PORT must be a positive integer');
+  });
+
+  it('validates the configurable turnover interval', () => {
+    const base = { DATABASE_URL: databaseUrl, JWT_SECRET: jwtSecret };
+    expect(
+      loadConfig({ ...base, SHOWTIME_TURNOVER_MINUTES: '0' })
+        .showtimeTurnoverMinutes,
+    ).toBe(0);
+    expect(
+      loadConfig({ ...base, SHOWTIME_TURNOVER_MINUTES: '30' })
+        .showtimeTurnoverMinutes,
+    ).toBe(30);
+    expect(() =>
+      loadConfig({ ...base, SHOWTIME_TURNOVER_MINUTES: '-1' }),
+    ).toThrow('SHOWTIME_TURNOVER_MINUTES');
+    expect(() =>
+      loadConfig({ ...base, SHOWTIME_TURNOVER_MINUTES: '1441' }),
+    ).toThrow('SHOWTIME_TURNOVER_MINUTES');
   });
 
   it('requires a strong JWT secret and bounds access token lifetime', () => {

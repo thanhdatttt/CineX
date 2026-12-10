@@ -429,6 +429,241 @@ suite('Room layouts against isolated PostgreSQL', () => {
     ).toMatchObject({ roomId: room.id });
   });
 
+  it('serializes schedules, creates inventory and protects occupied showtimes', async () => {
+    const room = await db.cinemaRoom.create({
+      data: { cinemaId, name: `Schedule ${randomUUID()}` },
+    });
+    await db.seat.createMany({
+      data: [
+        { roomId: room.id, rowLabel: 'A', seatNumber: 1, seatType: 'STANDARD' },
+        { roomId: room.id, rowLabel: 'A', seatNumber: 2, seatType: 'VIP' },
+        { roomId: room.id, rowLabel: 'A', seatNumber: 3, isEnabled: false },
+      ],
+    });
+    const startsAt = new Date(Date.now() + 86400000 * 7);
+    const endsAt = new Date(startsAt.getTime() + 7200000);
+    const body = {
+      cinemaId,
+      roomId: room.id,
+      movieId,
+      startsAt: startsAt.toISOString(),
+      endsAt: endsAt.toISOString(),
+      prices: { STANDARD: 50000, VIP: 80000, COUPLE: 100000 },
+    };
+    const server = request(app.getHttpServer());
+    const create = () =>
+      server
+        .post('/admin/showtimes')
+        .set('Authorization', adminToken)
+        .send(body);
+    await server.post('/admin/showtimes').send(body).expect(401);
+    await server
+      .post('/admin/showtimes')
+      .set('Authorization', customerToken)
+      .send(body)
+      .expect(403);
+    await server
+      .post('/admin/showtimes')
+      .set('Authorization', adminToken)
+      .send({ ...body, endsAt: body.startsAt })
+      .expect(400);
+    const results = await Promise.all([create(), create()]);
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    const id = (
+      results.find((result) => result.status === 201)!.body as {
+        data: { id: string };
+      }
+    ).data.id;
+    const inventory = await db.showtimeSeat.findMany({
+      where: { showtimeId: id },
+      orderBy: { priceMinor: 'asc' },
+    });
+    expect(inventory.map((seat) => seat.priceMinor)).toEqual([50000, 80000]);
+    expect(
+      (await db.cinemaRoom.findUniqueOrThrow({ where: { id: room.id } }))
+        .layoutLocked,
+    ).toBe(true);
+    const reservation = await db.reservation.create({
+      data: {
+        userId: customerId,
+        showtimeId: id,
+        expiresAt: new Date(Date.now() + 300000),
+      },
+    });
+    await db.showtimeSeat.update({
+      where: { id: inventory[0].id },
+      data: { status: 'HELD', reservationId: reservation.id },
+    });
+    await server
+      .patch(`/admin/showtimes/${id}`)
+      .set('Authorization', adminToken)
+      .send({ endsAt: new Date(endsAt.getTime() + 60000).toISOString() })
+      .expect(409);
+    await server
+      .post(`/admin/showtimes/${id}/cancel`)
+      .set('Authorization', adminToken)
+      .expect(409);
+    await server
+      .patch(`/admin/showtimes/${id}`)
+      .set('Authorization', adminToken)
+      .send({ prices: { STANDARD: 60000, VIP: 90000, COUPLE: 110000 } })
+      .expect(200);
+    const updated = await db.showtimeSeat.findMany({
+      where: { showtimeId: id },
+      orderBy: { priceMinor: 'asc' },
+    });
+    expect(updated.map((seat) => seat.priceMinor)).toEqual([50000, 90000]);
+    const booking = await db.booking.create({
+      data: {
+        userId: customerId,
+        showtimeId: id,
+        reservationId: reservation.id,
+        totalMinor: 50000,
+        status: 'CONFIRMED',
+      },
+    });
+    await db.showtimeSeat.update({
+      where: { id: inventory[0].id },
+      data: { status: 'BOOKED', reservationId: null, bookingId: booking.id },
+    });
+    const bookingItem = await db.bookingItem.create({
+      data: {
+        bookingId: booking.id,
+        showtimeSeatId: inventory[0].id,
+        priceMinor: 50000,
+      },
+    });
+    const replacement = await db.movie.create({
+      data: { title: 'Replacement movie', durationMins: 90 },
+    });
+    for (const patch of [
+      { movieId: replacement.id },
+      { startsAt: new Date(startsAt.getTime() + 60000).toISOString() },
+      { endsAt: new Date(endsAt.getTime() + 60000).toISOString() },
+    ]) {
+      await server
+        .patch(`/admin/showtimes/${id}`)
+        .set('Authorization', adminToken)
+        .send(patch)
+        .expect(409);
+    }
+    await server
+      .post(`/admin/showtimes/${id}/cancel`)
+      .set('Authorization', adminToken)
+      .expect(409);
+    expect(
+      await db.showtime.findUniqueOrThrow({ where: { id } }),
+    ).toMatchObject({
+      movieId,
+      startsAt,
+      endsAt,
+      status: 'SCHEDULED',
+    });
+    await server
+      .patch(`/admin/showtimes/${id}`)
+      .set('Authorization', adminToken)
+      .send({ prices: { STANDARD: 70000, VIP: 95000, COUPLE: 110000 } })
+      .expect(200);
+    expect(
+      await db.bookingItem.findUniqueOrThrow({ where: { id: bookingItem.id } }),
+    ).toMatchObject({ priceMinor: 50000, currency: 'VND' });
+    const repriced = await db.showtimeSeat.findMany({
+      where: { showtimeId: id },
+      orderBy: { priceMinor: 'asc' },
+    });
+    expect(repriced.map(({ priceMinor }) => priceMinor)).toEqual([
+      50000, 95000,
+    ]);
+
+    const nextStart = new Date(endsAt.getTime() + 14 * 60000);
+    await server
+      .post('/admin/showtimes')
+      .set('Authorization', adminToken)
+      .send({
+        ...body,
+        startsAt: nextStart.toISOString(),
+        endsAt: new Date(nextStart.getTime() + 7200000).toISOString(),
+      })
+      .expect(409);
+    const boundary = new Date(endsAt.getTime() + 15 * 60000);
+    const next = await server
+      .post('/admin/showtimes')
+      .set('Authorization', adminToken)
+      .send({
+        ...body,
+        startsAt: boundary.toISOString(),
+        endsAt: new Date(boundary.getTime() + 7200000).toISOString(),
+      })
+      .expect(201);
+    const nextId = (next.body as { data: { id: string } }).data.id;
+    await server
+      .post(`/admin/showtimes/${nextId}/cancel`)
+      .set('Authorization', adminToken)
+      .expect(201);
+    await server
+      .patch(`/admin/showtimes/${nextId}`)
+      .set('Authorization', adminToken)
+      .send({ movieId })
+      .expect(409);
+    await server
+      .post('/admin/showtimes')
+      .set('Authorization', adminToken)
+      .send({
+        ...body,
+        startsAt: boundary.toISOString(),
+        endsAt: new Date(boundary.getTime() + 7200000).toISOString(),
+      })
+      .expect(201);
+  });
+
+  it('prevents a create and reschedule from both taking the same room slot', async () => {
+    const { room, showtime } = await layout();
+    const startsAt = new Date(Date.now() + 14 * 86400000).toISOString();
+    const endsAt = new Date(Date.now() + 14 * 86400000 + 7200000).toISOString();
+    const server = request(app.getHttpServer());
+    const results = await Promise.all([
+      server
+        .post('/admin/showtimes')
+        .set('Authorization', adminToken)
+        .send({
+          cinemaId,
+          roomId: room.id,
+          movieId,
+          startsAt,
+          endsAt,
+          prices: { STANDARD: 50000, VIP: 80000, COUPLE: 100000 },
+        }),
+      server
+        .patch(`/admin/showtimes/${showtime.id}`)
+        .set('Authorization', adminToken)
+        .send({ startsAt, endsAt }),
+    ]);
+    const [created, rescheduled] = results.map(({ status }) => status);
+    expect([
+      [201, 409],
+      [409, 200],
+    ]).toContainEqual([created, rescheduled]);
+    expect(
+      await db.showtime.count({
+        where: {
+          roomId: room.id,
+          startsAt: new Date(startsAt),
+          status: 'SCHEDULED',
+        },
+      }),
+    ).toBe(1);
+    await server
+      .get('/admin/showtimes?page=1&limit=1')
+      .set('Authorization', adminToken)
+      .expect(200)
+      .expect(({ body }: { body: unknown }) => {
+        expect(body).toMatchObject({
+          data: [{ id: expect.any(String) as string }],
+          meta: { page: 1, limit: 1 },
+        });
+      });
+  });
+
   async function waitForRoomLock() {
     for (let attempt = 0; attempt < 50; attempt++) {
       const [activity] = await db.$queryRaw<{ waiting: boolean }[]>`

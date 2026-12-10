@@ -37,9 +37,16 @@ Keep TMDB credentials and outbound calls in the backend integration adapter. Sea
 - After inventory has been generated, room renames/deletion and adding, deleting, renumbering, relabelling, or changing the type of a seat return `409 ROOM_LAYOUT_LOCKED`. Create a new room for a different layout. Status changes and seat eligibility changes affect future scheduling; existing inventory and booking labels stay intact.
 - Deleting a room or seat returns 204. A room must have no seats and no showtime references before deletion. Otherwise, the API returns `409 ROOM_IN_USE` for an unlocked layout.
 
+### Showtime management (M1-T05)
+
+- Admins use `GET /admin/showtimes?page=1&limit=20`, `POST /admin/showtimes`, `PATCH /admin/showtimes/:id`, and `POST /admin/showtimes/:id/cancel`. The listing sorts by start time and ID.
+- Create accepts `cinemaId`, `roomId`, `movieId`, `startsAt`, `endsAt`, and `prices` with integer VND amounts for `STANDARD`, `VIP`, and `COUPLE`. Timestamps require an explicit UTC offset. The room must belong to an active cinema, be active, and contain at least one enabled seat. Creation generates one inventory row per enabled seat in the same transaction.
+- Updates accept `movieId`, `startsAt`, `endsAt`, and `prices`. A change to movie or time and cancellation are rejected while any seat is held or booked. Price updates affect available seats only. Started, cancelled, or completed showtimes cannot be modified. Showtime room and cinema cannot be changed.
+- Writes to the same room serialize using the room lock shared with layout edits. Scheduled and completed screenings block overlapping schedules with `SHOWTIME_TURNOVER_MINUTES` between them, defaulting to 15 minutes. Cancellation leaves inventory and historical records intact. Reservation creation must lock the showtime before its inventory rows and recheck that it is scheduled and has not started inside its transaction.
+
 ## Request and response rules
 
-[OpenAPI contract for implemented endpoints](openapi.yaml) covers auth, users, catalogue, and optional TMDB.
+[OpenAPI contract for implemented endpoints](openapi.yaml) covers auth, users, catalogue, optional TMDB, rooms, seats, and admin showtimes.
 
 - The API validates JSON bodies, path parameters, and query parameters with DTOs before invoking business services. Undeclared properties, unexpected query keys, and repeated scalar parameters return `400 VALIDATION_ERROR`. Routes without body fields accept an omitted body or an empty JSON object.
 - Send request bodies as `application/json`. Invalid JSON and non-object bodies return 400, bodies larger than 100 KiB return 413, and unsupported body media types return 415 on routes with body DTOs.
