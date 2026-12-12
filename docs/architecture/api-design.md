@@ -42,11 +42,20 @@ Keep TMDB credentials and outbound calls in the backend integration adapter. Sea
 - Admins use `GET /admin/showtimes?page=1&limit=20`, `POST /admin/showtimes`, `PATCH /admin/showtimes/:id`, and `POST /admin/showtimes/:id/cancel`. The listing sorts by start time and ID.
 - Create accepts `cinemaId`, `roomId`, `movieId`, `startsAt`, `endsAt`, and `prices` with integer VND amounts for `STANDARD`, `VIP`, and `COUPLE`. Timestamps require an explicit UTC offset. The room must belong to an active cinema, be active, and contain at least one enabled seat. Creation generates one inventory row per enabled seat in the same transaction.
 - Updates accept `movieId`, `startsAt`, `endsAt`, and `prices`. A change to movie or time and cancellation are rejected while any seat is held or booked. Price updates affect available seats only. Started, cancelled, or completed showtimes cannot be modified. Showtime room and cinema cannot be changed.
-- Writes to the same room serialize using the room lock shared with layout edits. Scheduled and completed screenings block overlapping schedules with `SHOWTIME_TURNOVER_MINUTES` between them, defaulting to 15 minutes. Cancellation leaves inventory and historical records intact. Reservation creation must lock the showtime before its inventory rows and recheck that it is scheduled and has not started inside its transaction.
+- Writes to the same room serialize using the room lock shared with layout edits. Scheduled and completed screenings block overlapping schedules with `SHOWTIME_TURNOVER_MINUTES` between them, defaulting to 15 minutes. Cancellation leaves inventory and historical records intact. Reservation creation locks the showtime before its inventory rows and checks that it is scheduled and has not started inside its transaction.
+
+### Public showtimes and seat maps (M1-T06)
+
+- `GET /cinemas/:id/showtimes?page=1&limit=20` lists eligible showtimes at an active cinema. The optional `date=YYYY-MM-DD` filters by the screening's start date in the cinema's time zone. Without `date`, any eligible start date is included. Results sort by start time, then ID. An active cinema with no matches returns an empty page.
+- `GET /showtimes/:id` returns the showtime's start/end in UTC, its status, movie ID and title, and room and cinema details including the cinema time zone. List entries use the same fields. All three public routes expose only scheduled showtimes that have yet to start, for a published movie at an active cinema. Room status affects future scheduling. Unknown or non-public cinemas/showtimes return 404.
+- `GET /showtimes/:id/seats` returns `{ data: { showtimeId, seats } }`. Each seat includes `seatId`, row label, seat number, seat type, `AVAILABLE`/`HELD`/`BOOKED` status, `priceMinor` and `currency`. The map uses the inventory created for that showtime and sorts by row label, then numeric seat number. It excludes reservation, booking, and customer identifiers.
+- The seat map reads committed PostgreSQL inventory on each request and uses `Cache-Control: no-store`. Its snapshot can become stale after the read. A hold must lock and revalidate the showtime and inventory in PostgreSQL as specified in M2-T03.
 
 ## Request and response rules
 
-[OpenAPI contract for implemented endpoints](openapi.yaml) covers auth, users, catalogue, optional TMDB, rooms, seats, and admin showtimes.
+[OpenAPI contract for implemented endpoints](openapi.yaml) covers auth, users, catalogue, optional TMDB, rooms, seats, public and admin showtimes, and reservation creation.
+
+- `POST /auth/register` returns `202 { "accepted": true }` for a valid request whether or not the normalized email is already registered. The client calls `POST /auth/login` to get tokens.
 
 - The API validates JSON bodies, path parameters, and query parameters with DTOs before invoking business services. Undeclared properties, unexpected query keys, and repeated scalar parameters return `400 VALIDATION_ERROR`. Routes without body fields accept an omitted body or an empty JSON object.
 - Send request bodies as `application/json`. Invalid JSON and non-object bodies return 400, bodies larger than 100 KiB return 413, and unsupported body media types return 415 on routes with body DTOs.
@@ -58,6 +67,13 @@ Keep TMDB credentials and outbound calls in the backend integration adapter. Sea
 - Payment initiation returns an attempt/reference and a distinct `PENDING`, `SUCCEEDED`, `FAILED`, or `OUTCOME_UNKNOWN` result. Unknown is recoverable by status/reconciliation and must not be shown as definitive failure.
 - Webhook endpoint validates schema/signature, persists receipt and dedupe key before acknowledgement, then processes synchronously or queues it. Duplicate event ID returns successful acknowledgement without repeating effects. Invalid signature/amount/currency cannot mutate domain state.
 - Timestamps are ISO-8601 UTC. Amounts are integer minor units or exact decimal with explicit currency. Responses omit secrets, password hashes, private customer data in seat maps, and internal stack/provider details.
+
+### Reservation creation
+
+- Customers call `POST /reservations` with a bearer token, one `Idempotency-Key` header, and `{ "showtimeId": "<uuid>", "seatIds": ["<uuid>"] }`. The body accepts one to ten distinct physical seat IDs. The authenticated principal owns the reservation.
+- A `201` response wraps the reservation ID, `ACTIVE` status, showtime ID, sorted seat IDs, `expiresAt`, and `price` with `totalMinor` and `currency` in `data`. The hold expires after the configured duration, measured from PostgreSQL time. Expired active holds touching requested seats can be released atomically during creation. The release endpoint and periodic expiry processor belong to M2-T04.
+- Closed showtimes return `409 SHOWTIME_CLOSED`. Unavailable seats and conflicting keys return `409 SEAT_UNAVAILABLE` and `409 IDEMPOTENCY_KEY_REUSED` respectively. Missing showtimes and seats outside the inventory return `404 RESOURCE_NOT_FOUND`. Unsuccessful reservations leave inventory unchanged.
+- Reservation creation replays the same success or business error for seven days, scoped by customer, operation and key. The seat order does not change the fingerprint. A key can start a new operation after its replay window. A successful replay returns the original expiry and price. Request validation errors occur before the key is recorded.
 
 ## Idempotency and errors
 

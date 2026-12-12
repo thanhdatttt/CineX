@@ -18,6 +18,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
+  @HttpCode(202)
   @AcceptRequestInput('body')
   register(@Body() body: RegisterDto) {
     return this.authService.register(body);

@@ -45,6 +45,14 @@ export function showtimeTurnoverMinutes(
   );
 }
 
+export function reservationHoldMinutes(env: NodeJS.ProcessEnv = process.env) {
+  return positiveInteger(
+    'RESERVATION_HOLD_MINUTES',
+    env.RESERVATION_HOLD_MINUTES,
+    5,
+  );
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const databaseUrl = env.DATABASE_URL?.trim();
   if (!databaseUrl) {
@@ -97,11 +105,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     databaseUrl,
     showtimeTurnoverMinutes: showtimeTurnoverMinutes(env),
     port: positiveInteger('PORT', env.PORT, 3000),
-    reservationHoldMinutes: positiveInteger(
-      'RESERVATION_HOLD_MINUTES',
-      env.RESERVATION_HOLD_MINUTES,
-      5,
-    ),
+    reservationHoldMinutes: reservationHoldMinutes(env),
     paymentReconciliationTimeoutMinutes: positiveInteger(
       'PAYMENT_RECONCILIATION_TIMEOUT_MINUTES',
       env.PAYMENT_RECONCILIATION_TIMEOUT_MINUTES,

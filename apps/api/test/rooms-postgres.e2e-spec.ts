@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { sign } from 'jsonwebtoken';
@@ -6,10 +6,13 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { AUTH_SETTINGS } from '../src/auth/auth.settings';
 import { configureHttp } from '../src/common/configure-http';
+import { reservationHoldMinutes } from '../src/config';
 import { PrismaService } from '../src/database/prisma.service';
-import { UserRole } from '../src/generated/prisma/enums';
+import { SeatType, UserRole } from '../src/generated/prisma/enums';
 
-const databaseUrl = process.env.CINEX_ROOM_TEST_DATABASE_URL;
+const localDatabaseUrl = process.env.CINEX_ROOM_TEST_DATABASE_URL;
+const neonDatabaseUrl = process.env.CINEX_NEON_TEST_DATABASE_URL;
+const databaseUrl = neonDatabaseUrl ?? localDatabaseUrl;
 const suite = databaseUrl ? describe : describe.skip;
 const secret = 'room-layout-e2e-test-secret-more-than-32-bytes';
 
@@ -24,10 +27,24 @@ suite('Room layouts against isolated PostgreSQL', () => {
   let staffToken: string;
 
   beforeAll(async () => {
-    if (!databaseUrl) throw new Error('Set CINEX_ROOM_TEST_DATABASE_URL.');
+    if (!databaseUrl || (localDatabaseUrl && neonDatabaseUrl)) {
+      throw new Error('Select exactly one isolated PostgreSQL test target.');
+    }
     const target = new URL(databaseUrl);
-    if (
-      !['postgres:', 'postgresql:'].includes(target.protocol) ||
+    if (!['postgres:', 'postgresql:'].includes(target.protocol)) {
+      throw new Error('The test target must be a PostgreSQL URL.');
+    }
+    if (neonDatabaseUrl) {
+      if (
+        !target.hostname.endsWith('.neon.tech') ||
+        target.hostname.includes('-pooler') ||
+        target.searchParams.get('sslmode') !== 'require'
+      ) {
+        throw new Error(
+          'Use a direct URL with sslmode=require from the isolated Neon test branch.',
+        );
+      }
+    } else if (
       !['127.0.0.1', 'localhost'].includes(target.hostname) ||
       target.pathname !== '/cinex_room_test'
     ) {
@@ -71,7 +88,9 @@ suite('Room layouts against isolated PostgreSQL', () => {
     });
     cinemaId = cinema.id;
     movieId = (
-      await db.movie.create({ data: { title: 'Test movie', durationMins: 90 } })
+      await db.movie.create({
+        data: { title: 'Test movie', durationMins: 90, status: 'PUBLISHED' },
+      })
     ).id;
     for (const role of [UserRole.ADMIN, UserRole.CUSTOMER, UserRole.STAFF]) {
       const email = `${role.toLowerCase()}-${randomUUID()}@example.com`;
@@ -664,6 +683,781 @@ suite('Room layouts against isolated PostgreSQL', () => {
       });
   });
 
+  it('revokes a replacement refresh token when logout overlaps rotation', async () => {
+    const server = request(app.getHttpServer());
+    const credentials = {
+      email: `logout-${randomUUID()}@example.com`,
+      password: 'a valid test password',
+    };
+    await server
+      .post('/auth/register')
+      .send(credentials)
+      .expect(202, { accepted: true });
+    await server
+      .post('/auth/register')
+      .send({
+        ...credentials,
+        email: credentials.email.toUpperCase(),
+        password: 'different password',
+      })
+      .expect(202, { accepted: true });
+    expect(
+      await db.user.count({ where: { normalizedEmail: credentials.email } }),
+    ).toBe(1);
+    const login = await server
+      .post('/auth/login')
+      .send(credentials)
+      .expect(200);
+    const { refreshToken } = login.body as { refreshToken: string };
+    const hash = createHash('sha256').update(refreshToken).digest('hex');
+    const acquired = deferred();
+    const release = deferred();
+    const blocking = db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM refresh_tokens WHERE token_hash = ${hash} FOR UPDATE`;
+      acquired.resolve();
+      await release.promise;
+    });
+
+    const pending: Promise<request.Response>[] = [];
+    try {
+      await Promise.race([acquired.promise, blocking]);
+      pending.push(
+        server
+          .post('/auth/refresh')
+          .send({ refreshToken })
+          .then((result) => result),
+      );
+      await waitForTokenWaiters(1);
+      pending.push(
+        server
+          .post('/auth/logout')
+          .send({ refreshToken })
+          .then((result) => result),
+      );
+      await waitForTokenWaiters(2);
+    } finally {
+      release.resolve();
+      await blocking;
+    }
+    const [rotation, logout] = await Promise.all(pending);
+    expect(rotation.status).toBe(200);
+    expect(logout.status).toBe(200);
+    const replacement = rotation.body as { refreshToken: string };
+    await server
+      .post('/auth/refresh')
+      .send({ refreshToken: replacement.refreshToken })
+      .expect(401);
+  });
+
+  describe('atomic reservations', () => {
+    it('rejects cancelled and started showtimes without changing their inventory', async () => {
+      const cancelled = await reservationLayout();
+      await db.showtime.update({
+        where: { id: cancelled.showtime.id },
+        data: { status: 'CANCELLED' },
+      });
+      const started = await reservationLayout(new Date(Date.now() - 60_000));
+      for (const { showtime, seats } of [cancelled, started]) {
+        const before = await db.showtimeSeat.findMany({
+          where: { showtimeId: showtime.id },
+          orderBy: { id: 'asc' },
+        });
+        const result = await reserve(showtime.id, [seats[0].seatId]).expect(
+          409,
+        );
+        expect(result.body).toMatchObject({
+          error: { code: 'SHOWTIME_CLOSED' },
+        });
+        expect(
+          await db.showtimeSeat.findMany({
+            where: { showtimeId: showtime.id },
+            orderBy: { id: 'asc' },
+          }),
+        ).toEqual(before);
+        expect(
+          await db.reservation.count({ where: { showtimeId: showtime.id } }),
+        ).toBe(0);
+      }
+    });
+
+    it('rolls back when the showtime starts before the inventory claim', async () => {
+      const [clock] = await db.$queryRaw<
+        { now: Date }[]
+      >`SELECT clock_timestamp() AS now`;
+      const { showtime, seats } = await reservationLayout(
+        new Date(clock.now.getTime() + 2_000),
+      );
+      const acquired = deferred();
+      const release = deferred();
+      const blocker = db.$transaction(async (tx) => {
+        await tx.$executeRaw`LOCK TABLE reservation_items IN SHARE MODE`;
+        acquired.resolve();
+        await release.promise;
+      });
+      let pending: Promise<request.Response> | undefined;
+      try {
+        await Promise.race([acquired.promise, blocker]);
+        pending = reserve(showtime.id, [seats[0].seatId]).then(
+          (response) => response,
+        );
+        for (let attempt = 0; ; attempt++) {
+          const [row] = await db.$queryRaw<{ waiting: boolean }[]>`
+            SELECT EXISTS (
+              SELECT 1 FROM pg_stat_activity
+              WHERE datname = current_database() AND wait_event_type = 'Lock'
+                AND query LIKE '%INSERT%' AND query LIKE '%reservation_items%'
+            ) AS waiting
+          `;
+          if (row.waiting) break;
+          if (attempt === 75)
+            throw new Error('Reservation did not reach the blocked insert.');
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        await db.$queryRaw`
+          SELECT pg_sleep(greatest(extract(epoch FROM (${showtime.startsAt}::timestamptz - clock_timestamp())), 0))::text
+        `;
+      } finally {
+        release.resolve();
+        await blocker;
+      }
+      const response = await pending;
+      expect(response.status).toBe(409);
+      expect(response.body).toMatchObject({
+        error: { code: 'SHOWTIME_CLOSED' },
+      });
+      expect(
+        await db.reservation.count({ where: { showtimeId: showtime.id } }),
+      ).toBe(0);
+      expect(
+        await db.showtimeSeat.findUnique({ where: { id: seats[0].id } }),
+      ).toMatchObject({ status: 'AVAILABLE', reservationId: null });
+    });
+
+    it('validates identity, key, and distinct physical seats at the HTTP boundary', async () => {
+      const { showtime, seats } = await reservationLayout();
+      const seatId = seats[0].seatId;
+      const valid = { showtimeId: showtime.id, seatIds: [seatId] };
+      const server = request(app.getHttpServer());
+      await server
+        .post('/reservations')
+        .set('Idempotency-Key', randomUUID())
+        .send(valid)
+        .expect(401);
+      await reserve(showtime.id, [seatId], randomUUID(), staffToken).expect(
+        403,
+      );
+      await server
+        .post('/reservations')
+        .set('Authorization', customerToken)
+        .send(valid)
+        .expect(400);
+      await reserve(showtime.id, [seatId], 'invalid,key').expect(400);
+      await reserve(showtime.id, [seatId, seatId.toUpperCase()]).expect(400);
+      await reserve(
+        showtime.id,
+        Array.from({ length: 11 }, () => randomUUID()),
+      ).expect(400);
+      await reserve(showtime.id, []).expect(400);
+      await reserve(showtime.id, [randomUUID()]).expect(404);
+      await reserve(randomUUID(), [seatId]).expect(404);
+      const elsewhere = await reservationLayout();
+      await reserve(showtime.id, [seatId, elsewhere.seats[0].seatId]).expect(
+        404,
+      );
+      expect(
+        await db.showtimeSeat.findUnique({ where: { id: seats[0].id } }),
+      ).toMatchObject({ status: 'AVAILABLE', reservationId: null });
+      expect(
+        await db.reservation.count({ where: { showtimeId: showtime.id } }),
+      ).toBe(0);
+    });
+
+    it('replays a concurrent request and stores prices, ownership and expiry once', async () => {
+      const { showtime, seats } = await reservationLayout();
+      const ids = seats.map(({ seatId }) => seatId).sort();
+      const key = randomUUID();
+      const [before] = await db.$queryRaw<
+        { now: Date }[]
+      >`SELECT clock_timestamp() AS now`;
+      const [first, replay] = await Promise.all([
+        reserve(showtime.id, ids, key).expect(201),
+        reserve(showtime.id, [...ids].reverse(), key).expect(201),
+      ]);
+      expect(replay.body).toEqual(first.body);
+      expect(first.body).toMatchObject({
+        data: {
+          status: 'ACTIVE',
+          showtimeId: showtime.id,
+          seatIds: ids,
+          price: { totalMinor: 130000, currency: 'VND' },
+        },
+      });
+      const persisted = await db.reservation.findMany({
+        where: { showtimeId: showtime.id },
+        include: { items: { orderBy: { priceMinor: 'asc' } } },
+      });
+      expect(persisted).toHaveLength(1);
+      expect(persisted[0].userId).toBe(customerId);
+      expect(persisted[0].items.map(({ priceMinor }) => priceMinor)).toEqual([
+        50000, 80000,
+      ]);
+      const [after] = await db.$queryRaw<
+        { now: Date }[]
+      >`SELECT clock_timestamp() AS now`;
+      const holdMilliseconds = reservationHoldMinutes() * 60_000;
+      expect(persisted[0].expiresAt.getTime()).toBeGreaterThanOrEqual(
+        before.now.getTime() + holdMilliseconds,
+      );
+      expect(persisted[0].expiresAt.getTime()).toBeLessThanOrEqual(
+        after.now.getTime() + holdMilliseconds,
+      );
+      const reused = await reserve(showtime.id, [ids[0]], key).expect(409);
+      expect(reused.body).toMatchObject({
+        error: { code: 'IDEMPOTENCY_KEY_REUSED' },
+      });
+      const other = await reservationLayout();
+      await db.idempotencyKey.updateMany({
+        where: { principal: customerId, key },
+        data: { expiresAt: new Date(Date.now() - 1_000) },
+      });
+      await reserve(other.showtime.id, [other.seats[0].seatId], key).expect(
+        201,
+      );
+    });
+
+    it('allows one competing hold and rolls back all seats of a conflicting request', async () => {
+      const { showtime, seats } = await reservationLayout();
+      const [target, spare] = seats;
+      const outcomes = await Promise.all([
+        reserve(showtime.id, [target.seatId]),
+        reserve(showtime.id, [target.seatId]),
+      ]);
+      expect(outcomes.map(({ status }) => status).sort()).toEqual([201, 409]);
+      expect(
+        await db.reservation.count({ where: { showtimeId: showtime.id } }),
+      ).toBe(1);
+      const key = randomUUID();
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const failed = await reserve(
+          showtime.id,
+          [spare.seatId, target.seatId],
+          key,
+        ).expect(409);
+        expect(failed.body).toMatchObject({
+          error: { code: 'SEAT_UNAVAILABLE' },
+        });
+      }
+      expect(
+        await db.showtimeSeat.findUnique({ where: { id: spare.id } }),
+      ).toMatchObject({ status: 'AVAILABLE', reservationId: null });
+      expect(
+        await db.reservation.count({ where: { showtimeId: showtime.id } }),
+      ).toBe(1);
+    });
+
+    it('rolls back a lazy expiry on conflict and replays the same failure', async () => {
+      const { showtime, seats } = await reservationLayout();
+      const [due, unavailable] = seats;
+      const expiredHold = await db.reservation.create({
+        data: {
+          userId: customerId,
+          showtimeId: showtime.id,
+          expiresAt: new Date(Date.now() - 60_000),
+        },
+      });
+      await db.showtimeSeat.update({
+        where: { id: due.id },
+        data: { status: 'HELD', reservationId: expiredHold.id },
+      });
+      const occupied = await reserve(showtime.id, [unavailable.seatId]).expect(
+        201,
+      );
+      const occupantId = (occupied.body as { data: { id: string } }).data.id;
+      const key = randomUUID();
+      const selected = [due.seatId, unavailable.seatId];
+      const rejected = await reserve(showtime.id, selected, key).expect(409);
+      expect(rejected.body).toMatchObject({
+        error: { code: 'SEAT_UNAVAILABLE' },
+      });
+      expect(
+        await db.reservation.findUnique({ where: { id: expiredHold.id } }),
+      ).toMatchObject({ status: 'ACTIVE' });
+      expect(
+        await db.showtimeSeat.findUnique({ where: { id: due.id } }),
+      ).toMatchObject({ status: 'HELD', reservationId: expiredHold.id });
+      await db.$transaction([
+        db.reservation.update({
+          where: { id: occupantId },
+          data: { status: 'CANCELLED' },
+        }),
+        db.showtimeSeat.update({
+          where: { id: unavailable.id },
+          data: { status: 'AVAILABLE', reservationId: null },
+        }),
+      ]);
+      const replay = await reserve(showtime.id, selected, key).expect(409);
+      expect(replay.body).toMatchObject({
+        error: { code: 'SEAT_UNAVAILABLE' },
+      });
+      await reserve(showtime.id, selected).expect(201);
+    });
+
+    it('reclaims only due active ownership and leaves payment-pending inventory protected', async () => {
+      const expiredLayout = await reservationLayout();
+      const pendingLayout = await reservationLayout();
+      for (const [{ showtime, seats }, status] of [
+        [expiredLayout, 'ACTIVE'],
+        [pendingLayout, 'PAYMENT_PENDING'],
+      ] as const) {
+        const hold = await db.reservation.create({
+          data: {
+            userId: customerId,
+            showtimeId: showtime.id,
+            status,
+            expiresAt: new Date(Date.now() - 60_000),
+          },
+        });
+        await db.showtimeSeat.updateMany({
+          where: { showtimeId: showtime.id },
+          data: { reservationId: hold.id, status: 'HELD' },
+        });
+        const result = await reserve(showtime.id, [seats[0].seatId]);
+        const inventory = await db.showtimeSeat.findMany({
+          where: { showtimeId: showtime.id },
+          orderBy: { priceMinor: 'asc' },
+        });
+        const original = await db.reservation.findUnique({
+          where: { id: hold.id },
+        });
+        if (status === 'PAYMENT_PENDING') {
+          expect(result.status).toBe(409);
+          expect(original?.status).toBe('PAYMENT_PENDING');
+          expect(inventory.map(({ reservationId }) => reservationId)).toEqual([
+            hold.id,
+            hold.id,
+          ]);
+        } else {
+          expect(result.status).toBe(201);
+          expect(original?.status).toBe('EXPIRED');
+          const replacement = (result.body as { data: { id: string } }).data.id;
+          expect(inventory).toMatchObject([
+            { status: 'HELD', reservationId: replacement },
+            { status: 'AVAILABLE', reservationId: null },
+          ]);
+        }
+      }
+    });
+
+    function reserve(
+      showtimeId: string,
+      seatIds: string[],
+      key = randomUUID() as string,
+      authorization = customerToken,
+    ) {
+      return request(app.getHttpServer())
+        .post('/reservations')
+        .set('Idempotency-Key', key)
+        .set('Authorization', authorization)
+        .send({ showtimeId, seatIds });
+    }
+
+    async function reservationLayout(
+      startsAt = new Date(Date.now() + 86_400_000),
+    ) {
+      const room = await db.cinemaRoom.create({
+        data: { cinemaId, name: `Reserve ${randomUUID()}` },
+      });
+      const showtime = await db.showtime.create({
+        data: {
+          roomId: room.id,
+          movieId,
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + 7_200_000),
+        },
+      });
+      const physical = await db.seat.createManyAndReturn({
+        data: [1, 2].map((seatNumber) => ({
+          roomId: room.id,
+          rowLabel: 'A',
+          seatNumber,
+        })),
+      });
+      const seats = await db.showtimeSeat.createManyAndReturn({
+        data: physical.map((seat) => ({
+          showtimeId: showtime.id,
+          seatId: seat.id,
+          priceMinor: seat.seatNumber === 1 ? 50000 : 80000,
+        })),
+      });
+      seats.sort((a, b) => a.priceMinor - b.priceMinor);
+      return { showtime, seats };
+    }
+  });
+
+  describe('public showtimes', () => {
+    it('filters by cinema-local start date and paginates by start time and ID', async () => {
+      const { cinema, movie, room } = await publicCatalogue();
+      const inactiveRoom = await db.cinemaRoom.create({
+        data: {
+          cinemaId: cinema.id,
+          name: 'Inactive room',
+          status: 'INACTIVE',
+        },
+      });
+      const [before, first, second, later, next] = await Promise.all([
+        screening(room.id, movie.id, '2090-01-01T16:59:59.999Z'),
+        screening(room.id, movie.id, '2090-01-01T17:00:00Z'),
+        screening(inactiveRoom.id, movie.id, '2090-01-01T17:00:00Z'),
+        screening(room.id, movie.id, '2090-01-02T16:59:59.999Z'),
+        screening(room.id, movie.id, '2090-01-02T17:00:00Z'),
+      ]);
+      const tied = [first.id, second.id].sort();
+      const path = `/cinemas/${cinema.id}/showtimes`;
+      const server = request(app.getHttpServer());
+
+      const all: { body: unknown } = await server.get(path).expect(200);
+      expect(all.body).toMatchObject({
+        data: [before.id, ...tied, later.id, next.id].map((id) => ({ id })),
+        meta: { page: 1, limit: 20, total: 5, totalPages: 1 },
+      });
+      const localDay: { body: unknown } = await server
+        .get(`${path}?date=2090-01-02&limit=2`)
+        .expect(200);
+      expect(localDay.body).toMatchObject({
+        data: tied.map((id) => ({ id })),
+        meta: { page: 1, limit: 2, total: 3, totalPages: 2 },
+      });
+      const secondPage: { body: unknown } = await server
+        .get(`${path}?date=2090-01-02&limit=2&page=2`)
+        .expect(200);
+      expect(secondPage.body).toMatchObject({
+        data: [{ id: later.id, startsAt: '2090-01-02T16:59:59.999Z' }],
+        meta: { page: 2, limit: 2, total: 3, totalPages: 2 },
+      });
+      await server.get(`${path}?date=2090-01-04`).expect(200, {
+        data: [],
+        meta: { page: 1, limit: 20, total: 0, totalPages: 0 },
+      });
+    });
+
+    it('uses the cinema day even when daylight saving shortens it', async () => {
+      const { cinema, room, movie } = await publicCatalogue('America/New_York');
+      const first = await screening(room.id, movie.id, '2090-03-12T05:00:00Z');
+      const last = await screening(room.id, movie.id, '2090-03-13T03:59:59Z');
+      await screening(room.id, movie.id, '2090-03-13T04:00:00Z');
+      const result: { body: unknown } = await request(app.getHttpServer())
+        .get(`/cinemas/${cinema.id}/showtimes?date=2090-03-12`)
+        .expect(200);
+      expect(result.body).toMatchObject({
+        data: [{ id: first.id }, { id: last.id }],
+        meta: { total: 2 },
+      });
+    });
+
+    it('uses ISO offset signs for cinemas configured with fixed UTC offsets', async () => {
+      const cases = [
+        { timezone: '+07:00', midnight: '2090-01-01T17:00:00Z' },
+        { timezone: '-0730', midnight: '2090-01-02T07:30:00Z' },
+      ];
+      for (const { timezone, midnight } of cases) {
+        const { cinema, room, movie } = await publicCatalogue(timezone);
+        const before = new Date(Date.parse(midnight) - 1).toISOString();
+        await screening(room.id, movie.id, before);
+        const first = await screening(room.id, movie.id, midnight);
+        const result: { body: unknown } = await request(app.getHttpServer())
+          .get(`/cinemas/${cinema.id}/showtimes?date=2090-01-02`)
+          .expect(200);
+        expect(result.body).toMatchObject({
+          data: [{ id: first.id }],
+          meta: { total: 1 },
+        });
+      }
+    });
+
+    it('applies the same visibility rules to lists, details and seat maps', async () => {
+      const { cinema, movie, room } = await publicCatalogue();
+      const other = await publicCatalogue();
+      const start = '2090-01-01T18:00:00Z';
+      const draft = await db.movie.create({
+        data: { title: 'Draft movie', durationMins: 90 },
+      });
+      const now = Date.now();
+      const [visible, unpublished, cancelled, completed, started, elsewhere] =
+        await Promise.all([
+          screening(room.id, movie.id, start),
+          screening(room.id, draft.id, start),
+          screening(room.id, movie.id, start, 'CANCELLED'),
+          screening(room.id, movie.id, start, 'COMPLETED'),
+          screening(room.id, movie.id, new Date(now - 60_000).toISOString()),
+          screening(other.room.id, other.movie.id, start),
+        ]);
+      await db.cinemaRoom.update({
+        where: { id: room.id },
+        data: { status: 'INACTIVE' },
+      });
+      const server = request(app.getHttpServer());
+      const path = `/cinemas/${cinema.id}/showtimes`;
+      const listed: { body: unknown } = await server.get(path).expect(200);
+      expect(listed.body).toMatchObject({
+        data: [{ id: visible.id }],
+        meta: { total: 1 },
+      });
+      const detail: { body: unknown } = await server
+        .get(`/showtimes/${visible.id}`)
+        .expect(200);
+      expect(detail.body).toEqual({
+        data: {
+          id: visible.id,
+          startsAt: '2090-01-01T18:00:00.000Z',
+          endsAt: '2090-01-01T19:30:00.000Z',
+          status: 'SCHEDULED',
+          movie: { id: movie.id, title: movie.title },
+          room: {
+            id: room.id,
+            name: room.name,
+            cinema: {
+              id: cinema.id,
+              name: cinema.name,
+              timezone: cinema.timezone,
+            },
+          },
+        },
+      });
+      await server.get(`/showtimes/${visible.id}/seats`).expect(200);
+
+      await db.cinema.update({
+        where: { id: other.cinema.id },
+        data: { status: 'INACTIVE' },
+      });
+      await server.get(`/cinemas/${other.cinema.id}/showtimes`).expect(404);
+      await server.get(`/cinemas/${randomUUID()}/showtimes`).expect(404);
+      for (const id of [
+        unpublished.id,
+        cancelled.id,
+        completed.id,
+        started.id,
+        elsewhere.id,
+        randomUUID(),
+      ]) {
+        await server.get(`/showtimes/${id}`).expect(404);
+        await server.get(`/showtimes/${id}/seats`).expect(404);
+      }
+    });
+
+    it('rejects malformed IDs, invalid dates, unrecognized and repeated query values', async () => {
+      const { cinema, room, movie } = await publicCatalogue();
+      const showtime = await screening(
+        room.id,
+        movie.id,
+        '2090-01-01T18:00:00Z',
+      );
+      const path = `/cinemas/${cinema.id}/showtimes`;
+      const server = request(app.getHttpServer());
+      for (const url of [
+        '/cinemas/not-a-uuid/showtimes',
+        '/showtimes/not-a-uuid',
+        '/showtimes/not-a-uuid/seats',
+        `${path}?date=2090-02-30`,
+        `${path}?date=0000-01-01`,
+        `${path}?date=2090-01-01T00:00:00Z`,
+        `${path}?date=`,
+        `${path}?date=2090-01-01&date=2090-01-02`,
+        `${path}?page=0`,
+        `${path}?limit=101`,
+        `${path}?status=SCHEDULED`,
+        `/showtimes/${showtime.id}?include=reservations`,
+        `/showtimes/${showtime.id}/seats?include=owner`,
+      ]) {
+        const response: { body: unknown } = await server.get(url).expect(400);
+        expect(response.body).toMatchObject({
+          error: { code: 'VALIDATION_ERROR' },
+        });
+      }
+    });
+
+    it('returns only showtime inventory and refreshes committed states without exposing owners', async () => {
+      const { cinema, room, movie } = await publicCatalogue();
+      const [late, first, second] = await Promise.all(
+        [
+          {
+            roomId: room.id,
+            rowLabel: 'B',
+            seatNumber: 1,
+            seatType: SeatType.COUPLE,
+          },
+          {
+            roomId: room.id,
+            rowLabel: 'A',
+            seatNumber: 2,
+            seatType: SeatType.STANDARD,
+          },
+          {
+            roomId: room.id,
+            rowLabel: 'A',
+            seatNumber: 10,
+            seatType: SeatType.VIP,
+          },
+          { roomId: room.id, rowLabel: 'A', seatNumber: 1, isEnabled: false },
+        ].map((data) => db.seat.create({ data })),
+      );
+      const server = request(app.getHttpServer());
+      const created: { body: unknown } = await server
+        .post('/admin/showtimes')
+        .set('Authorization', adminToken)
+        .send({
+          cinemaId: cinema.id,
+          roomId: room.id,
+          movieId: movie.id,
+          startsAt: '2090-01-01T18:00:00Z',
+          endsAt: '2090-01-01T19:30:00Z',
+          prices: { STANDARD: 50000, VIP: 80000, COUPLE: 100000 },
+        })
+        .expect(201);
+      const showtime = expectRoom(created.body, {
+        roomId: room.id,
+        movieId: movie.id,
+      });
+      const otherShowtime = await screening(
+        room.id,
+        movie.id,
+        '2090-01-02T18:00:00Z',
+      );
+      await db.showtimeSeat.create({
+        data: {
+          showtimeId: otherShowtime.id,
+          seatId: first.id,
+          priceMinor: 30000,
+        },
+      });
+      await db.seat.update({
+        where: { id: first.id },
+        data: { isEnabled: false },
+      });
+      const path = `/showtimes/${showtime.id}/seats`;
+      const originalSeats = [
+        {
+          seatId: first.id,
+          rowLabel: 'A',
+          seatNumber: 2,
+          seatType: 'STANDARD',
+          status: 'AVAILABLE',
+          priceMinor: 50000,
+          currency: 'VND',
+        },
+        {
+          seatId: second.id,
+          rowLabel: 'A',
+          seatNumber: 10,
+          seatType: 'VIP',
+          status: 'AVAILABLE',
+          priceMinor: 80000,
+          currency: 'VND',
+        },
+        {
+          seatId: late.id,
+          rowLabel: 'B',
+          seatNumber: 1,
+          seatType: 'COUPLE',
+          status: 'AVAILABLE',
+          priceMinor: 100000,
+          currency: 'VND',
+        },
+      ];
+      await server.get(path).expect(200, {
+        data: { showtimeId: showtime.id, seats: originalSeats },
+      });
+
+      const held = await db.reservation.create({
+        data: {
+          userId: customerId,
+          showtimeId: showtime.id,
+          expiresAt: new Date(Date.now() + 300_000),
+        },
+      });
+      const confirmed = await db.reservation.create({
+        data: {
+          userId: customerId,
+          showtimeId: showtime.id,
+          status: 'CONFIRMED',
+          expiresAt: new Date(),
+        },
+      });
+      const booking = await db.booking.create({
+        data: {
+          userId: customerId,
+          showtimeId: showtime.id,
+          reservationId: confirmed.id,
+          status: 'CONFIRMED',
+          totalMinor: 100000,
+        },
+      });
+      await db.$transaction([
+        db.showtimeSeat.update({
+          where: {
+            showtimeId_seatId: { showtimeId: showtime.id, seatId: second.id },
+          },
+          data: { status: 'HELD', reservationId: held.id },
+        }),
+        db.showtimeSeat.update({
+          where: {
+            showtimeId_seatId: { showtimeId: showtime.id, seatId: late.id },
+          },
+          data: { status: 'BOOKED', bookingId: booking.id },
+        }),
+      ]);
+      await server
+        .get(path)
+        .expect('Cache-Control', 'no-store')
+        .expect(200, {
+          data: {
+            showtimeId: showtime.id,
+            seats: [
+              originalSeats[0],
+              { ...originalSeats[1], status: 'HELD' },
+              { ...originalSeats[2], status: 'BOOKED' },
+            ],
+          },
+        });
+      await server.get(`/showtimes/${otherShowtime.id}/seats`).expect(200, {
+        data: {
+          showtimeId: otherShowtime.id,
+          seats: [{ ...originalSeats[0], priceMinor: 30000 }],
+        },
+      });
+    });
+
+    async function publicCatalogue(timezone = 'Asia/Ho_Chi_Minh') {
+      const cinema = await db.cinema.create({
+        data: { name: 'Public cinema', address: 'Test address', timezone },
+      });
+      const room = await db.cinemaRoom.create({
+        data: { cinemaId: cinema.id, name: 'Room 1' },
+      });
+      const movie = await db.movie.create({
+        data: { title: 'Public movie', durationMins: 90, status: 'PUBLISHED' },
+      });
+      return { cinema, room, movie };
+    }
+
+    function screening(
+      roomId: string,
+      movieId: string,
+      start: string,
+      status: 'SCHEDULED' | 'CANCELLED' | 'COMPLETED' = 'SCHEDULED',
+    ) {
+      const startsAt = new Date(start);
+      return db.showtime.create({
+        data: {
+          roomId,
+          movieId,
+          status,
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + 90 * 60_000),
+        },
+      });
+    }
+  });
+
   async function waitForRoomLock() {
     for (let attempt = 0; attempt < 50; attempt++) {
       const [activity] = await db.$queryRaw<{ waiting: boolean }[]>`
@@ -679,6 +1473,21 @@ suite('Room layouts against isolated PostgreSQL', () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     throw new Error('The API did not wait on the room row lock.');
+  }
+
+  async function waitForTokenWaiters(count: number) {
+    for (let attempt = 0; attempt < 75; attempt++) {
+      const [activity] = await db.$queryRaw<{ waiting: number }[]>`
+        SELECT count(*)::int AS waiting FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'
+          AND (query LIKE '%refresh_tokens%' OR query LIKE '%pg_advisory_xact_lock%')
+      `;
+      if (activity.waiting >= count) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error(
+      'Expected the token operations to wait on PostgreSQL locks.',
+    );
   }
 
   async function layout() {

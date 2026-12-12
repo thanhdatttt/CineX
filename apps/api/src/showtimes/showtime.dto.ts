@@ -3,11 +3,23 @@ import {
   IsDateString,
   IsInt,
   IsObject,
+  Matches,
   Max,
   Min,
   ValidateNested,
 } from 'class-validator';
-import { OptionalField, Uuid } from '../common/request-validation';
+import {
+  OptionalField,
+  PaginationQueryDto,
+  Uuid,
+} from '../common/request-validation';
+
+export class PublicShowtimesQueryDto extends PaginationQueryDto {
+  @OptionalField()
+  @IsDateString({ strict: true })
+  @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)
+  date?: string;
+}
 
 export class SeatPricesDto {
   @IsInt()

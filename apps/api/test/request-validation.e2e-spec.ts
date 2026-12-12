@@ -232,7 +232,7 @@ describe('Request validation (HTTP)', () => {
     await server
       .post('/auth/register')
       .send({ email: ' alice@example.com ', password: '  long password  ' })
-      .expect(201);
+      .expect(202);
     expect(calls.register).toHaveBeenCalledWith({
       email: 'alice@example.com',
       password: '  long password  ',

@@ -1,12 +1,8 @@
-import {
-  ConflictException,
-  Inject,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { sign } from 'jsonwebtoken';
 import { PrismaService } from '../database/prisma.service';
+import type { Prisma } from '../generated/prisma/client';
 import { UserRole } from '../generated/prisma/enums';
 import { LoginDto, RegisterDto } from './auth.dto';
 import { AuthenticatedUser } from './auth.types';
@@ -27,22 +23,16 @@ export class AuthService {
     const normalizedEmail = email.toLowerCase();
     const passwordHash = await hashPassword(input.password);
 
-    let user: AuthenticatedUser;
     try {
-      user = await this.prisma.user.create({
+      await this.prisma.user.create({
         data: { email, normalizedEmail, passwordHash, role: UserRole.CUSTOMER },
-        select: { id: true, email: true, role: true },
+        select: { id: true },
       });
     } catch (error) {
-      if (isUniqueConstraintError(error)) {
-        throw new ConflictException(
-          'An account with this email already exists.',
-        );
-      }
-      throw error;
+      if (!isUniqueConstraintError(error)) throw error;
     }
 
-    return this.createSession(user);
+    return { accepted: true };
   }
 
   async login(input: LoginDto) {
@@ -79,53 +69,62 @@ export class AuthService {
 
   async refresh(input: RefreshTokenDto) {
     const presentedHash = hashRefreshToken(input.refreshToken);
-    const result = await this.prisma.$transaction(async (tx) => {
-      const token = await tx.refreshToken.findUnique({
-        where: { tokenHash: presentedHash },
-        include: {
-          user: {
-            select: { id: true, email: true, role: true, status: true },
+    const result = await this.prisma.$transaction(
+      async (tx) => {
+        const identity = await tx.refreshToken.findUnique({
+          where: { tokenHash: presentedHash },
+          select: { id: true, familyId: true },
+        });
+        if (!identity) return { kind: 'invalid' as const };
+        await lockRefreshFamily(tx, identity.familyId);
+        const token = await tx.refreshToken.findUnique({
+          where: { id: identity.id },
+          include: {
+            user: {
+              select: { id: true, email: true, role: true, status: true },
+            },
           },
-        },
-      });
-      if (!token) return { kind: 'invalid' as const };
+        });
+        if (!token) return { kind: 'invalid' as const };
 
-      const now = new Date();
-      const rotation = await tx.refreshToken.updateMany({
-        where: {
-          id: token.id,
-          revokedAt: null,
-          expiresAt: { gt: now },
-        },
-        data: { revokedAt: now },
-      });
-      if (rotation.count !== 1 || token.user.status !== 'ACTIVE') {
-        await tx.refreshToken.updateMany({
-          where: { familyId: token.familyId, revokedAt: null },
+        const now = new Date();
+        const rotation = await tx.refreshToken.updateMany({
+          where: {
+            id: token.id,
+            revokedAt: null,
+            expiresAt: { gt: now },
+          },
           data: { revokedAt: now },
         });
-        return { kind: 'invalid' as const };
-      }
+        if (rotation.count !== 1 || token.user.status !== 'ACTIVE') {
+          await tx.refreshToken.updateMany({
+            where: { familyId: token.familyId, revokedAt: null },
+            data: { revokedAt: now },
+          });
+          return { kind: 'invalid' as const };
+        }
 
-      const nextRefreshToken = randomBytes(32).toString('base64url');
-      await tx.refreshToken.create({
-        data: {
-          userId: token.userId,
-          familyId: token.familyId,
-          tokenHash: hashRefreshToken(nextRefreshToken),
-          expiresAt: refreshExpiry(this.settings.jwtRefreshTokenTtlDays, now),
-        },
-      });
-      return {
-        kind: 'rotated' as const,
-        user: {
-          id: token.user.id,
-          email: token.user.email,
-          role: token.user.role,
-        },
-        refreshToken: nextRefreshToken,
-      };
-    });
+        const nextRefreshToken = randomBytes(32).toString('base64url');
+        await tx.refreshToken.create({
+          data: {
+            userId: token.userId,
+            familyId: token.familyId,
+            tokenHash: hashRefreshToken(nextRefreshToken),
+            expiresAt: refreshExpiry(this.settings.jwtRefreshTokenTtlDays, now),
+          },
+        });
+        return {
+          kind: 'rotated' as const,
+          user: {
+            id: token.user.id,
+            email: token.user.email,
+            role: token.user.role,
+          },
+          refreshToken: nextRefreshToken,
+        };
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
 
     if (result.kind !== 'rotated') {
       throw new UnauthorizedException('Invalid refresh token.');
@@ -135,17 +134,21 @@ export class AuthService {
 
   async logout(input: RefreshTokenDto): Promise<{ success: true }> {
     const tokenHash = hashRefreshToken(input.refreshToken);
-    await this.prisma.$transaction(async (tx) => {
-      const token = await tx.refreshToken.findUnique({
-        where: { tokenHash },
-        select: { familyId: true },
-      });
-      if (!token) return;
-      await tx.refreshToken.updateMany({
-        where: { familyId: token.familyId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-    });
+    await this.prisma.$transaction(
+      async (tx) => {
+        const token = await tx.refreshToken.findUnique({
+          where: { tokenHash },
+          select: { familyId: true },
+        });
+        if (!token) return;
+        await lockRefreshFamily(tx, token.familyId);
+        await tx.refreshToken.updateMany({
+          where: { familyId: token.familyId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
     return { success: true };
   }
 
@@ -180,6 +183,15 @@ export class AuthService {
       user,
     };
   }
+}
+
+async function lockRefreshFamily(
+  tx: Prisma.TransactionClient,
+  familyId: string,
+) {
+  // All rotations and revocations must observe the same token family in order.
+  const lockKey = `refresh-token-family:${familyId}`;
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text`;
 }
 
 function hashRefreshToken(token: string): string {

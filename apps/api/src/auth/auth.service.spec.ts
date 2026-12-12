@@ -45,21 +45,11 @@ describe('AuthService', () => {
           normalizedEmail: 'alice@example.com',
           role: UserRole.CUSTOMER,
         }),
-        select: { id: true, email: true, role: true },
+        select: { id: true },
       }),
     );
-    expect(result.user).toEqual({
-      id: 'user-1',
-      email: 'Alice@Example.com',
-      role: UserRole.CUSTOMER,
-    });
-    expect(JSON.stringify(result)).not.toContain('passwordHash');
-    const claims = verify(result.accessToken, settings.jwtSecret, {
-      algorithms: ['HS256'],
-      issuer: 'cinex-api',
-      audience: 'cinex-client',
-    });
-    expect(claims).toMatchObject({ sub: 'user-1', exp: expect.any(Number) });
+    expect(result).toEqual({ accepted: true });
+    expect(prisma.refreshToken.create).not.toHaveBeenCalled();
   });
 
   it('authenticates valid passwords and rejects invalid ones', async () => {
@@ -77,6 +67,12 @@ describe('AuthService', () => {
       password: 'correct horse battery staple',
     });
     expect(result.user.id).toBe('user-1');
+    const claims = verify(result.accessToken, settings.jwtSecret, {
+      algorithms: ['HS256'],
+      issuer: 'cinex-api',
+      audience: 'cinex-client',
+    });
+    expect(claims).toMatchObject({ sub: 'user-1', exp: expect.any(Number) });
     expect(prisma.user.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { normalizedEmail: 'alice@example.com' },
@@ -98,14 +94,17 @@ describe('AuthService', () => {
   });
 
   it('stores only a hash of a high-entropy refresh token', async () => {
-    prisma.user.create.mockResolvedValue({
+    const password = 'correct horse battery staple';
+    prisma.user.findUnique.mockResolvedValue({
       id: 'user-1',
       email: 'alice@example.com',
       role: UserRole.CUSTOMER,
+      status: 'ACTIVE',
+      passwordHash: await hashPassword(password),
     });
-    const result = await service.register({
+    const result = await service.login({
       email: 'alice@example.com',
-      password: 'correct horse battery staple',
+      password,
     });
     expect(result.refreshToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(prisma.refreshToken.create).toHaveBeenCalledWith({
@@ -134,6 +133,7 @@ describe('AuthService', () => {
       },
     };
     const tx = {
+      $queryRaw: jest.fn(),
       refreshToken: {
         findUnique: jest.fn().mockResolvedValue(tokenRecord),
         updateMany: jest
