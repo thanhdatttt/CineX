@@ -13,8 +13,8 @@ As of 2026-11-11, M0 is complete. The repository has a runnable React/TypeScript
 | M2 — Safe reservations | Atomic holds, idempotency, release/expiry, PostgreSQL concurrency evidence | M1 |
 | M3 — Booking and payment | Server pricing, voucher quotas, payment adapter, verified webhooks and race recovery | M2 |
 | M4 — Tickets and operations | Ticket issuance/admission, recoverable async work, cancellation when policy is defined | M3 |
-| M5 — System hardening | Redis cache/rate limits, observability, security and operational docs | M1–M4 |
-| M6 — CineX web UI | Customer booking flows, admin catalogue and scheduling, and staff ticket admission | Relevant API tasks in M1–M4 |
+| M5 — System hardening | Redis cache/rate limits, admin catalogue reads, observability, security and operational docs | M1–M4 |
+| M6 — CineX web UI | Customer booking flows, admin catalogue and scheduling, and staff ticket admission | Relevant API tasks in M1–M4, plus M5-T08 for the admin UI |
 | M7 — Verified delivery | CI, Docker clean setup, concurrency/load evidence and completion report | M0–M6 for the final requirements audit |
 
 M5 and M6 can run in parallel. Each M6 task can start when its own dependencies are ready. M7 keeps its existing task dependencies, with the final requirements audit covering the UI work moved from M5 to M6.

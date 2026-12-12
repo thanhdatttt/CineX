@@ -29,6 +29,12 @@ Admin/staff operational reads and writes must also enforce scope on the server. 
 
 Keep TMDB credentials and outbound calls in the backend integration adapter. Search/detail results are candidate data only: importing requires an explicit admin action and creates/updates a persisted CineX movie record. Public `GET /movies` and `GET /movies/:id` read CineX persistence only and must not proxy to TMDB. If TMDB is absent or down, manual admin catalogue operations and public CineX reads remain available.
 
+### Admin catalogue reads (planned, M5-T08)
+
+- `GET /admin/movies` and `GET /admin/cinemas` require `ADMIN`. Both accept `page`, `limit`, and an optional `status`. Movie statuses are `DRAFT`, `PUBLISHED`, and `ARCHIVED`. Cinema statuses are `ACTIVE`, `INACTIVE`, and `ARCHIVED`. Without a status filter, the list includes all statuses.
+- Lists use the existing `{ data, meta }` pagination envelope and order by movie title or cinema name, then ID. `GET /admin/movies/:id` and `GET /admin/cinemas/:id` return `{ data }` with persisted editable fields and lifecycle state, including for records hidden from public reads.
+- Validate query values and UUIDs with the existing error conventions. Return `404` for a missing record, `401` for an unauthenticated caller, and `403` for an authenticated caller without the admin role.
+
 ### Implemented room and seat operations (M1-T04)
 
 - Admins list and create rooms at `/admin/cinemas/:cinemaId/rooms` and read, patch, or delete a room at `/admin/rooms/:roomId`. Room responses include `layoutLocked`.
@@ -74,6 +80,23 @@ Keep TMDB credentials and outbound calls in the backend integration adapter. Sea
 - A `201` response wraps the reservation ID, `ACTIVE` status, showtime ID, sorted seat IDs, `expiresAt`, and `price` with `totalMinor` and `currency` in `data`. The hold expires after the configured duration, measured from PostgreSQL time. Expired active holds touching requested seats can be released atomically during creation. The release endpoint and periodic expiry processor belong to M2-T04.
 - Closed showtimes return `409 SHOWTIME_CLOSED`. Unavailable seats and conflicting keys return `409 SEAT_UNAVAILABLE` and `409 IDEMPOTENCY_KEY_REUSED` respectively. Missing showtimes and seats outside the inventory return `404 RESOURCE_NOT_FOUND`. Unsuccessful reservations leave inventory unchanged.
 - Reservation creation replays the same success or business error for seven days, scoped by customer, operation and key. The seat order does not change the fingerprint. A key can start a new operation after its replay window. A successful replay returns the original expiry and price. Request validation errors occur before the key is recorded.
+
+### Reservation detail and release (planned, M2-T04)
+
+- `GET /reservations/:id` returns the customer's reservation in `{ data }` with `id`, `showtimeId`, `status`, `seatIds`, `expiresAt`, and `price` (`totalMinor` and `currency`). Scope the lookup by reservation ID and authenticated customer. Absent and other customers' reservations use the same `404 RESOURCE_NOT_FOUND` response.
+- Detail is read-only and reports an `ACTIVE` hold at or past its expiry as effectively `EXPIRED` using database time, even before expiry processing updates inventory. A `PAYMENT_PENDING` hold retains that status past the original `expiresAt`. Clients use detail to recover current hold state after reload or an idempotent creation replay.
+- `POST /reservations/:id/release` applies the same owner scope and releases only an unexpired `ACTIVE` hold. Return the reservation detail shape with status `CANCELLED` after release, including on a retry after successful release. Return `409 RESERVATION_EXPIRED` when an active hold has expired or already has status `EXPIRED`. Reject other ineligible states with `409` and preserve inventory. The release response describes the reservation rather than current seat-map availability.
+
+### Booking detail and payment status (planned, M3-T01 and M3-T06)
+
+- M3-T01 provides owner-scoped `GET /bookings` for history and `GET /bookings/:id` for detail. M3-T06 adds `payment` to booking detail so clients can reload the server's current result without initiating another attempt. Use the same `404 RESOURCE_NOT_FOUND` for missing and other customers' bookings.
+- Booking detail returns its booking `status` separately from `payment`. Use `payment: null` before the first attempt. Otherwise return the latest persisted attempt's `id` and client-facing `status`. `PENDING` is awaiting a result, `OUTCOME_UNKNOWN` is awaiting authoritative reconciliation, `FAILED` is definitive failure, and `SUCCEEDED` means the provider success was verified. Gateway timeouts remain recoverable and are never reported as definitive failure.
+- The latest attempt also returns `reconciliation`, which is `null` in ordinary processing, `MANUAL_REVIEW_REQUIRED` for an unresolved attempt escalated after its deadline, or `COMPENSATION_REQUIRED` for verified success that cannot be fulfilled. These values come from persisted server state. The UI shows booking confirmation only when booking `status` is `CONFIRMED`. The original reservation expiry and a gateway redirect do not determine the result.
+
+### Booking tickets (planned, M4-T01)
+
+- Extend owner-scoped `GET /bookings/:id` with a `tickets` array of issued references containing `id`, `bookingItemId`, and `status`. Return an empty array before issuance. A confirmed booking with no issued tickets yet can be refreshed.
+- `GET /tickets/:id` returns ticket detail to the booking owner, including ticket status and the opaque `qrPayload` for a `VALID` ticket on a confirmed booking. Return `qrPayload: null` for other ticket states or ineligible bookings. The QR payload contains no personal data. Absent tickets and tickets belonging to other customers use the same `404 RESOURCE_NOT_FOUND` response. Staff continue to use the scoped admission endpoint.
 
 ## Idempotency and errors
 

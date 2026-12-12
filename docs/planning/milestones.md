@@ -38,9 +38,9 @@ Tasks: [M4-T01](tasks/M4-T01-ticket-issuance.md), [M4-T02](tasks/M4-T02-ticket-a
 
 ## M5 — System hardening
 
-Tasks: [M5-T01](tasks/M5-T01-redis-cache.md), [M5-T02](tasks/M5-T02-shared-rate-limits.md), [M5-T03](tasks/M5-T03-observability-and-health.md), [M5-T06](tasks/M5-T06-security-and-api-contract.md), [M5-T07](tasks/M5-T07-required-architecture-docs.md).
+Tasks: [M5-T01](tasks/M5-T01-redis-cache.md), [M5-T02](tasks/M5-T02-shared-rate-limits.md), [M5-T03](tasks/M5-T03-observability-and-health.md), [M5-T06](tasks/M5-T06-security-and-api-contract.md), [M5-T07](tasks/M5-T07-required-architecture-docs.md), [M5-T08](tasks/M5-T08-admin-catalogue-reads.md).
 
-**Exit:** Redis degradation follows ADR-006. Authorization, operational signals, the API contract, and required docs are in place.
+**Exit:** Redis degradation follows ADR-006. Authorization, admin-only catalogue reads, operational signals, the API contract, and required docs are in place.
 
 ## M6 — CineX web UI
 
