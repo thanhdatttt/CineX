@@ -16,7 +16,7 @@ Tasks: [M1-T01](tasks/M1-T01-domain-schema.md), [M1-T02](tasks/M1-T02-auth-and-a
 
 **Exit:** admin manages supported catalogue/schedules; public users browse movies, cinemas, showtimes and seat maps; inventory is unique per showtime/seat and layout history is safe.
 
-**Acceptance (2026-12-10).** M1 is accepted based on the local PostgreSQL 18 integration results and the project owner's confirmation that all four migrations applied on Neon. The full suite passed 42 unit tests and 94 HTTP tests, including duplicate inventory, layout history, token-family revocation, public showtimes and seat maps, and `SHOWTIME_CLOSED` with unchanged inventory. Root lint, typecheck and build, Prisma validation, and OpenAPI YAML and reference checks also passed. The project owner deferred the isolated Neon integration run to [M6-T01](tasks/M6-T01-ci-and-clean-setup.md).
+**Acceptance (2026-12-10).** M1 is accepted based on the local PostgreSQL 18 integration results and the project owner's confirmation that all four migrations applied on Neon. The full suite passed 42 unit tests and 94 HTTP tests, including duplicate inventory, layout history, token-family revocation, public showtimes and seat maps, and `SHOWTIME_CLOSED` with unchanged inventory. Root lint, typecheck and build, Prisma validation, and OpenAPI YAML and reference checks also passed. The project owner deferred the isolated Neon integration run to [M7-T01](tasks/M7-T01-ci-and-clean-setup.md).
 
 ## M2 — Safe reservations
 
@@ -36,14 +36,30 @@ Tasks: [M4-T01](tasks/M4-T01-ticket-issuance.md), [M4-T02](tasks/M4-T02-ticket-a
 
 **Exit:** confirmed booking yields one opaque ticket per item; admission is single-use and scoped; async work survives retries/restarts. Cancellation ships only after its policy is approved and recorded.
 
-## M5 — Complete product and hardening
+## M5 — System hardening
 
-Tasks: [M5-T01](tasks/M5-T01-redis-cache.md), [M5-T02](tasks/M5-T02-shared-rate-limits.md), [M5-T03](tasks/M5-T03-observability-and-health.md), [M5-T04](tasks/M5-T04-customer-frontend.md), [M5-T05](tasks/M5-T05-admin-staff-frontend.md), [M5-T06](tasks/M5-T06-security-and-api-contract.md), [M5-T07](tasks/M5-T07-required-architecture-docs.md).
+Tasks: [M5-T01](tasks/M5-T01-redis-cache.md), [M5-T02](tasks/M5-T02-shared-rate-limits.md), [M5-T03](tasks/M5-T03-observability-and-health.md), [M5-T06](tasks/M5-T06-security-and-api-contract.md), [M5-T07](tasks/M5-T07-required-architecture-docs.md).
 
-**Exit:** customer/admin/staff critical flows work end-to-end; Redis degradation follows ADR-006; authorization, operational signals, API contract, and required docs are in place.
+**Exit:** Redis degradation follows ADR-006. Authorization, operational signals, the API contract, and required docs are in place.
 
-## M6 — Verified delivery
+## M6 — CineX web UI
 
-Tasks: [M6-T01](tasks/M6-T01-ci-and-clean-setup.md), [M6-T02](tasks/M6-T02-k6-contention-and-load.md), [M6-T03](tasks/M6-T03-final-requirements-audit.md).
+M6 takes over the frontend scope from M5-T04 and M5-T05. Start each slice as its API dependencies become available. Read [DESIGN.md](../UI_reference/cinematic_prestige/DESIGN.md) and use the relevant [screenshots and HTML samples](../UI_reference/) for visual guidance. Use [the product requirements](../requirements.md#13-frontend-requirements) and the [API contract](../architecture/api-design.md) for application behavior.
+
+Tasks
+
+- [M6-T01 — Web app shell and account access](tasks/M6-T01-web-shell-and-auth.md)
+- [M6-T02 — Public catalogue and showtime discovery](tasks/M6-T02-catalogue-and-showtimes.md)
+- [M6-T03 — Seat selection and reservation](tasks/M6-T03-seat-selection-and-reservation.md)
+- [M6-T04 — Checkout and payment status](tasks/M6-T04-checkout-and-payment.md)
+- [M6-T05 — Booking history and e-tickets](tasks/M6-T05-booking-history-and-tickets.md)
+- [M6-T06 — Admin catalogue and scheduling](tasks/M6-T06-admin-catalogue-and-scheduling.md)
+- [M6-T07 — Staff ticket admission](tasks/M6-T07-staff-ticket-admission.md)
+
+**Exit.** The required customer, admin, and staff flows work against CineX APIs, with evidence for input validation, authorization errors, seat conflict and expiry recovery, distinct payment outcomes, and single-use admission. Customer flows are usable on desktop and mobile and use consistent VND amounts and cinema-local showtimes.
+
+## M7 — Verified delivery
+
+Tasks: [M7-T01](tasks/M7-T01-ci-and-clean-setup.md), [M7-T02](tasks/M7-T02-k6-contention-and-load.md), [M7-T03](tasks/M7-T03-final-requirements-audit.md).
 
 **Exit:** documented CI and clean Docker setup work; PostgreSQL integration tests run against isolated Neon test data and k6 evidence is recorded from actual runs; requirements checklist reports DONE/PARTIAL/NOT DONE with evidence.

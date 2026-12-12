@@ -1,10 +1,10 @@
-# M6-T02 — Measure contention and representative load
+# M7-T02 — Measure contention and representative load
 
 **Objective.** Add reproducible k6 scenarios and report only observed results.
 
 **Requirements references.** `requirements.md` §7.2, §12.3, §17; ADR-002.
 
-**Dependencies.** M2-T05, M3-T06, M5-T01, M5-T02, M6-T01.
+**Dependencies.** M2-T05, M3-T06, M5-T01, M5-T02, M7-T01.
 
 **Files/modules affected.** `k6/` scripts and run/report documentation.
 
