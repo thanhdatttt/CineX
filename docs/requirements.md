@@ -390,7 +390,6 @@ Recommended states:
 -   `PAYMENT_PENDING`
 -   `CONFIRMED`
 -   `EXPIRED`
--   `RELEASED`
 -   `CANCELLED`
 
 Allowed transitions:
@@ -406,7 +405,7 @@ Allowed transitions:
                                                   no protected payment
                                                   attempt is in progress
 
-  ACTIVE                  RELEASED                Customer explicitly
+  ACTIVE                  CANCELLED               Customer explicitly
                                                   releases/cancels the
                                                   hold
 
@@ -418,17 +417,12 @@ Allowed transitions:
                                                   failed/expired and
                                                   policy permits release
 
-  PAYMENT_PENDING         RELEASED                Only after payment is
-                                                  definitively not
-                                                  capable of succeeding
-
   CONFIRMED               ---                     Terminal for
                                                   reservation ownership;
                                                   cancellation is handled
                                                   through booking policy
 
-  EXPIRED / RELEASED /    ---                     Terminal
-  CANCELLED                                       
+  EXPIRED / CANCELLED     ---                     Terminal
   -----------------------------------------------------------------------
 
 Do not transition `PAYMENT_PENDING` to `EXPIRED` merely because a Redis

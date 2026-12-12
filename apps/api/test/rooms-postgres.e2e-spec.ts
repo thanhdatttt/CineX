@@ -5,6 +5,7 @@ import { sign } from 'jsonwebtoken';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { AUTH_SETTINGS } from '../src/auth/auth.settings';
+import { runIdempotently } from '../src/common/idempotency';
 import { configureHttp } from '../src/common/configure-http';
 import { reservationHoldMinutes } from '../src/config';
 import { PrismaService } from '../src/database/prisma.service';
@@ -872,6 +873,28 @@ suite('Room layouts against isolated PostgreSQL', () => {
       ).toBe(0);
     });
 
+    it('isolates identical keys by principal and operation', async () => {
+      const other = await db.user.findFirstOrThrow({
+        where: { role: UserRole.STAFF },
+        select: { id: true },
+      });
+      const key = randomUUID();
+      const scopes = [
+        { principal: customerId, operation: 'first', key },
+        { principal: other.id, operation: 'first', key },
+        { principal: customerId, operation: 'second', key },
+      ];
+      for (const scope of scopes) {
+        const execute = jest.fn(() => Promise.resolve({ id: randomUUID() }));
+        const result = await runIdempotently(db, scope, 'fingerprint', execute);
+        expect(
+          await runIdempotently(db, scope, 'fingerprint', execute),
+        ).toEqual(result);
+        expect(execute).toHaveBeenCalledTimes(1);
+      }
+      expect(await db.idempotencyKey.count({ where: { key } })).toBe(3);
+    });
+
     it('replays a concurrent request and stores prices, ownership and expiry once', async () => {
       const { showtime, seats } = await reservationLayout();
       const ids = seats.map(({ seatId }) => seatId).sort();
@@ -904,6 +927,24 @@ suite('Room layouts against isolated PostgreSQL', () => {
       const [after] = await db.$queryRaw<
         { now: Date }[]
       >`SELECT clock_timestamp() AS now`;
+      const record = await db.idempotencyKey.findUniqueOrThrow({
+        where: {
+          principal_operation_key: {
+            principal: customerId,
+            operation: 'reservation.create',
+            key,
+          },
+        },
+      });
+      expect(record.status).toBe('COMPLETED');
+      expect(record.response).toEqual(first.body);
+      const sevenDays = 7 * 24 * 60 * 60_000;
+      expect(record.expiresAt?.getTime()).toBeGreaterThanOrEqual(
+        before.now.getTime() + sevenDays,
+      );
+      expect(record.expiresAt?.getTime()).toBeLessThanOrEqual(
+        after.now.getTime() + sevenDays,
+      );
       const holdMilliseconds = reservationHoldMinutes() * 60_000;
       expect(persisted[0].expiresAt.getTime()).toBeGreaterThanOrEqual(
         before.now.getTime() + holdMilliseconds,
@@ -1000,6 +1041,63 @@ suite('Room layouts against isolated PostgreSQL', () => {
         error: { code: 'SEAT_UNAVAILABLE' },
       });
       await reserve(showtime.id, selected).expect(201);
+    });
+
+    it('preserves a booked seat referenced by an expiring reservation item', async () => {
+      const { showtime, seats } = await reservationLayout();
+      const [held, sold] = seats;
+      const original = await reserve(
+        showtime.id,
+        seats.map(({ seatId }) => seatId),
+      ).expect(201);
+      const originalId = (original.body as { data: { id: string } }).data.id;
+      const confirmed = await db.reservation.create({
+        data: {
+          userId: customerId,
+          showtimeId: showtime.id,
+          expiresAt: new Date(),
+          status: 'CONFIRMED',
+        },
+      });
+      const booking = await db.booking.create({
+        data: {
+          userId: customerId,
+          reservationId: confirmed.id,
+          showtimeId: showtime.id,
+          totalMinor: sold.priceMinor,
+          status: 'CONFIRMED',
+        },
+      });
+      await db.$transaction([
+        db.reservation.update({
+          where: { id: originalId },
+          data: { expiresAt: new Date(0) },
+        }),
+        db.showtimeSeat.update({
+          where: { id: sold.id },
+          data: {
+            status: 'BOOKED',
+            reservationId: null,
+            bookingId: booking.id,
+          },
+        }),
+      ]);
+
+      await reserve(showtime.id, [held.seatId]).expect(201);
+      const conflict = await reserve(showtime.id, [sold.seatId]).expect(409);
+      expect(conflict.body).toMatchObject({
+        error: { code: 'SEAT_UNAVAILABLE' },
+      });
+      expect(
+        await db.reservation.findUniqueOrThrow({ where: { id: originalId } }),
+      ).toMatchObject({ status: 'EXPIRED' });
+      expect(
+        await db.showtimeSeat.findUniqueOrThrow({ where: { id: sold.id } }),
+      ).toMatchObject({
+        status: 'BOOKED',
+        bookingId: booking.id,
+        reservationId: null,
+      });
     });
 
     it('reclaims only due active ownership and leaves payment-pending inventory protected', async () => {

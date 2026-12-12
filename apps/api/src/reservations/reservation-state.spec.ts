@@ -41,6 +41,24 @@ describe('reservation state transitions', () => {
     ).toBeNull();
   });
 
+  it.each([
+    ReservationStatus.CONFIRMED,
+    ReservationStatus.CANCELLED,
+    ReservationStatus.EXPIRED,
+    ReservationStatus.FAILED,
+  ])('rejects every event for terminal state %s', (status) => {
+    const reservation = { status, expiresAt };
+    for (const event of [
+      { type: 'EXPIRE', at: afterExpiry },
+      { type: 'RELEASE', at: beforeExpiry },
+      { type: 'START_PAYMENT', at: beforeExpiry },
+      { type: 'VERIFIED_PAYMENT_SUCCESS' },
+      { type: 'VERIFIED_PAYMENT_FAILURE' },
+    ] as const) {
+      expect(nextReservationStatus(reservation, event)).toBeNull();
+    }
+  });
+
   it('allows a verified outcome only for payment-pending reservations', () => {
     expect(
       nextReservationStatus(pending, { type: 'VERIFIED_PAYMENT_SUCCESS' }),

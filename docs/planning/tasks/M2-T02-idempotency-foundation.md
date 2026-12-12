@@ -13,3 +13,11 @@
 **Acceptance criteria.** Same-key/same-payload retries return one logical result; concurrent duplicates converge; changed payload returns `IDEMPOTENCY_KEY_REUSED`; retention exceeds retry/reconciliation horizon.
 
 **Acceptance evidence (2026-12-10).** Reservation creation uses the existing unique `(principal, operation, key)` constraint and a PostgreSQL transaction lock per key. The approved replay window is seven days. HTTP coverage includes concurrent identical requests, reordered seat IDs, key reuse with a changed request, expired keys, and replay of a business error after inventory becomes available.
+
+**Review status (2026-12-12).** Approved by the project owner. The owner chose a fixed seven-day replay window. Startup accepts automatic payment reconciliation deadlines of 1–10079 minutes. The shared transaction helper in `apps/api/src/common/idempotency.ts` and startup validation use the same retention constant.
+
+**Verification (2026-12-12).** All four committed migrations applied to a disposable local PostgreSQL 18 database. The API checks passed:
+
+- `npm test --prefix apps/api -- --runInBand` — 47 unit tests. Configuration tests cover the default, the supported limits, exactly seven days and longer deadlines.
+- With `CINEX_ROOM_TEST_DATABASE_URL` explicitly set to the disposable database, `NODE_OPTIONS=--experimental-vm-modules npm run test:e2e --prefix apps/api -- --runInBand` — 96 tests. Independent principals and operations can use the same key. Concurrent identical reservation requests return the same stored response and create one reservation. Reordered seat IDs replay, changed payloads conflict, business errors replay after inventory changes, and expired keys allow a new operation. The persisted expiry was checked against PostgreSQL time plus seven days.
+- API TypeScript (`tsc --noEmit`), ESLint on the affected TypeScript files, and `git diff --check` passed.

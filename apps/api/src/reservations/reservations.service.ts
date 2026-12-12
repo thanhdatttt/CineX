@@ -7,7 +7,7 @@ import { Prisma } from '../generated/prisma/client';
 import { InventoryStatus, ReservationStatus } from '../generated/prisma/enums';
 import { ShowtimesService } from '../showtimes/showtimes.service';
 import type { CreateReservationDto } from './create-reservation.dto';
-import { runIdempotently } from './idempotency';
+import { runIdempotently } from '../common/idempotency';
 import { nextReservationStatus } from './reservation-state';
 
 @Injectable()

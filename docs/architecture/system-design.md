@@ -31,8 +31,8 @@ PostgreSQL owns inventory, active reservation ownership, booking/payment state, 
 
 | State | Allowed next states | Rule |
 |---|---|---|
-| Reservation `ACTIVE` | `PAYMENT_PENDING`, `EXPIRED`, `RELEASED`, `CANCELLED` | Expire/release only while still owner; payment starts only before expiry |
-| `PAYMENT_PENDING` | `CONFIRMED`, `EXPIRED`, `RELEASED` | Never release only because original hold TTL elapsed; await definitive result or bounded deadline/reconciliation |
+| Reservation `ACTIVE` | `PAYMENT_PENDING`, `EXPIRED`, `CANCELLED` | Expire/release only while still owner; payment starts only before expiry |
+| `PAYMENT_PENDING` | `CONFIRMED`, `EXPIRED` | Never release only because original hold TTL elapsed; await definitive result or bounded deadline/reconciliation |
 | `CONFIRMED` | terminal for reservation | Cancellation is a booking policy operation |
 | Booking `PENDING_PAYMENT` | `CONFIRMED`, `PAYMENT_FAILED`, `CANCELLED` | Confirm only after verified payment and valid seat ownership |
 | Payment `INITIATED`/`PENDING`/`TIMED_OUT` | `SUCCEEDED`, `FAILED`, `CANCELLED` | Timeout is unknown, not failure; accepted success cannot be overwritten by late failure |

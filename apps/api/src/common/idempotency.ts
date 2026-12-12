@@ -1,9 +1,10 @@
-import { ApiError } from '../common/api-error';
+import { idempotencyRetentionMinutes } from '../config';
+import { ApiError } from './api-error';
 import { PrismaService } from '../database/prisma.service';
 import { Prisma } from '../generated/prisma/client';
 import { IdempotencyStatus } from '../generated/prisma/enums';
 
-const retentionMilliseconds = 7 * 24 * 60 * 60 * 1000;
+const retentionMilliseconds = idempotencyRetentionMinutes * 60_000;
 
 type Failure = { status: number; code: string; message: string };
 
