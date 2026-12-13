@@ -59,7 +59,7 @@ Keep TMDB credentials and outbound calls in the backend integration adapter. Sea
 
 ## Request and response rules
 
-[OpenAPI contract for implemented endpoints](openapi.yaml) covers auth, users, catalogue, optional TMDB, rooms, seats, public and admin showtimes, and reservation creation.
+[OpenAPI contract for implemented endpoints](openapi.yaml) covers auth, users, catalogue, optional TMDB, rooms, seats, public and admin showtimes, and reservation creation, detail and release.
 
 - `POST /auth/register` returns `202 { "accepted": true }` for a valid request whether or not the normalized email is already registered. The client calls `POST /auth/login` to get tokens.
 
@@ -77,11 +77,11 @@ Keep TMDB credentials and outbound calls in the backend integration adapter. Sea
 ### Reservation creation
 
 - Customers call `POST /reservations` with a bearer token, one `Idempotency-Key` header, and `{ "showtimeId": "<uuid>", "seatIds": ["<uuid>"] }`. The body accepts one to ten distinct physical seat IDs. The authenticated principal owns the reservation.
-- A `201` response wraps the reservation ID, `ACTIVE` status, showtime ID, sorted seat IDs, `expiresAt`, and `price` with `totalMinor` and `currency` in `data`. The hold expires after the configured duration, measured from PostgreSQL time. Expired active holds touching requested seats can be released atomically during creation. The release endpoint and periodic expiry processor belong to M2-T04.
+- A `201` response wraps the reservation ID, `ACTIVE` status, showtime ID, sorted seat IDs, `expiresAt`, and `price` with `totalMinor` and `currency` in `data`. The hold expires after the configured duration, measured from PostgreSQL time. Expired active holds touching requested seats can be released atomically during creation. The expiry worker also processes due holds independently of incoming requests.
 - Closed showtimes return `409 SHOWTIME_CLOSED`. Unavailable seats and conflicting keys return `409 SEAT_UNAVAILABLE` and `409 IDEMPOTENCY_KEY_REUSED` respectively. Missing showtimes and seats outside the inventory return `404 RESOURCE_NOT_FOUND`. Unsuccessful reservations leave inventory unchanged.
 - Reservation creation replays the same success or business error for seven days, scoped by customer, operation and key. The seat order does not change the fingerprint. Clients retry the original operation only within this window. The API accepts an automatic payment reconciliation timeout of 1–10079 minutes to keep it shorter than the replay window. A key can start a new operation after its replay window. A successful replay returns the original expiry and price. Request validation errors occur before the key is recorded.
 
-### Reservation detail and release (planned, M2-T04)
+### Reservation detail and release
 
 - `GET /reservations/:id` returns the customer's reservation in `{ data }` with `id`, `showtimeId`, `status`, `seatIds`, `expiresAt`, and `price` (`totalMinor` and `currency`). Scope the lookup by reservation ID and authenticated customer. Absent and other customers' reservations use the same `404 RESOURCE_NOT_FOUND` response.
 - Detail is read-only and reports an `ACTIVE` hold at or past its expiry as effectively `EXPIRED` using database time, even before expiry processing updates inventory. A `PAYMENT_PENDING` hold retains that status past the original `expiresAt`. Clients use detail to recover current hold state after reload or an idempotent creation replay.

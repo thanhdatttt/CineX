@@ -2,6 +2,10 @@
 
 ## Current baseline
 
+As of 2026-12-13, M2 is complete following project owner approval of all five reservation tasks. [Milestone acceptance records](milestones.md#m2--safe-reservations).
+
+### Foundation baseline (2026-11-11)
+
 As of 2026-11-11, M0 is complete. The repository has a runnable React/TypeScript/Tailwind/Vite client and NestJS modular-monolith API scaffold, root quality/development commands, Prisma configured for environment-provided Neon PostgreSQL, and Docker Compose for the API/web plus optional Redis (never PostgreSQL). API startup validates required configuration; local/test/production targets are documented separately. Docker images built from clean lockfile installs; API and web health checks passed, optional Redis reached healthy, unit and e2e tests passed, and build/lint/typecheck/Prisma validation passed. These are foundation checks only: CineX product flows and domain persistence are not implemented yet.
 
 ## Delivery order
