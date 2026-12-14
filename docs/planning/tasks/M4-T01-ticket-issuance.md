@@ -6,8 +6,8 @@
 
 **Dependencies.** M3-T01, M3-T06.
 
-**Files/modules affected.** `tickets`, payment application transaction or durable event consumer; schema and tests.
+**Files/modules affected.** `tickets`, payment application transaction or durable event consumer, booking detail response, OpenAPI, and tests.
 
-**Implementation steps.** Generate unguessable opaque unique code/QR payload; bind one ticket to each booking item; create tickets atomically with confirmation or via idempotent durable work; omit PII from QR.
+**Implementation steps.** Use the confirmed booking and booked seats established by M3-T06. Generate a unique opaque QR credential and bind one ticket to each booking item. Integrate issuance into the confirmation transaction or persist ticket-issuance work in that transaction for an idempotent consumer. Add the owner-scoped ticket list to booking detail and expose the credential through ticket detail per the [ticket contract](../../architecture/api-design.md#booking-tickets-planned-m4-t01).
 
-**Acceptance criteria.** Unpaid/failed bookings have no valid tickets; duplicate payment handling creates exactly one ticket per item; ticket lookup is owner-scoped and codes are not sequential.
+**Acceptance criteria.** Duplicate payment handling creates exactly one ticket per confirmed item. Booking detail returns an empty ticket list until issuance and gives the owner the references needed to open issued tickets. Booking and ticket reads reject other customers, and the opaque QR credential contains no personal data.

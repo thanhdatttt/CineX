@@ -31,8 +31,8 @@ PostgreSQL owns inventory, active reservation ownership, booking/payment state, 
 
 | State | Allowed next states | Rule |
 |---|---|---|
-| Reservation `ACTIVE` | `PAYMENT_PENDING`, `EXPIRED`, `RELEASED`, `CANCELLED` | Expire/release only while still owner; payment starts only before expiry |
-| `PAYMENT_PENDING` | `CONFIRMED`, `EXPIRED`, `RELEASED` | Never release only because original hold TTL elapsed; await definitive result or bounded deadline/reconciliation |
+| Reservation `ACTIVE` | `PAYMENT_PENDING`, `EXPIRED`, `CANCELLED` | Expire/release only while still owner; payment starts only before expiry |
+| `PAYMENT_PENDING` | `CONFIRMED`, `EXPIRED` | Never release only because original hold TTL elapsed; await definitive result or bounded deadline/reconciliation |
 | `CONFIRMED` | terminal for reservation | Cancellation is a booking policy operation |
 | Booking `PENDING_PAYMENT` | `CONFIRMED`, `PAYMENT_FAILED`, `CANCELLED` | Confirm only after verified payment and valid seat ownership |
 | Payment `INITIATED`/`PENDING`/`TIMED_OUT` | `SUCCEEDED`, `FAILED`, `CANCELLED` | Timeout is unknown, not failure; accepted success cannot be overwritten by late failure |
@@ -45,11 +45,13 @@ Reservation, booking, payment, voucher, cancellation, and ticket-admission decis
 2. **Reserve seats:** validate authenticated owner, showtime state, unique seat IDs, and idempotency fingerprint. In one short database transaction lock inventory in deterministic order, revalidate availability/room membership, claim all seats, save reservation/items with server-calculated price snapshots, and persist the replay result. Any conflict rolls back all seats.
 3. **Create booking / start payment:** calculate totals and voucher eligibility server-side; redeem limited voucher usage transactionally. In a separate short transaction verify reservation ownership/expiry, create or reuse the booking, mark reservation payment-pending, and persist the payment attempt. Call the mock gateway only after commit and outside seat locks.
 4. **Receive payment:** verify signature and schema, persist/deduplicate webhook by provider event ID, then acknowledge durable receipt. Application validates booking/provider reference, amount, currency, and state. In one transaction confirm payment/booking/reservation and seats, create one ticket per item or durable ticket work, and insert outbox events.
-5. **Expire/release:** scheduled worker polls due reservations in bounded batches. A conditional transaction confirms `ACTIVE`, due, and still-owner before releasing seats. Payment-pending reservations get reconciliation, not blind TTL release. Repeated or stale jobs do nothing to a newer owner.
+5. **Expire/release:** a standalone BullMQ worker uses a recurring Redis schedule to poll PostgreSQL every five seconds for up to 100 due active reservations. Each reservation is rechecked in its own transaction after locking the showtime. A conditional transaction confirms `ACTIVE`, due, and still-owner before releasing seats. Payment-pending reservations get reconciliation, not blind TTL release. Repeated or stale jobs do nothing to a newer owner.
 6. **Late success:** if the reservation remains protected and owns seats, confirm. If ownership is gone or fulfillment is impossible, record compensation/refund-required or manual-review state; never seize a new owner's seats or silently confirm.
 7. **Validate ticket:** in an atomic update verify opaque code, confirmed/non-cancelled booking, showtime/admission window, and staff cinema scope; record staff and time. At most one concurrent scan succeeds.
 
 ## Reliability and operations
+
+The expiry worker records a sanitized diagnostic code in the BullMQ failure reason and logs it with the job ID and attempt number. Unrecognized errors use `UNKNOWN`. See the [worker setup and recovery instructions](../../README.md#docker-compose).
 
 Write each outbox event in the same transaction as its domain change. A dispatcher publishes pending events; consumers deduplicate by event ID. Configure bounded exponential retries with jitter, distinguish permanent errors, retain failed jobs, and document replay/dead-letter recovery. Expiry and reconciliation are recoverable from database state after restart; do not rely on in-memory timers.
 

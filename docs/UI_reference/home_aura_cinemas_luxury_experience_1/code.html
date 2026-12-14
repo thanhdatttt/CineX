@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={"darkMode":"class","theme":{"extend":{"colors":{"secondary":"#f2c034","on-primary":"#3d2f00","background":"#131317","on-background":"#e4e1e7","inverse-surface":"#e4e1e7","on-secondary":"#3e2e00","surface-container-high":"#2a292e","on-error-container":"#ffdad6","primary":"#ffe5a0","surface-variant":"#353439","on-primary-container":"#695200","primary-fixed":"#ffe08b","surface-container-highest":"#353439","on-tertiary":"#303037","on-tertiary-container":"#55545c","tertiary-fixed":"#e4e1eb","error":"#ffb4ab","surface":"#131317","outline":"#9a9078","inverse-primary":"#745b00","tertiary-container":"#cbc9d3","surface-dim":"#131317","on-surface":"#e4e1e7","on-error":"#690005","on-surface-variant":"#d1c5ac","surface-container-low":"#1b1b1f","error-container":"#93000a","on-primary-fixed":"#241a00","on-tertiary-fixed-variant":"#46464e","secondary-fixed-dim":"#f2c034","secondary-container":"#c89a00","primary-fixed-dim":"#f0c110","surface-container":"#1f1f23","outline-variant":"#4e4633","surface-tint":"#f0c110","on-primary-fixed-variant":"#584400","primary-container":"#f5c518","surface-container-lowest":"#0e0e12","on-secondary-fixed":"#251a00","secondary-fixed":"#ffdf96","on-secondary-fixed-variant":"#5a4400","tertiary-fixed-dim":"#c7c5ce","tertiary":"#e8e5ef","surface-bright":"#39393d","on-tertiary-fixed":"#1b1b22","inverse-on-surface":"#303034","on-secondary-container":"#473500"},"borderRadius":{"DEFAULT":"1rem","lg":"2rem","xl":"3rem","full":"9999px"},"spacing":{"space-md":"1rem","space-lg":"1.5rem","margin-mobile":"1rem","space-xs":"0.25rem","space-sm":"0.5rem","gutter":"1.5rem","gutter-sm":"1rem","space-xl":"2.5rem","margin":"2rem"},"fontFamily":{"label-sm":["Space Grotesk"],"headline-xl-mobile":["Space Grotesk"],"headline-lg":["Space Grotesk"],"headline-lg-mobile":["Space Grotesk"],"body-lg":["Plus Jakarta Sans"],"headline-xl":["Space Grotesk"],"title-md":["Plus Jakarta Sans"],"label-lg":["Space Grotesk"],"body-md":["Plus Jakarta Sans"],"body-sm":["Plus Jakarta Sans"],"headline-sm":["Space Grotesk"],"label-md":["Space Grotesk"],"headline-md":["Space Grotesk"]},"fontSize":{"label-sm":["10px",{"lineHeight":"14px","letterSpacing":"0.08em","fontWeight":"700"}],"headline-xl-mobile":["32px",{"lineHeight":"40px","letterSpacing":"-0.01em","fontWeight":"700"}],"headline-lg":["36px",{"lineHeight":"44px","letterSpacing":"-0.02em","fontWeight":"700"}],"headline-lg-mobile":["26px",{"lineHeight":"34px","letterSpacing":"-0.01em","fontWeight":"600"}],"body-lg":["16px",{"lineHeight":"26px","fontWeight":"400"}],"headline-xl":["48px",{"lineHeight":"56px","letterSpacing":"-0.02em","fontWeight":"700"}],"title-md":["18px",{"lineHeight":"26px","fontWeight":"600"}],"label-lg":["14px",{"lineHeight":"20px","letterSpacing":"0.04em","fontWeight":"600"}],"body-md":["14px",{"lineHeight":"22px","fontWeight":"400"}],"body-sm":["12px",{"lineHeight":"18px","fontWeight":"400"}],"headline-sm":["20px",{"lineHeight":"28px","letterSpacing":"0em","fontWeight":"600"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.06em","fontWeight":"600"}],"headline-md":["24px",{"lineHeight":"32px","letterSpacing":"-0.01em","fontWeight":"600"}]}}}};</script></head><body class="bg-surface font-body-md text-on-surface antialiased selection:bg-primary selection:text-on-primary"><header class="fixed top-0 left-0 right-0 z-50 bg-surface/85 backdrop-blur-xl shadow-[0_12px_32px_-4px_rgba(0,0,0,0.7)]"><div class="h-20 w-full max-w-[1440px] mx-auto px-margin-mobile md:px-margin flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-lg"><a class="flex items-center gap-space-sm group" data-path="home" href="#"><img alt="Aura Cinemas Brand Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrAUntBc5VTbMpApwE8g3shrczRIl-7rB0IKb90KJvovoObDWevubpi-KA7nDUbtT4m1Nlki83iCYNzZxOxY3re-CGejG_lyBMxxdPQmze4T-mvGdH9_M92mB9pDd32Fewv-yuPoyiKGUJkI1-LIjkFmMyWv_v8xsKm8vbk2DGi4yHh5zHDi7CjLp2SdVZPGMJNEvkVPiRJGOwvAgH_7WHJbQH7Mrsbv72Jqx4zpq_eP"/><span class="font-headline-sm text-headline-sm uppercase tracking-wider text-primary group-hover:text-primary-fixed transition-colors">Aura</span><span class="hidden lg:inline-flex items-center px-space-xs py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase tracking-widest">IMAX VIP</span></a><button class="hidden xl:flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-surface-container-low hover:bg-surface-container-high transition-colors text-left" type="button"><span class="material-symbols-outlined text-[16px] text-primary">location_on</span><div class="flex flex-col"><span class="font-label-sm text-label-sm uppercase text-on-surface-variant">Location</span><span class="font-body-sm text-body-sm text-on-surface font-medium truncate max-w-[160px]">Beverly Hills Grand Luxe</span></div><span class="material-symbols-outlined text-[16px] text-on-surface-variant ml-1">expand_more</span></button></div><nav class="hidden md:flex items-center gap-space-xs p-space-xs rounded-full bg-surface-container-lowest/60" data-active-classes="bg-surface-container-high text-primary font-bold shadow-[0_0_16px_rgba(245,197,24,0.15)]"><a aria-current="page" class="px-space-md py-space-xs rounded-full transition-all duration-200 bg-surface-container-high text-primary font-bold shadow-[0_0_16px_rgba(245,197,24,0.15)]" data-path="home" href="#">Now Showing</a><a class="px-space-md py-space-xs rounded-full font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-all duration-200" data-path="movie-details" href="#">Experiences</a><a class="px-space-md py-space-xs rounded-full font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-all duration-200" data-path="booking" href="#">Theatres</a><a class="px-space-md py-space-xs rounded-full font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-all duration-200" data-path="my-bookings" href="#">My Bookings</a><a class="px-space-md py-space-xs rounded-full font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-all duration-200" data-path="checkout" href="#">Offers</a></nav><div class="flex items-center gap-space-md"><div class="hidden sm:flex items-center gap-space-sm px-space-md py-space-xs rounded-full bg-surface-container-low focus-within:ring-2 focus-within:ring-primary/40 transition-all"><span class="material-symbols-outlined text-[18px] text-on-surface-variant">search</span><input class="bg-transparent font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant outline-none w-36 lg:w-48" placeholder="Search titles, VIP halls..." type="text"/><kbd class="font-label-sm text-label-sm text-on-surface-variant bg-surface-container-high px-1.5 py-0.5 rounded shadow-sm">⌘K</kbd></div><a class="hidden sm:inline-flex items-center justify-center px-space-lg py-space-xs rounded-full bg-primary-container hover:bg-secondary-container text-on-primary font-headline-sm text-label-lg uppercase tracking-wider transition-all duration-200 shadow-[0_0_20px_rgba(245,197,24,0.25)] hover:shadow-[0_0_28px_rgba(245,197,24,0.45)]" data-path="booking" href="#">Book Now</a><a class="flex items-center gap-space-xs pl-space-xs pr-space-sm py-space-xs rounded-full bg-surface-container-low hover:bg-surface-container-high transition-colors" data-path="my-bookings" href="#"><div class="relative p-0.5 rounded-full bg-gradient-to-tr from-secondary via-primary to-surface-bright shadow-[0_0_10px_rgba(245,197,24,0.3)]"><img alt="Profile" class="w-8 h-8 rounded-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCkz-eXsDAPSCDzwks0mf06IuYcvPeQbR45DtDMIx0W-DSbRMwgOGwPAeWC35mc0JxurOh1VDAuDWkMuaRYEKBg7y4oqPW9CgxxliJ0i7COIn8WPZc0elSihtnEVVdwanZaslGe1ocPtiGpVp5SxPnR_41xEH5sT6a_cBCk8fO0e6b6YXyAn8rzE7bnGPFk6ElbJvE4zBAN4_hKDufLlK5kSryMFfhwG3XYJxN5O90"/></div><div class="hidden lg:flex flex-col text-left mr-1"><span class="font-label-sm text-label-sm text-primary uppercase leading-tight">Black Diamond</span><span class="font-body-sm text-body-sm text-on-surface font-semibold leading-tight">Member VIP</span></div></a></div></div></header><main class="w-full pt-20 bg-surface min-h-[calc(100vh-80px)]"><div class="flex flex-col w-full">
+<!-- Immersive Hero Section bleeding under transparent App Shell -->
+<section class="relative w-full -mt-20 pt-24 pb-16 lg:pb-24 overflow-hidden bg-surface-container-lowest">
+<!-- Ambient Background Glow & Key Art Backdrop -->
+<div class="absolute inset-0 z-0">
+<div class="w-full h-full bg-cover bg-center scale-105 transition-transform duration-1000 ease-out" data-alt="A grand cinematic desert panorama with colossal shifting sand dunes under twin eclipsed suns, casting warm golden amber rim lighting on mysterious cloaked figures, IMAX 70mm grain, hyper-detailed composition in deep obsidian and radiant saffron gold tones" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuAb_hE2KA25OzwI5dtOwotyPL-jL7wCaAuY9TyqxDCYXCaH2esyPtoCYdFMs3_tV5DOPWn4qNXq0_mfsm607pJjsopsbNnuciNN7i9n0L8oJO90kJ-nTPAozFLvoPrgV_ONw3lfXGgI7mPWijyYFOWvlmdeA6R47LBGFLKDEgOe9z3hCkSKG81yhWs5lJE_QCpQ2uE_NKhzS8da4F7mvVCaS2NLjtQ1CbkxJ9tTzig')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-surface via-surface-container-lowest/80 to-surface-container-lowest/50"></div>
+<div class="absolute inset-0 bg-gradient-to-r from-surface-container-lowest via-surface-container-lowest/70 to-transparent"></div>
+<div class="absolute -top-32 -left-32 w-96 h-96 bg-primary-container/10 rounded-full blur-3xl pointer-events-none"></div>
+<div class="absolute bottom-10 right-20 w-80 h-80 bg-secondary/15 rounded-full blur-3xl pointer-events-none"></div>
+</div>
+<!-- Hero Content Container -->
+<div class="relative z-10 max-w-[1440px] mx-auto px-margin-mobile md:px-margin pt-12 md:pt-16 lg:pt-20">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter items-end">
+<!-- Main Hero Details (8 cols) -->
+<div class="lg:col-span-8 space-y-space-md">
+<!-- Live Badges Bar -->
+<div class="flex flex-wrap items-center gap-space-xs">
+<span class="inline-flex items-center gap-1.5 px-space-md py-1 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm uppercase tracking-wider shadow-[0_0_16px_rgba(245,197,24,0.4)]">
+<span class="material-symbols-outlined text-[14px]">videocam</span>
+              IMAX 70MM EXCLUSIVE
+            </span>
+<span class="inline-flex items-center gap-1.5 px-space-md py-1 rounded-full bg-surface-container-high/90 backdrop-blur-md text-secondary font-label-sm text-label-sm uppercase tracking-wider">
+<span class="material-symbols-outlined text-[14px]">surround_sound</span>
+              DOLBY ATMOS
+            </span>
+<span class="inline-flex items-center gap-1 px-space-md py-1 rounded-full bg-surface-container-high/90 backdrop-blur-md text-on-surface font-label-sm text-label-sm tracking-widest">
+<span class="material-symbols-outlined text-secondary text-[14px]" style="font-variation-settings: 'FILL' 1;">star</span>
+              9.2 <span class="text-on-surface-variant font-normal">(95% CRITICS)</span>
+</span>
+<span class="px-space-md py-1 rounded-full bg-surface-container-high/80 text-on-surface-variant font-label-sm text-label-sm">
+              PG-13 • 2H 46M
+            </span>
+</div>
+<!-- Monumental Headline -->
+<div class="space-y-space-xs">
+<p class="font-label-md text-label-md uppercase tracking-[0.25em] text-primary">Now Dominating World Screens</p>
+<h1 class="font-headline-xl text-headline-xl lg:text-[68px] lg:leading-[74px] font-bold text-on-surface tracking-tight uppercase max-w-3xl drop-shadow-2xl">
+              Dune: <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary via-secondary to-primary-fixed">Part Two</span>
+</h1>
+</div>
+<p class="font-body-lg text-body-lg text-on-surface/90 max-w-2xl drop-shadow">
+            Paul Atreides unites with Chani and the Fremen while seeking vengeance against the conspirators who decimated his family. A monumental sci-fi masterpiece crafted natively for the 1.43:1 dual-laser IMAX format.
+          </p>
+<!-- CTAs & Interactive Triggers -->
+<div class="pt-space-xs flex flex-wrap items-center gap-space-md">
+<a class="inline-flex items-center gap-space-xs px-space-xl py-space-md rounded-full bg-primary-container hover:bg-secondary-container text-on-primary font-label-lg text-label-lg uppercase tracking-wider transition-all duration-300 shadow-[0_0_24px_rgba(245,197,24,0.35)] hover:shadow-[0_0_36px_rgba(245,197,24,0.55)] hover:scale-[1.02]" data-path="booking" href="#">
+<span class="material-symbols-outlined text-[20px]">confirmation_number</span>
+              Book Premium Seats
+            </a>
+<button class="inline-flex items-center gap-space-xs px-space-lg py-space-md rounded-full bg-surface-container-high/90 hover:bg-surface-variant text-on-surface font-label-lg text-label-lg uppercase tracking-wider backdrop-blur-md transition-all duration-200 hover:scale-[1.02]" id="open-trailer-btn" type="button">
+<span class="material-symbols-outlined text-secondary text-[22px]" style="font-variation-settings: 'FILL' 1;">play_circle</span>
+              Watch 4K Trailer
+            </button>
+<button class="w-12 h-12 rounded-full bg-surface-container-high/90 hover:bg-surface-variant flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors backdrop-blur-md" id="hero-bookmark" title="Add to Watchlist" type="button">
+<span class="material-symbols-outlined text-[20px]">bookmark_border</span>
+</button>
+</div>
+<!-- Mini Showtime Ribbon on Hero -->
+<div class="pt-space-md flex flex-wrap items-center gap-space-sm">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant mr-1">Grand Luxe Showtimes Today:</span>
+<a class="px-space-md py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface text-label-sm font-label-sm uppercase transition-all flex items-center gap-1.5 shadow-sm" data-path="booking" href="#">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+              4:30 PM <span class="opacity-70 text-[9px]">(IMAX Laser)</span>
+</a>
+<a class="px-space-md py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface text-label-sm font-label-sm uppercase transition-all flex items-center gap-1.5 shadow-sm" data-path="booking" href="#">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+              7:15 PM <span class="opacity-70 text-[9px]">(VIP Dine-In)</span>
+</a>
+<a class="px-space-md py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface text-label-sm font-label-sm uppercase transition-all flex items-center gap-1.5 shadow-sm" data-path="booking" href="#">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+              10:00 PM <span class="opacity-70 text-[9px]">(Dolby Cinema)</span>
+</a>
+</div>
+</div>
+<!-- Hero Accompanying Interactive Feature Widget (4 cols) -->
+<div class="lg:col-span-4 hidden lg:flex flex-col justify-end">
+<div class="p-space-lg rounded-lg bg-surface-container-high/85 backdrop-blur-xl space-y-space-md shadow-2xl">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase text-secondary tracking-widest flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">chair</span>
+                Hall 1: Grand Auditorium
+              </span>
+<span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-label-sm">82% Full</span>
+</div>
+<!-- Visual Seat Occupancy Micro Visualizer (SVG) -->
+<div class="space-y-space-xs">
+<div class="flex justify-between items-center text-on-surface-variant font-label-sm text-label-sm">
+<span>VIP Recliner Zone</span>
+<span class="text-primary font-bold">14 Seats Left</span>
+</div>
+<svg class="w-full h-11 text-secondary" fill="none" viewbox="0 0 280 44" xmlns="http://www.w3.org/2000/svg">
+<!-- Parabolic Screen Ribbon -->
+<path d="M 20 6 Q 140 2 260 6" opacity="0.4" stroke="currentColor" stroke-linecap="round" stroke-width="2.5"></path>
+<text fill="currentColor" font-size="7" font-weight="700" letter-spacing="3" opacity="0.6" text-anchor="middle" x="140" y="14">SCREEN</text>
+<!-- Mini Seat Array representation -->
+<g fill="#ffe08b" opacity="0.9">
+<rect height="9" rx="2.5" width="10" x="50" y="24"></rect>
+<rect height="9" rx="2.5" width="10" x="66" y="24"></rect>
+<rect height="9" rx="2.5" width="10" x="82" y="24"></rect>
+<rect height="9" rx="2.5" width="10" x="98" y="24"></rect>
+<rect height="9" rx="2.5" width="10" x="114" y="24"></rect>
+<rect height="9" rx="2.5" width="10" x="156" y="24"></rect>
+<rect height="9" rx="2.5" width="10" x="172" y="24"></rect>
+<rect height="9" rx="2.5" width="10" x="188" y="24"></rect>
+<rect height="9" rx="2.5" width="10" x="204" y="24"></rect>
+<rect height="9" rx="2.5" width="10" x="220" y="24"></rect>
+</g>
+<g fill="#353439" opacity="0.7">
+<rect height="9" rx="2.5" width="10" x="130" y="24"></rect>
+<rect height="9" rx="2.5" width="10" x="142" y="24"></rect>
+</g>
+</svg>
+</div>
+<div class="pt-space-xs flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm">
+<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-secondary"></span> 4K Dual Laser 1.43:1</span>
+<a class="text-primary hover:text-primary-fixed font-label-md text-label-md uppercase tracking-wider inline-flex items-center gap-0.5" data-path="booking" href="#">
+                Reserve <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Interactive Controls, Quick Date Ribbon & Search Section -->
+<section class="w-full bg-surface-container-low/60 py-space-lg backdrop-blur-md">
+<div class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin space-y-space-md">
+<!-- Top Line: Date Ribbon and Search Input -->
+<div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-space-md">
+<!-- Date Selector Ribbon (scrollable on mobile) -->
+<div class="flex items-center gap-space-xs overflow-x-auto pb-1 lg:pb-0" id="date-ribbon">
+<button class="date-chip px-space-md py-space-xs rounded-full bg-primary-container text-on-primary font-label-md text-label-md uppercase tracking-wider whitespace-nowrap shadow-[0_0_16px_rgba(245,197,24,0.3)] transition-all" type="button">
+            Today, Oct 24
+          </button>
+<button class="date-chip px-space-md py-space-xs rounded-full bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-label-md uppercase tracking-wider whitespace-nowrap transition-all" type="button">
+            Fri, Oct 25
+          </button>
+<button class="date-chip px-space-md py-space-xs rounded-full bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-label-md uppercase tracking-wider whitespace-nowrap transition-all" type="button">
+            Sat, Oct 26
+          </button>
+<button class="date-chip px-space-md py-space-xs rounded-full bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-label-md uppercase tracking-wider whitespace-nowrap transition-all" type="button">
+            Sun, Oct 27
+          </button>
+<button class="date-chip px-space-md py-space-xs rounded-full bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-label-md uppercase tracking-wider whitespace-nowrap transition-all" type="button">
+            Mon, Oct 28
+          </button>
+<button class="date-chip px-space-md py-space-xs rounded-full bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-label-md uppercase tracking-wider whitespace-nowrap transition-all" type="button">
+            Tue, Oct 29
+          </button>
+</div>
+<!-- Instant Filter Search Input -->
+<div class="flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-surface-container-high focus-within:ring-2 focus-within:ring-secondary/40 transition-all min-w-[280px]">
+<span class="material-symbols-outlined text-[20px] text-secondary">tune</span>
+<input class="bg-transparent font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant outline-none w-full" id="movie-search-input" placeholder="Filter by film name or star..." type="text"/>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase px-1.5 py-0.5 rounded bg-surface-container" id="search-count">6 Titles</span>
+</div>
+</div>
+<!-- Bottom Line: Genre & Format Chips -->
+<div class="flex items-center gap-space-xs overflow-x-auto pb-1" id="genre-filter-group">
+<button class="genre-pill px-space-md py-1 rounded-full bg-secondary text-on-secondary font-label-sm text-label-sm uppercase tracking-wider whitespace-nowrap shadow-sm" data-filter="all" type="button">
+          All (18)
+        </button>
+<button class="genre-pill px-space-md py-1 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm uppercase tracking-wider whitespace-nowrap" data-filter="action" type="button">
+          Action &amp; Sci-Fi (6)
+        </button>
+<button class="genre-pill px-space-md py-1 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm uppercase tracking-wider whitespace-nowrap" data-filter="drama" type="button">
+          Drama &amp; Thriller (4)
+        </button>
+<button class="genre-pill px-space-md py-1 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm uppercase tracking-wider whitespace-nowrap" data-filter="imax" type="button">
+          IMAX Experience (5)
+        </button>
+<button class="genre-pill px-space-md py-1 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm uppercase tracking-wider whitespace-nowrap" data-filter="dine-in" type="button">
+          VIP Dine-In (3)
+        </button>
+<button class="genre-pill px-space-md py-1 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm uppercase tracking-wider whitespace-nowrap" data-filter="animation" type="button">
+          Animation &amp; Classics (2)
+        </button>
+</div>
+</div>
+</section>
+<!-- Curated Cinematic Carousel: Premiere Blockbusters -->
+<section class="w-full py-space-xl bg-surface">
+<div class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin space-y-space-lg">
+<!-- Section Header -->
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-space-sm">
+<div>
+<div class="flex items-center gap-space-xs font-label-sm text-label-sm text-primary uppercase tracking-widest mb-1">
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+            Curator's Spotlight
+          </div>
+<h2 class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight uppercase">
+            Signature Premieres
+          </h2>
+</div>
+<div class="flex items-center gap-space-sm">
+<button class="w-10 h-10 rounded-full bg-surface-container-high hover:bg-surface-variant text-on-surface flex items-center justify-center transition-colors" id="prev-spotlight-btn" type="button">
+<span class="material-symbols-outlined text-[20px]">chevron_left</span>
+</button>
+<button class="w-10 h-10 rounded-full bg-surface-container-high hover:bg-surface-variant text-on-surface flex items-center justify-center transition-colors" id="next-spotlight-btn" type="button">
+<span class="material-symbols-outlined text-[20px]">chevron_right</span>
+</button>
+</div>
+</div>
+<!-- 4 Horizontal Master Cards Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter" id="spotlight-track">
+<!-- 1: Oppenheimer Encore -->
+<div class="group relative rounded-lg bg-surface-container-low overflow-hidden hover:shadow-[0_12px_32px_-4px_rgba(245,197,24,0.2)] transition-all duration-300 flex flex-col justify-between">
+<div class="relative w-full aspect-[16/10] overflow-hidden">
+<div class="w-full h-full bg-cover bg-center transition-transform duration-500 group-hover:scale-105" data-alt="Intense high-contrast portrait of a contemplative 1940s physicist in a wide-brim hat bathed in amber firelight and dark nuclear glow, 70mm cinematic grain" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuAHtf_5ReZdRJasB7Y5VUamOl1Rt3PcSC02-2DSSEmlUO4X1k6558BHhHMk5fTGE50bF7nsglSSiEiFiEkYnm7BWsigsyXjLQjqKdmK0uU994a7LFvkh4zDfjMCXysCwL1vVO77Q1PjFa1WfYYM9pFmmDYtqSHcJl8C0sMLCmOd5F4SnscXlDCfMZqmANHHfvk2C5FmjqKLy914SOzNiduAqzAM-exJRzyymj5_JxQ')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-low via-transparent to-transparent"></div>
+<div class="absolute top-space-sm left-space-sm">
+<span class="px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm uppercase font-bold tracking-wider">70mm Encore</span>
+</div>
+<div class="absolute top-space-sm right-space-sm bg-surface-container-highest/80 backdrop-blur-md px-2 py-0.5 rounded-full text-on-surface font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-secondary text-[12px]" style="font-variation-settings: 'FILL' 1;">star</span> 9.3
+            </div>
+</div>
+<div class="p-space-md space-y-space-xs flex-1 flex flex-col justify-between">
+<div>
+<div class="flex items-center gap-space-xs text-on-surface-variant font-label-sm text-label-sm uppercase">
+<span>Biography / Thriller</span>
+<span>•</span>
+<span>3h 00m</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold mt-1 group-hover:text-primary transition-colors">Oppenheimer</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2 mt-1">Experience the pulse-pounding atomic saga in pristine 70mm film stock on our giant curved screen.</p>
+</div>
+<div class="pt-space-md flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary uppercase font-bold">IMAX Hall A</span>
+<a class="px-space-md py-1 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm uppercase tracking-wider transition-colors" data-path="booking" href="#">Book</a>
+</div>
+</div>
+</div>
+<!-- 2: Gladiator II -->
+<div class="group relative rounded-lg bg-surface-container-low overflow-hidden hover:shadow-[0_12px_32px_-4px_rgba(245,197,24,0.2)] transition-all duration-300 flex flex-col justify-between">
+<div class="relative w-full aspect-[16/10] overflow-hidden">
+<div class="w-full h-full bg-cover bg-center transition-transform duration-500 group-hover:scale-105" data-alt="Ancient Roman Colosseum arena bathed in dramatic dust storm and golden afternoon sunlight, gladiators with bronze armors facing rhinos in epic scale cinematic scene" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuB-EP2UyhkuSOwNtHSaIWnBlW7XR6F5rllt1g6I0L1xfKBRTamT8Dz4GVdukiqppNwpZutp4FaR4ulF7v8K7Gak9Gy2OVxJ5eXu48Jvmw5CR4iAtWY4fYV3cHnjcKN14h6SjrnUBeQS9Ud3LSRgEjnBfIbpQNlHufuyH14IAFpjhSl0y6G2yW94i9HfolPXyFl67j4v_TyiKXsm2cqJgd4EAkT1ZhpG0dNk4DOst3A')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-low via-transparent to-transparent"></div>
+<div class="absolute top-space-sm left-space-sm">
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container-highest/90 text-on-surface font-label-sm text-label-sm uppercase font-bold tracking-wider">Dolby Cinema</span>
+</div>
+<div class="absolute top-space-sm right-space-sm bg-surface-container-highest/80 backdrop-blur-md px-2 py-0.5 rounded-full text-on-surface font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-secondary text-[12px]" style="font-variation-settings: 'FILL' 1;">star</span> 8.9
+            </div>
+</div>
+<div class="p-space-md space-y-space-xs flex-1 flex flex-col justify-between">
+<div>
+<div class="flex items-center gap-space-xs text-on-surface-variant font-label-sm text-label-sm uppercase">
+<span>Action / History</span>
+<span>•</span>
+<span>2h 28m</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold mt-1 group-hover:text-primary transition-colors">Gladiator II</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2 mt-1">Years after Maximus sacrificed his life, Lucius must enter the Colosseum to restore glory to Rome.</p>
+</div>
+<div class="pt-space-md flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary uppercase font-bold">Atmos Atmos Luxe</span>
+<a class="px-space-md py-1 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm uppercase tracking-wider transition-colors" data-path="booking" href="#">Book</a>
+</div>
+</div>
+</div>
+<!-- 3: Interstellar 10th Anniversary -->
+<div class="group relative rounded-lg bg-surface-container-low overflow-hidden hover:shadow-[0_12px_32px_-4px_rgba(245,197,24,0.2)] transition-all duration-300 flex flex-col justify-between">
+<div class="relative w-full aspect-[16/10] overflow-hidden">
+<div class="w-full h-full bg-cover bg-center transition-transform duration-500 group-hover:scale-105" data-alt="A gigantic gravitational black hole with incandescent glowing accretion disk illuminating an astronaut in white spacesuit adrift in deep starry cosmos" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDuAm1QZph9cMbgOdwfJHKDrCLeCnuWXIANY_iE9FKAmhpTOckXm07I5NVc8BD_Dv1HL_EdUwZTw1JkoOkzbXqHFi6V7Z4PHxLILhVUKFnj_GS5ZOXwtQ3GL5mtmNUyQz89BXVhIMlRgOC4TJUpwNjYO0MseGlQNV0hOOE2o__l5OxtRIJfcAW6bYMnpk09JUsk5ajo8LwGBD6Wl1gmd9Z-MOYyiDQN8JPRIxdKHk8')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-low via-transparent to-transparent"></div>
+<div class="absolute top-space-sm left-space-sm">
+<span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary font-label-sm text-label-sm uppercase font-bold tracking-wider">IMAX Laser</span>
+</div>
+<div class="absolute top-space-sm right-space-sm bg-surface-container-highest/80 backdrop-blur-md px-2 py-0.5 rounded-full text-on-surface font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-secondary text-[12px]" style="font-variation-settings: 'FILL' 1;">star</span> 9.5
+            </div>
+</div>
+<div class="p-space-md space-y-space-xs flex-1 flex flex-col justify-between">
+<div>
+<div class="flex items-center gap-space-xs text-on-surface-variant font-label-sm text-label-sm uppercase">
+<span>Sci-Fi / Drama</span>
+<span>•</span>
+<span>2h 49m</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold mt-1 group-hover:text-primary transition-colors">Interstellar</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2 mt-1">A team of explorers travel through a wormhole in space in an attempt to ensure humanity's survival.</p>
+</div>
+<div class="pt-space-md flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary uppercase font-bold">Dome Auditorium</span>
+<a class="px-space-md py-1 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm uppercase tracking-wider transition-colors" data-path="booking" href="#">Book</a>
+</div>
+</div>
+</div>
+<!-- 4: Cyberpunk Neo Tokyo -->
+<div class="group relative rounded-lg bg-surface-container-low overflow-hidden hover:shadow-[0_12px_32px_-4px_rgba(245,197,24,0.2)] transition-all duration-300 flex flex-col justify-between">
+<div class="relative w-full aspect-[16/10] overflow-hidden">
+<div class="w-full h-full bg-cover bg-center transition-transform duration-500 group-hover:scale-105" data-alt="Neon-drenched rain-slicked metropolis in 2099 with flying hovercrafts, holographic advertisements in gold and violet reflecting on futuristic towering glass architecture" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDqFOaTbCGlJ394vEQXeBO1iW0BUZE4LayHWZulVH-RMSSkmKH_k1-_ya44za-TWp5IkqtyAty0r04ROreUZgyycYZ7Lql69AOSpHPs_7n42PfB2vaNqMjcXpcwhVojqY9GS4K6cLJ5AsW4jY97YYaEbNFKjt8oOvD7AHSTAKdOEH8OPSWTkvXd8vbOltCBKf7sSpim5WFmyzqu3xnwamaGZenJJ3CYHW2mu1lLozI')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-low via-transparent to-transparent"></div>
+<div class="absolute top-space-sm left-space-sm">
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container-highest/90 text-on-surface font-label-sm text-label-sm uppercase font-bold tracking-wider">ScreenX 270°</span>
+</div>
+<div class="absolute top-space-sm right-space-sm bg-surface-container-highest/80 backdrop-blur-md px-2 py-0.5 rounded-full text-on-surface font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-secondary text-[12px]" style="font-variation-settings: 'FILL' 1;">star</span> 8.7
+            </div>
+</div>
+<div class="p-space-md space-y-space-xs flex-1 flex flex-col justify-between">
+<div>
+<div class="flex items-center gap-space-xs text-on-surface-variant font-label-sm text-label-sm uppercase">
+<span>Cyberpunk / Noir</span>
+<span>•</span>
+<span>2h 15m</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold mt-1 group-hover:text-primary transition-colors">Neo Tokyo 2099</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2 mt-1">A rogue detective hunts down synthetic rebels inside a three-tier subterranean megacity.</p>
+</div>
+<div class="pt-space-md flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary uppercase font-bold">ScreenX Hall 4</span>
+<a class="px-space-md py-1 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm uppercase tracking-wider transition-colors" data-path="booking" href="#">Book</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Now Showing Grid: High Precision Movie Cards with Full Vertical Posters -->
+<section class="w-full py-space-xl bg-surface-container-lowest">
+<div class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin space-y-space-lg">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-xs">
+<div>
+<span class="font-label-sm text-label-sm uppercase text-secondary tracking-widest">Selected For Today</span>
+<h2 class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight uppercase">Now Showing</h2>
+</div>
+<div class="flex items-center gap-space-xs text-on-surface-variant font-label-sm text-label-sm uppercase">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary"></span>
+<span>Beverly Hills Grand Luxe • 6 Auditoriums</span>
+</div>
+</div>
+<!-- 6 Grid Movie Cards (aspect 2:3 vertical posters) -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter" id="movies-grid">
+<!-- Movie Card 1 -->
+<div class="movie-card group bg-surface-container rounded-lg overflow-hidden flex flex-col transition-all duration-300 hover:shadow-[0_16px_36px_-6px_rgba(245,197,24,0.25)] hover:-translate-y-1" data-genre="action imax" data-title="dune part two">
+<div class="relative w-full aspect-[2/3] overflow-hidden bg-surface-container-high">
+<div class="w-full h-full bg-cover bg-center transition-transform duration-700 group-hover:scale-105" data-alt="Dramatic vertical movie poster for Dune Part Two featuring a warrior in a high-tech desert stillsuit clutching dual crysknives amidst a ferocious swirling golden sandstorm, cinematic lighting" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDx3kAfrL-X6oL77BWRmu6Ql92kokfoWLz6u3hgnL0ytilj8erAl4Zfrfld4FfdenUXaWMB44MfNthOh-1tLYfdNpTw6nZar_HiDkN8rQ9SqYQZ5MX0sGKcIKi9RF73-1Z3Uesjk72_5KAu4gcobiUijIeLRqpyntGigRqokhsX7NlvjWicL4ncWaDEoSpf1iugtPCKhu5qisYzsnt1EySQaCzn_rqpnB3-QGzV2Vs')"></div>
+<!-- Overlay Scrim on hover with Quick Actions -->
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-surface-container-lowest/40 to-transparent opacity-80 group-hover:opacity-90 transition-opacity"></div>
+<div class="absolute top-space-md left-space-md flex flex-col gap-1.5">
+<span class="px-space-sm py-0.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm uppercase font-bold tracking-wider">IMAX Laser</span>
+<span class="px-space-sm py-0.5 rounded-full bg-surface-container-high/90 backdrop-blur-md text-on-surface font-label-sm text-label-sm uppercase">Dolby Atmos</span>
+</div>
+<div class="absolute top-space-md right-space-md">
+<span class="flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-surface-container-highest/90 backdrop-blur-md text-secondary font-label-sm text-label-sm font-bold">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">star</span> 9.2
+              </span>
+</div>
+<!-- Quick Action Hover Pill Center -->
+<div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+<a class="px-space-lg py-space-xs rounded-full bg-surface-bright/95 backdrop-blur-md text-on-surface font-label-md text-label-md uppercase tracking-wider shadow-xl hover:bg-primary-container hover:text-on-primary transition-colors" data-path="movie-details" href="#">
+                View Synopsis &amp; Cast
+              </a>
+</div>
+<div class="absolute bottom-space-md left-space-md right-space-md">
+<span class="font-label-sm text-label-sm uppercase tracking-widest text-primary">Sci-Fi / Adventure • 2h 46m</span>
+<h3 class="font-headline-md text-headline-md text-on-surface font-bold uppercase truncate">Dune: Part Two</h3>
+</div>
+</div>
+<!-- Card Bottom Showtime Strip -->
+<div class="p-space-md bg-surface-container-low flex flex-col gap-space-sm">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Available Showtimes</span>
+<div class="grid grid-cols-4 gap-space-xs">
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">1:15 PM</a>
+<a class="text-center py-1.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm font-bold shadow-sm" data-path="booking" href="#">4:30 PM</a>
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">7:45 PM</a>
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">10:15 PM</a>
+</div>
+</div>
+</div>
+<!-- Movie Card 2 -->
+<div class="movie-card group bg-surface-container rounded-lg overflow-hidden flex flex-col transition-all duration-300 hover:shadow-[0_16px_36px_-6px_rgba(245,197,24,0.25)] hover:-translate-y-1" data-genre="drama imax" data-title="oppenheimer encore">
+<div class="relative w-full aspect-[2/3] overflow-hidden bg-surface-container-high">
+<div class="w-full h-full bg-cover bg-center transition-transform duration-700 group-hover:scale-105" data-alt="Vertical movie poster of Oppenheimer standing before a glowing nuclear fireball reactor, intense cinematic amber lens flare, vintage monochrome accents and glowing yellow highlights" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuB-3lQ5IdkK02l2e2ukOYsVXYUfdtJp79Yu6HTqkK3skgOFaMaqWegHV82GUEw_6wtnaCRNyi1k1YS4EnpyUMq1grAAtILR4NL5ut2KMlU43C4WQv2sCMybn6yJchBxrIfyiPb3Ux_1no7TUaGw0nbgPARmm0Bw804hnqX2Fiy8E-t-4c1-aH848u3Ndp7vl8nhzuBLb_oIWeXDUea_m0xPu2Sz8wL8RupxOkYVHzw')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-surface-container-lowest/40 to-transparent opacity-80 group-hover:opacity-90 transition-opacity"></div>
+<div class="absolute top-space-md left-space-md flex flex-col gap-1.5">
+<span class="px-space-sm py-0.5 rounded-full bg-secondary-container text-on-secondary font-label-sm text-label-sm uppercase font-bold tracking-wider">70MM Film</span>
+<span class="px-space-sm py-0.5 rounded-full bg-surface-container-high/90 backdrop-blur-md text-on-surface font-label-sm text-label-sm uppercase">Curated Classic</span>
+</div>
+<div class="absolute top-space-md right-space-md">
+<span class="flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-surface-container-highest/90 backdrop-blur-md text-secondary font-label-sm text-label-sm font-bold">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">star</span> 9.3
+              </span>
+</div>
+<div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+<a class="px-space-lg py-space-xs rounded-full bg-surface-bright/95 backdrop-blur-md text-on-surface font-label-md text-label-md uppercase tracking-wider shadow-xl hover:bg-primary-container hover:text-on-primary transition-colors" data-path="movie-details" href="#">
+                View Synopsis &amp; Cast
+              </a>
+</div>
+<div class="absolute bottom-space-md left-space-md right-space-md">
+<span class="font-label-sm text-label-sm uppercase tracking-widest text-primary">Drama / Historical • 3h 00m</span>
+<h3 class="font-headline-md text-headline-md text-on-surface font-bold uppercase truncate">Oppenheimer</h3>
+</div>
+</div>
+<div class="p-space-md bg-surface-container-low flex flex-col gap-space-sm">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Available Showtimes</span>
+<div class="grid grid-cols-4 gap-space-xs">
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">2:00 PM</a>
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">5:30 PM</a>
+<a class="text-center py-1.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm font-bold shadow-sm" data-path="booking" href="#">8:15 PM</a>
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">11:00 PM</a>
+</div>
+</div>
+</div>
+<!-- Movie Card 3 -->
+<div class="movie-card group bg-surface-container rounded-lg overflow-hidden flex flex-col transition-all duration-300 hover:shadow-[0_16px_36px_-6px_rgba(245,197,24,0.25)] hover:-translate-y-1" data-genre="action dine-in" data-title="gladiator ii">
+<div class="relative w-full aspect-[2/3] overflow-hidden bg-surface-container-high">
+<div class="w-full h-full bg-cover bg-center transition-transform duration-700 group-hover:scale-105" data-alt="Vertical movie poster of a battle-scarred gladiator gripping a silver gladius in front of ancient Rome Colosseum gates with fiery embers in the midnight sky" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuD89JH-tK4tCYpX7hvdQ-RVVJWyY7Ig6ZEOyVVsg3uul9t6lXs_GbWQZwABh4xIOuAbwndVHCSzp5uKeeNAyzqqdTydCljKgZyyIFA9P7Tr33JhEW8HPAkXoSAcPFfPUb6wdUPYgCoK-IWV7tP3djWK-C0v02fowHwjq3BrLqz2nBg92rw74BAg-IMIeoJl-Ru3lrGPPf1DbjyfHXBTAVJYz6_KJgjDoEGOfaXgIaM')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-surface-container-lowest/40 to-transparent opacity-80 group-hover:opacity-90 transition-opacity"></div>
+<div class="absolute top-space-md left-space-md flex flex-col gap-1.5">
+<span class="px-space-sm py-0.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm uppercase font-bold tracking-wider">Dolby Cinema</span>
+<span class="px-space-sm py-0.5 rounded-full bg-surface-container-high/90 backdrop-blur-md text-secondary font-label-sm text-label-sm uppercase">VIP Dining</span>
+</div>
+<div class="absolute top-space-md right-space-md">
+<span class="flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-surface-container-highest/90 backdrop-blur-md text-secondary font-label-sm text-label-sm font-bold">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">star</span> 8.9
+              </span>
+</div>
+<div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+<a class="px-space-lg py-space-xs rounded-full bg-surface-bright/95 backdrop-blur-md text-on-surface font-label-md text-label-md uppercase tracking-wider shadow-xl hover:bg-primary-container hover:text-on-primary transition-colors" data-path="movie-details" href="#">
+                View Synopsis &amp; Cast
+              </a>
+</div>
+<div class="absolute bottom-space-md left-space-md right-space-md">
+<span class="font-label-sm text-label-sm uppercase tracking-widest text-primary">Action / Epic • 2h 28m</span>
+<h3 class="font-headline-md text-headline-md text-on-surface font-bold uppercase truncate">Gladiator II</h3>
+</div>
+</div>
+<div class="p-space-md bg-surface-container-low flex flex-col gap-space-sm">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Available Showtimes</span>
+<div class="grid grid-cols-4 gap-space-xs">
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">12:30 PM</a>
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">3:45 PM</a>
+<a class="text-center py-1.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm font-bold shadow-sm" data-path="booking" href="#">6:50 PM</a>
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">9:30 PM</a>
+</div>
+</div>
+</div>
+<!-- Movie Card 4 -->
+<div class="movie-card group bg-surface-container rounded-lg overflow-hidden flex flex-col transition-all duration-300 hover:shadow-[0_16px_36px_-6px_rgba(245,197,24,0.25)] hover:-translate-y-1" data-genre="action imax" data-title="interstellar 10th anniversary">
+<div class="relative w-full aspect-[2/3] overflow-hidden bg-surface-container-high">
+<div class="w-full h-full bg-cover bg-center transition-transform duration-700 group-hover:scale-105" data-alt="Vertical movie poster of the Endurance spaceship approaching a colossal surreal black hole bending starlight in space, hyper-detailed cosmic physics aesthetic" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuAWv1qhBswXNzaEJQGec-SQCbCI0Dddt9QXmxpTJdMr71GCMT5BJS7iZQ3UjqqUrFzpkyrj8UM_sbwQN2MHUjwldILZRdynAV6OKHpaZKQuaFVNm1JYb4At25Dr_QMRcublLTl1zwLSUTrVlyPmOWviXK2zrN06AdAshP8cvMfiVKWRbSp8dBZRT8MGJ-M0LQopnz89lb4xYHByvlyzLYs-gzjW3Sf-nwmOTivrZxc')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-surface-container-lowest/40 to-transparent opacity-80 group-hover:opacity-90 transition-opacity"></div>
+<div class="absolute top-space-md left-space-md flex flex-col gap-1.5">
+<span class="px-space-sm py-0.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm uppercase font-bold tracking-wider">IMAX Laser</span>
+<span class="px-space-sm py-0.5 rounded-full bg-surface-container-high/90 backdrop-blur-md text-on-surface font-label-sm text-label-sm uppercase">Re-Master 4K</span>
+</div>
+<div class="absolute top-space-md right-space-md">
+<span class="flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-surface-container-highest/90 backdrop-blur-md text-secondary font-label-sm text-label-sm font-bold">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">star</span> 9.5
+              </span>
+</div>
+<div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+<a class="px-space-lg py-space-xs rounded-full bg-surface-bright/95 backdrop-blur-md text-on-surface font-label-md text-label-md uppercase tracking-wider shadow-xl hover:bg-primary-container hover:text-on-primary transition-colors" data-path="movie-details" href="#">
+                View Synopsis &amp; Cast
+              </a>
+</div>
+<div class="absolute bottom-space-md left-space-md right-space-md">
+<span class="font-label-sm text-label-sm uppercase tracking-widest text-primary">Sci-Fi / Adventure • 2h 49m</span>
+<h3 class="font-headline-md text-headline-md text-on-surface font-bold uppercase truncate">Interstellar: 10th Anniv</h3>
+</div>
+</div>
+<div class="p-space-md bg-surface-container-low flex flex-col gap-space-sm">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Available Showtimes</span>
+<div class="grid grid-cols-4 gap-space-xs">
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">1:00 PM</a>
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">4:15 PM</a>
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">7:30 PM</a>
+<a class="text-center py-1.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm font-bold shadow-sm" data-path="booking" href="#">10:45 PM</a>
+</div>
+</div>
+</div>
+<!-- Movie Card 5 -->
+<div class="movie-card group bg-surface-container rounded-lg overflow-hidden flex flex-col transition-all duration-300 hover:shadow-[0_16px_36px_-6px_rgba(245,197,24,0.25)] hover:-translate-y-1" data-genre="action" data-title="cyberpunk neo tokyo 2099">
+<div class="relative w-full aspect-[2/3] overflow-hidden bg-surface-container-high">
+<div class="w-full h-full bg-cover bg-center transition-transform duration-700 group-hover:scale-105" data-alt="Vertical movie poster of a female cyborg assassin with luminous gold fiber optics standing on a skyscraper rooftop overlooking a rainy futuristic megacity, blade runner mood" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDAMZY1fcdOMfv8Fgs2hbqa9S3FfMP7lHVW2zpxJB1KaCjnAvu3NJEYrnrL-bU9odqU0WSDzPVdLCoVINk9oBcAwISEaLk6Odol-av9mpBjYUCEpJlURU_ERn0Xh82pFbIIPvakf7HCFQaJfQubDiKKnOqz5UaVsHGHInALvtPcbVLswZItTng66Sok-LGx_IHIZ_9rfoaF2AQsMWU2Hg2JJV9hxJaVWMjD2DeeBks')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-surface-container-lowest/40 to-transparent opacity-80 group-hover:opacity-90 transition-opacity"></div>
+<div class="absolute top-space-md left-space-md flex flex-col gap-1.5">
+<span class="px-space-sm py-0.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm uppercase font-bold tracking-wider">ScreenX 270°</span>
+<span class="px-space-sm py-0.5 rounded-full bg-surface-container-high/90 backdrop-blur-md text-on-surface font-label-sm text-label-sm uppercase">4DX Motion</span>
+</div>
+<div class="absolute top-space-md right-space-md">
+<span class="flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-surface-container-highest/90 backdrop-blur-md text-secondary font-label-sm text-label-sm font-bold">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">star</span> 8.7
+              </span>
+</div>
+<div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+<a class="px-space-lg py-space-xs rounded-full bg-surface-bright/95 backdrop-blur-md text-on-surface font-label-md text-label-md uppercase tracking-wider shadow-xl hover:bg-primary-container hover:text-on-primary transition-colors" data-path="movie-details" href="#">
+                View Synopsis &amp; Cast
+              </a>
+</div>
+<div class="absolute bottom-space-md left-space-md right-space-md">
+<span class="font-label-sm text-label-sm uppercase tracking-widest text-primary">Cyberpunk / Action • 2h 15m</span>
+<h3 class="font-headline-md text-headline-md text-on-surface font-bold uppercase truncate">Cyberpunk: Neo Tokyo</h3>
+</div>
+</div>
+<div class="p-space-md bg-surface-container-low flex flex-col gap-space-sm">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Available Showtimes</span>
+<div class="grid grid-cols-4 gap-space-xs">
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">2:15 PM</a>
+<a class="text-center py-1.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm font-bold shadow-sm" data-path="booking" href="#">5:45 PM</a>
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">8:30 PM</a>
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">11:15 PM</a>
+</div>
+</div>
+</div>
+<!-- Movie Card 6 -->
+<div class="movie-card group bg-surface-container rounded-lg overflow-hidden flex flex-col transition-all duration-300 hover:shadow-[0_16px_36px_-6px_rgba(245,197,24,0.25)] hover:-translate-y-1" data-genre="animation dine-in" data-title="the boy and the heron studio ghibli">
+<div class="relative w-full aspect-[2/3] overflow-hidden bg-surface-container-high">
+<div class="w-full h-full bg-cover bg-center transition-transform duration-700 group-hover:scale-105" data-alt="Vertical animated fantasy poster of an ethereal grey heron standing at twilight on the edge of a magical ancient forest tower with floating spirit glowing orbs, hayao miyazaki style art" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBsAV5Uf9_kIs4s7eKGmqeVYk8zy5pZTjYbh7Iq4YJwX9aW5N-ioh53pBmrrtQ6RbwO5ANrTPl8v09JXwxOAtFdUmNexzBApe10YDxokooF-GyylVdbQ29H1_pBDAmcdYejfji55jXF5hn8gtQXop2zw1Dw12EfAXS6dtafUPjLC2qUFSocrI_FSUtLexqorFiLOjxg_HpaKE0QHMfvRflzuu8dB1a7l1P7FxrUg8o')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-surface-container-lowest/40 to-transparent opacity-80 group-hover:opacity-90 transition-opacity"></div>
+<div class="absolute top-space-md left-space-md flex flex-col gap-1.5">
+<span class="px-space-sm py-0.5 rounded-full bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-bold tracking-wider">Oscar Winner</span>
+<span class="px-space-sm py-0.5 rounded-full bg-surface-container-high/90 backdrop-blur-md text-on-surface font-label-sm text-label-sm uppercase">VIP Dine-In</span>
+</div>
+<div class="absolute top-space-md right-space-md">
+<span class="flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-surface-container-highest/90 backdrop-blur-md text-secondary font-label-sm text-label-sm font-bold">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">star</span> 9.1
+              </span>
+</div>
+<div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+<a class="px-space-lg py-space-xs rounded-full bg-surface-bright/95 backdrop-blur-md text-on-surface font-label-md text-label-md uppercase tracking-wider shadow-xl hover:bg-primary-container hover:text-on-primary transition-colors" data-path="movie-details" href="#">
+                View Synopsis &amp; Cast
+              </a>
+</div>
+<div class="absolute bottom-space-md left-space-md right-space-md">
+<span class="font-label-sm text-label-sm uppercase tracking-widest text-primary">Fantasy / Animation • 2h 04m</span>
+<h3 class="font-headline-md text-headline-md text-on-surface font-bold uppercase truncate">The Boy &amp; The Heron</h3>
+</div>
+</div>
+<div class="p-space-md bg-surface-container-low flex flex-col gap-space-sm">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Available Showtimes</span>
+<div class="grid grid-cols-4 gap-space-xs">
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">11:45 AM</a>
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">2:30 PM</a>
+<a class="text-center py-1.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm font-bold shadow-sm" data-path="booking" href="#">5:15 PM</a>
+<a class="text-center py-1.5 rounded-full bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors" data-path="booking" href="#">8:00 PM</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Coming Soon & Premiere Teaser Section -->
+<section class="w-full py-space-xl bg-surface">
+<div class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin space-y-space-lg">
+<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-space-sm">
+<div>
+<span class="font-label-sm text-label-sm uppercase text-secondary tracking-widest">Opening Next Month</span>
+<h2 class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight uppercase">Coming Soon &amp; Pre-Orders</h2>
+</div>
+<a class="inline-flex items-center gap-1 text-primary hover:text-primary-fixed font-label-md text-label-md uppercase tracking-wider" data-path="booking" href="#">
+          Explore Festival Schedule <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</a>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-gutter">
+<!-- Teaser 1 -->
+<div class="p-space-lg rounded-lg bg-surface-container-low flex flex-col justify-between space-y-space-md group hover:bg-surface-container transition-colors">
+<div class="space-y-space-xs">
+<div class="flex items-center justify-between text-secondary font-label-sm text-label-sm uppercase">
+<span>Nov 15, 2025</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high">Advance Tickets</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold group-hover:text-primary transition-colors">Avatar: Fire and Ash</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">James Cameron returns to Pandora, exploring volcanic biomes and fierce new nomadic tribes in 3D HFR.</p>
+</div>
+<div class="flex items-center gap-space-sm pt-space-xs">
+<a class="flex-1 py-space-xs rounded-full bg-primary-container text-on-primary text-center font-label-md text-label-md uppercase tracking-wider font-bold" data-path="booking" href="#">Pre-Order VIP</a>
+<button class="w-10 h-10 rounded-full bg-surface-container-high hover:bg-surface-variant flex items-center justify-center text-on-surface transition-colors" title="Set Reminder" type="button">
+<span class="material-symbols-outlined text-[18px]">notifications</span>
+</button>
+</div>
+</div>
+<!-- Teaser 2 -->
+<div class="p-space-lg rounded-lg bg-surface-container-low flex flex-col justify-between space-y-space-md group hover:bg-surface-container transition-colors">
+<div class="space-y-space-xs">
+<div class="flex items-center justify-between text-secondary font-label-sm text-label-sm uppercase">
+<span>Dec 06, 2025</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high">Gala Screening</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold group-hover:text-primary transition-colors">The Odyssey: Part I</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">A breathtaking classical mythological recreation filmed with specialized 65mm cameras along Aegean archipelagos.</p>
+</div>
+<div class="flex items-center gap-space-sm pt-space-xs">
+<a class="flex-1 py-space-xs rounded-full bg-primary-container text-on-primary text-center font-label-md text-label-md uppercase tracking-wider font-bold" data-path="booking" href="#">Pre-Order VIP</a>
+<button class="w-10 h-10 rounded-full bg-surface-container-high hover:bg-surface-variant flex items-center justify-center text-on-surface transition-colors" title="Set Reminder" type="button">
+<span class="material-symbols-outlined text-[18px]">notifications</span>
+</button>
+</div>
+</div>
+<!-- Teaser 3 -->
+<div class="p-space-lg rounded-lg bg-surface-container-low flex flex-col justify-between space-y-space-md group hover:bg-surface-container transition-colors">
+<div class="space-y-space-xs">
+<div class="flex items-center justify-between text-secondary font-label-sm text-label-sm uppercase">
+<span>Christmas Day</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high">World Premiere</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold group-hover:text-primary transition-colors">Solaris: Infinite Light</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">A poetic deep-space existential journey scored by a live 80-piece philharmonic orchestra in Dolby Atmos.</p>
+</div>
+<div class="flex items-center gap-space-sm pt-space-xs">
+<a class="flex-1 py-space-xs rounded-full bg-primary-container text-on-primary text-center font-label-md text-label-md uppercase tracking-wider font-bold" data-path="booking" href="#">Pre-Order VIP</a>
+<button class="w-10 h-10 rounded-full bg-surface-container-high hover:bg-surface-variant flex items-center justify-center text-on-surface transition-colors" title="Set Reminder" type="button">
+<span class="material-symbols-outlined text-[18px]">notifications</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Luxury Cinema Experience Showcase: 3 Architectural Pillars -->
+<section class="w-full py-space-xl bg-surface-container-lowest">
+<div class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin space-y-space-xl">
+<div class="text-center max-w-2xl mx-auto space-y-space-xs">
+<span class="font-label-sm text-label-sm uppercase text-secondary tracking-widest">Unrivaled Hospitality</span>
+<h2 class="font-headline-lg text-headline-lg font-bold text-on-surface uppercase tracking-tight">
+          The Aura Standard
+        </h2>
+<p class="font-body-md text-body-md text-on-surface-variant">
+          Engineered from the ground up for acoustic perfection, visual fidelity, and five-star culinary service delivered seamlessly in the dark.
+        </p>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter">
+<!-- Feature Card 1 -->
+<div class="relative p-space-lg rounded-lg bg-surface-container-low overflow-hidden space-y-space-md group hover:shadow-[0_12px_32px_rgba(245,197,24,0.15)] transition-all">
+<div class="w-12 h-12 rounded-full bg-surface-container-high flex items-center justify-center text-primary group-hover:bg-primary-container group-hover:text-on-primary transition-colors">
+<span class="material-symbols-outlined text-[24px]">lens_blur</span>
+</div>
+<div class="space-y-space-xs">
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">The Grand IMAX Laser</h3>
+<p class="font-body-md text-body-md text-on-surface-variant">
+              Commercial-grade dual 4K laser engines delivering 1.43:1 expanded aspect ratio, razor-sharp precision, and 12-channel spatial audio calibration.
+            </p>
+</div>
+<div class="h-32 rounded bg-cover bg-center" data-alt="High-end curved giant IMAX movie theater interior with luxury tiered seating, acoustic wall panels with subtle glowing amber backlights" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuCg8xRlQJmLovWrH0-_lwAgjnvCPgMLIRL6Y9kpbhL9-ISQRl_MCqSCWqOxU_1j1N9YfKsXnm11busXrYCU9zCC1Z8_XynyrnrSBWApmyZql0deDFR0Plbf2d6CJAOLYPiLDDMu3fYxcq7Y_9rKO893Ea5OBAlHaT58PxOBXeIGS_IXCCd--NrKfSY3oEko_gX6x7xPryAOvqtMdD9sOMWQgOhjhY0McENUsAdxaGQ')"></div>
+</div>
+<!-- Feature Card 2 -->
+<div class="relative p-space-lg rounded-lg bg-surface-container-low overflow-hidden space-y-space-md group hover:shadow-[0_12px_32px_rgba(245,197,24,0.15)] transition-all">
+<div class="w-12 h-12 rounded-full bg-surface-container-high flex items-center justify-center text-primary group-hover:bg-primary-container group-hover:text-on-primary transition-colors">
+<span class="material-symbols-outlined text-[24px]">restaurant_menu</span>
+</div>
+<div class="space-y-space-xs">
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Royal Lounge &amp; Dining</h3>
+<p class="font-body-md text-body-md text-on-surface-variant">
+              Curated gastronomy from Michelin-starred partners. Order artisanal small plates, truffle popcorn, and vintage champagnes to your motorized leather recliner.
+            </p>
+</div>
+<div class="h-32 rounded bg-cover bg-center" data-alt="Luxury cinema dining lounge with cocktail bar, warm dimmed golden pendant lighting, plush velvet booths, and champagne coolers" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBILKFg27lbxFXBSJtGHjOkCI89JgQhHTcvoiv1ylGxK1zNweNerqmwfr2SsmA1Jy8EtJV0U5YnchP1wxpm9cf11ZvIBuYPaRSXIh9Z-ms4esmiIW9aLsD3GS85mV_7Jb3S66p4KhTBl1HRxBQJNUrgHbKd1GRqWNhkCJj4f6JPM06-WnOFxYMnl6PlcAZ8AeO88PraqEra0rLiYE10Qct_ZUCSRzdoeIiQJzs5aio')"></div>
+</div>
+<!-- Feature Card 3 -->
+<div class="relative p-space-lg rounded-lg bg-surface-container-low overflow-hidden space-y-space-md group hover:shadow-[0_12px_32px_rgba(245,197,24,0.15)] transition-all">
+<div class="w-12 h-12 rounded-full bg-surface-container-high flex items-center justify-center text-primary group-hover:bg-primary-container group-hover:text-on-primary transition-colors">
+<span class="material-symbols-outlined text-[24px]">meeting_room</span>
+</div>
+<div class="space-y-space-xs">
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Private Screening Suites</h3>
+<p class="font-body-md text-body-md text-on-surface-variant">
+              Sound-isolated private mezzanines accommodating 8 to 24 guests with dedicated sommelier service, custom playlist integration, and private powder rooms.
+            </p>
+</div>
+<div class="h-32 rounded bg-cover bg-center" data-alt="Ultra-exclusive private cinema box with leather recliners, dark walnut accents, private glass acoustic viewing partition looking over giant screen" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuCLWPdSO8nRdr9qB2GoDcULvSAkIWHVW5_Hwbm3xt-7nbq7LaJPlhAWB-AUzlzK9WMsuo-HQV-FQb_Jwr5R2X7vWx2XO3huhAJh8bgjlSx7pbN3ta_iEATpBfhI7FARlfsexD79UMUtsBt_EXErYnBiqu6L0x58LQL3AfjjUrSKGKOJXSr6L1rqE_juR2qlXlXhoNdFmpZ0J1VkDDOWGSzwh_Sg04oHX0vbulqEI2o')"></div>
+</div>
+</div>
+</div>
+</section>
+<!-- VIP Membership Privilege Banner -->
+<section class="w-full py-space-xl bg-gradient-to-r from-surface-container-lowest via-surface-container-low to-surface-container-lowest">
+<div class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin">
+<div class="p-space-xl rounded-lg bg-surface-container-high relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-space-lg shadow-2xl">
+<div class="absolute -right-20 -bottom-20 w-80 h-80 rounded-full bg-secondary/10 blur-3xl pointer-events-none"></div>
+<div class="space-y-space-xs max-w-xl">
+<span class="px-space-md py-0.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm uppercase font-bold tracking-widest">
+            Aura Black Diamond Club
+          </span>
+<h3 class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight uppercase">
+            Elevate Every Screening
+          </h3>
+<p class="font-body-md text-body-md text-on-surface-variant">
+            Enjoy complimentary ticket upgrades to IMAX 70mm, zero booking fees, priority reservations 14 days before global release, and complimentary valet parking.
+          </p>
+</div>
+<div class="flex flex-col sm:flex-row items-center gap-space-md w-full md:w-auto">
+<a class="w-full sm:w-auto px-space-xl py-space-md rounded-full bg-primary-container hover:bg-secondary-container text-on-primary font-label-lg text-label-lg uppercase tracking-wider text-center transition-all duration-200 shadow-[0_0_24px_rgba(245,197,24,0.3)]" data-path="checkout" href="#">
+            Explore Tiers
+          </a>
+<a class="w-full sm:w-auto px-space-lg py-space-md rounded-full bg-surface-container hover:bg-surface-bright text-on-surface font-label-lg text-label-lg uppercase tracking-wider text-center transition-colors" data-path="my-bookings" href="#">
+            Member Portal
+          </a>
+</div>
+</div>
+</div>
+</section>
+<!-- Interactive 4K Trailer Modal (Hidden by default, triggered via JS) -->
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-surface-container-lowest/90 backdrop-blur-2xl p-space-md hidden opacity-0 transition-opacity duration-300" id="trailer-modal">
+<div class="relative w-full max-w-4xl bg-surface-container rounded-lg overflow-hidden shadow-[0_24px_64px_rgba(0,0,0,0.9)]">
+<!-- Modal Header -->
+<div class="p-space-md bg-surface-container-high flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-secondary">smart_display</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold uppercase">Dune: Part Two — Official IMAX 4K Preview</span>
+</div>
+<button class="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-variant text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors" id="close-trailer-btn" type="button">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+<!-- Video Player Canvas Simulation -->
+<div class="relative aspect-video w-full bg-surface-container-lowest overflow-hidden flex items-center justify-center">
+<div class="w-full h-full bg-cover bg-center" data-alt="Screenshot frame from sci-fi film showing colossal sandworm breaching from the desert with golden atmospheric dust particles in theatrical widescreen format" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBYRg9YGaWDabTycxhtViPYYmTAosqwENmHZqUaL_Cp9nRJHebNPKaztGNj33d6yYOa-u2_B0i4gm8cPS4Y-FklQ3axOY_NaPX5XCXQbsHmR2_6hZEA2b2Tsk4TMCW90BxJ-fIr1tDp8E3blIkzq6NEnb9DCT9eexqAl-HJRE4lJLcwyyRYDlDMuTu-120R0dBlEOOcnl9hnLAXIyxu4GhaIUPd3xrXFt-L7Sl5z4M')"></div>
+<div class="absolute inset-0 bg-surface-container-lowest/40 flex items-center justify-center">
+<div class="w-20 h-20 rounded-full bg-primary-container text-on-primary flex items-center justify-center shadow-[0_0_32px_rgba(245,197,24,0.6)] cursor-pointer hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-[44px]" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</div>
+</div>
+<!-- Progress Bar Indicator -->
+<div class="absolute bottom-0 left-0 right-0 h-1.5 bg-surface-variant">
+<div class="h-full w-2/5 bg-primary-container"></div>
+</div>
+</div>
+<!-- Modal Footer -->
+<div class="p-space-md bg-surface-container-low flex items-center justify-between">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Available in IMAX Dual Laser 1.43:1 &amp; Dolby Atmos 128-channel spatial sound.</span>
+<a class="px-space-lg py-space-xs rounded-full bg-primary-container text-on-primary font-label-md text-label-md uppercase tracking-wider font-bold" data-path="booking" href="#">
+          Book Seats Now
+        </a>
+</div>
+</div>
+</div>
+</div>
+<script>
+  (function initAuraHome() {
+    // 1. Trailer Modal Interactions
+    const openTrailerBtn = document.getElementById('open-trailer-btn');
+    const closeTrailerBtn = document.getElementById('close-trailer-btn');
+    const trailerModal = document.getElementById('trailer-modal');
+
+    function openModal() {
+      if (!trailerModal) return;
+      trailerModal.classList.remove('hidden');
+      setTimeout(() => {
+        trailerModal.classList.remove('opacity-0');
+      }, 10);
+    }
+
+    function closeModal() {
+      if (!trailerModal) return;
+      trailerModal.classList.add('opacity-0');
+      setTimeout(() => {
+        trailerModal.classList.add('hidden');
+      }, 300);
+    }
+
+    if (openTrailerBtn) openTrailerBtn.addEventListener('click', openModal);
+    if (closeTrailerBtn) closeTrailerBtn.addEventListener('click', closeModal);
+    if (trailerModal) {
+      trailerModal.addEventListener('click', (e) => {
+        if (e.target === trailerModal) closeModal();
+      });
+    }
+
+    // 2. Date Ribbon Selection Logic
+    const dateChips = document.querySelectorAll('.date-chip');
+    dateChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        dateChips.forEach(c => {
+          c.classList.remove('bg-primary-container', 'text-on-primary', 'shadow-[0_0_16px_rgba(245,197,24,0.3)]');
+          c.classList.add('bg-surface-container-high', 'text-on-surface');
+        });
+        chip.classList.remove('bg-surface-container-high', 'text-on-surface');
+        chip.classList.add('bg-primary-container', 'text-on-primary', 'shadow-[0_0_16px_rgba(245,197,24,0.3)]');
+      });
+    });
+
+    // 3. Instant Genre Filtering & Search Logic
+    const genrePills = document.querySelectorAll('.genre-pill');
+    const movieCards = document.querySelectorAll('.movie-card');
+    const searchInput = document.getElementById('movie-search-input');
+    const searchCount = document.getElementById('search-count');
+
+    let currentFilter = 'all';
+    let searchQuery = '';
+
+    function filterMovies() {
+      let visibleCount = 0;
+      movieCards.forEach(card => {
+        const cardGenres = card.getAttribute('data-genre') || '';
+        const cardTitle = (card.getAttribute('data-title') || '').toLowerCase();
+
+        const matchesGenre = (currentFilter === 'all') || cardGenres.includes(currentFilter);
+        const matchesSearch = !searchQuery || cardTitle.includes(searchQuery);
+
+        if (matchesGenre && matchesSearch) {
+          card.classList.remove('hidden');
+          visibleCount++;
+        } else {
+          card.classList.add('hidden');
+        }
+      });
+
+      if (searchCount) {
+        searchCount.textContent = visibleCount + (visibleCount === 1 ? ' Title' : ' Titles');
+      }
+    }
+
+    genrePills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        genrePills.forEach(p => {
+          p.classList.remove('bg-secondary', 'text-on-secondary', 'shadow-sm');
+          p.classList.add('bg-surface-container', 'text-on-surface-variant');
+        });
+        pill.classList.remove('bg-surface-container', 'text-on-surface-variant');
+        pill.classList.add('bg-secondary', 'text-on-secondary', 'shadow-sm');
+
+        currentFilter = pill.getAttribute('data-filter') || 'all';
+        filterMovies();
+      });
+    });
+
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value.trim().toLowerCase();
+        filterMovies();
+      });
+    }
+
+    // 4. Hero Bookmark Toggle
+    const heroBookmark = document.getElementById('hero-bookmark');
+    if (heroBookmark) {
+      heroBookmark.addEventListener('click', () => {
+        const icon = heroBookmark.querySelector('.material-symbols-outlined');
+        if (icon) {
+          if (icon.textContent === 'bookmark_border') {
+            icon.textContent = 'bookmark';
+            icon.style.fontVariationSettings = "'FILL' 1";
+            heroBookmark.classList.add('text-secondary');
+          } else {
+            icon.textContent = 'bookmark_border';
+            icon.style.fontVariationSettings = "'FILL' 0";
+            heroBookmark.classList.remove('text-secondary');
+          }
+        }
+      });
+    }
+
+    // 5. Spotlight carousel scroll navigation
+    const spotlightTrack = document.getElementById('spotlight-track');
+    const prevSpotlightBtn = document.getElementById('prev-spotlight-btn');
+    const nextSpotlightBtn = document.getElementById('next-spotlight-btn');
+
+    if (prevSpotlightBtn && spotlightTrack) {
+      prevSpotlightBtn.addEventListener('click', () => {
+        spotlightTrack.scrollBy({ left: -320, behavior: 'smooth' });
+      });
+    }
+    if (nextSpotlightBtn && spotlightTrack) {
+      nextSpotlightBtn.addEventListener('click', () => {
+        spotlightTrack.scrollBy({ left: 320, behavior: 'smooth' });
+      });
+    }
+  })();
+</script></main><footer class="w-full bg-surface-container-lowest text-on-surface-variant"><div class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin pt-space-xl pb-space-lg"><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-space-xl pb-space-xl"><div class="lg:col-span-2 space-y-space-md"><div class="flex items-center gap-space-sm"><img alt="Aura Cinemas Brand Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrAUntBc5VTbMpApwE8g3shrczRIl-7rB0IKb90KJvovoObDWevubpi-KA7nDUbtT4m1Nlki83iCYNzZxOxY3re-CGejG_lyBMxxdPQmze4T-mvGdH9_M92mB9pDd32Fewv-yuPoyiKGUJkI1-LIjkFmMyWv_v8xsKm8vbk2DGi4yHh5zHDi7CjLp2SdVZPGMJNEvkVPiRJGOwvAgH_7WHJbQH7Mrsbv72Jqx4zpq_eP"/><span class="font-headline-sm text-headline-sm uppercase tracking-wider text-primary">Aura Cinemas</span></div><p class="font-body-md text-body-md text-on-surface-variant max-w-md">Reimagining cinematic prestige with laser-sharp IMAX presentation, curated gourmet dining lounges, and bespoke private auditoriums tailored for true cinephiles.</p><div class="flex items-center gap-space-sm pt-space-xs"><span class="px-space-md py-space-xs rounded-full bg-surface-container-high font-label-sm text-label-sm text-secondary uppercase">IMAX with Laser</span><span class="px-space-md py-space-xs rounded-full bg-surface-container-high font-label-sm text-label-sm text-secondary uppercase">Dolby Atmos</span><span class="px-space-md py-space-xs rounded-full bg-surface-container-high font-label-sm text-label-sm text-secondary uppercase">70mm Premiere</span></div></div><div class="space-y-space-sm"><h3 class="font-headline-sm text-headline-sm text-on-surface">Curated Cinema</h3><ul class="space-y-space-xs font-body-md text-body-md"><li><a class="hover:text-primary transition-colors" data-path="home" href="#">Now Showing</a></li><li><a class="hover:text-primary transition-colors" data-path="home" href="#">Advance Premieres</a></li><li><a class="hover:text-primary transition-colors" data-path="movie-details" href="#">Private Lounges</a></li><li><a class="hover:text-primary transition-colors" data-path="booking" href="#">Festival Screenings</a></li></ul></div><div class="space-y-space-sm"><h3 class="font-headline-sm text-headline-sm text-on-surface">Guest Services</h3><ul class="space-y-space-xs font-body-md text-body-md"><li><a class="hover:text-primary transition-colors" data-path="my-bookings" href="#">Digital Passes</a></li><li><a class="hover:text-primary transition-colors" data-path="checkout" href="#">Gift Vouchers</a></li><li><a class="hover:text-primary transition-colors" data-path="checkout" href="#">VIP Concierge</a></li><li><a class="hover:text-primary transition-colors" data-path="home" href="#">Private Hall Hire</a></li></ul></div><div class="space-y-space-sm"><h3 class="font-headline-sm text-headline-sm text-on-surface">Premiere Access</h3><p class="font-body-sm text-body-sm text-on-surface-variant">Receive exclusive festival invitations, red carpet invitations, and opening gala tickets directly.</p><div class="flex flex-col gap-space-xs pt-space-xs"><div class="flex items-center gap-space-xs rounded-full bg-surface-container-high px-space-md py-space-xs"><input class="bg-transparent font-body-sm text-body-sm text-on-surface outline-none w-full placeholder:text-on-surface-variant" placeholder="Enter your VIP email" type="email"/><button class="text-primary hover:text-primary-fixed font-label-md text-label-md uppercase tracking-wider font-bold" type="button">Join</button></div></div></div></div><div class="pt-space-lg flex flex-col md:flex-row items-center justify-between gap-space-md font-body-sm text-body-sm text-on-surface-variant/80"><p>© 2025 AURA Luxury Cinemas Worldwide Ltd. All Rights Reserved.</p><div class="flex items-center gap-space-lg font-label-sm text-label-sm uppercase"><span>Privacy Policy</span><span>Terms of Service</span><span>Concierge 24/7</span></div></div></div></footer></body></html>

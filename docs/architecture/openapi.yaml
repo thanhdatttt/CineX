@@ -539,7 +539,11 @@ paths:
   /reservations:
     post:
       summary: Atomically hold seats for the authenticated customer
-      description: Replays the original result for the same customer, key and normalized request for seven days.
+      description: >-
+        For seven days the same customer, key and normalized request replay the original success,
+        404 RESOURCE_NOT_FOUND, 409 SHOWTIME_CLOSED or 409 SEAT_UNAVAILABLE.
+        After a transient failure the client can retry with the same key and payload.
+        Changing the payload of a recorded request returns 409 IDEMPOTENCY_KEY_REUSED.
       security: *bearer
       parameters:
         - name: Idempotency-Key
@@ -598,6 +602,55 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '413': *tooLarge
         '415': *unsupported
+  /reservations/{id}:
+    parameters: *idParameters
+    get:
+      summary: Read the authenticated customer's reservation at database time
+      security: *bearer
+      responses:
+        '200': &reservationDetail
+          description: Reservation with original seats and price snapshot
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [id, status, showtimeId, seatIds, expiresAt, price]
+                    properties:
+                      id: *id
+                      status: { type: string, enum: [ACTIVE, PAYMENT_PENDING, CANCELLED, EXPIRED, CONFIRMED, FAILED] }
+                      showtimeId: *id
+                      seatIds: { type: array, items: *id }
+                      expiresAt: { type: string, format: date-time }
+                      price:
+                        type: object
+                        required: [totalMinor, currency]
+                        properties:
+                          totalMinor: { type: integer, format: int64, minimum: 0 }
+                          currency: { type: string, enum: [VND] }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
+  /reservations/{id}/release:
+    parameters: *idParameters
+    post:
+      summary: Release the customer's active hold or replay a previous release
+      security: *bearer
+      responses:
+        '200': *reservationDetail
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
+        '409':
+          description: RESERVATION_EXPIRED for an expired hold, CONFLICT for other ineligible states
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /admin/showtimes:
     get:
       summary: List showtimes (admin)

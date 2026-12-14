@@ -57,7 +57,7 @@ In Neon Console, open the database branch and choose **Connect**. This repositor
 | `TZ` | `UTC` | Timestamp handling; persisted timestamps use UTC and are converted at API/UI boundaries. |
 | `SHOWTIME_TURNOVER_MINUTES` | `15` | Minimum interval between screenings in the same room, from 0 to 1440 minutes. |
 | `RESERVATION_HOLD_MINUTES` | `5` | Active seat-hold duration. |
-| `PAYMENT_RECONCILIATION_TIMEOUT_MINUTES` | `30` | Deadline before an unresolved payment requires manual reconciliation, per ADR-003. |
+| `PAYMENT_RECONCILIATION_TIMEOUT_MINUTES` | `30` | Accepted range is 1–10079 minutes, shorter than the seven-day idempotency replay window. Deadline before an unresolved payment requires manual reconciliation, per ADR-003. |
 | `TMDB_API_READ_ACCESS_TOKEN` | optional | Backend-only TMDB read token for admin movie search/import. Leave blank to disable TMDB; never expose it to the browser. |
 
 The API validates required settings and positive integer values at startup, and reports configuration errors without printing the connection string. Money is stored as integer VND đồng; floating-point arithmetic is not used for prices.
@@ -106,11 +106,15 @@ The containers are named `cinex-api` and `cinex-web`. The web app is available a
 docker compose -f infrastructure/docker/compose.yml ps
 ```
 
-To include optional Redis:
+To run automatic reservation expiry, start the Redis profile. It includes Redis and the BullMQ worker:
 
 ```sh
 docker compose -f infrastructure/docker/compose.yml --profile redis up --build
 ```
+
+For a host-run worker set `REDIS_URL` (for example `redis://127.0.0.1:6379`) and the same development `DATABASE_URL` as the API, then run `npm run start:expiry --prefix apps/api`. Use a dedicated Redis instance or logical database per CineX environment.
+
+BullMQ schedules a scan every five seconds in the `cinex-reservation-expiry` queue. Each scan reads up to 100 due active holds from PostgreSQL. Overdue work survives worker downtime in PostgreSQL. Detail reads report effective expiry even while processing is paused. A failed scan gets up to three attempts with exponential backoff and jitter. The queue retains the last 100 failed scans. The failed reason includes a sanitized diagnostic code (for example `P2010/40001` for a raw-query serialization failure). Worker logs correlate this code with the job ID and attempt. Unrecognized errors use `UNKNOWN`. For repeated failures inspect worker logs and service connectivity, correct the cause, then restart the worker. Startup registers the schedule and subsequent scans recover remaining holds.
 
 Stop services with:
 
@@ -137,3 +141,13 @@ npm run build
 ```
 
 `npm run test:e2e` runs the HTTP tests. Set `CINEX_NEON_TEST_DATABASE_URL` to run the PostgreSQL integration suite (`rooms-postgres.e2e-spec.ts`) on an isolated Neon test branch. Use a direct URL with `sslmode=require`. For a local run, set `CINEX_ROOM_TEST_DATABASE_URL` to a disposable PostgreSQL database named `cinex_room_test` on loopback. Set only one of these variables. Confirm the selected database is disposable before applying the migrations with the same URL as `DATABASE_URL`. Run `NODE_OPTIONS=--experimental-vm-modules npm run test:e2e` to let Jest load Prisma's query engine. The PostgreSQL suite inserts fixtures, so discard the test database afterwards.
+
+To include the BullMQ restart and failure-diagnostics tests, build the API with `npm run build --prefix apps/api` and set `CINEX_EXPIRY_TEST_REDIS_URL` to a disposable loopback Redis instance in addition to the selected PostgreSQL test target before running the E2E suite.
+
+To run only the 1,000-request single-seat contention test against the selected PostgreSQL test database, run:
+
+```sh
+NODE_OPTIONS=--experimental-vm-modules npm run test:e2e -- -t '1000 concurrent customers'
+```
+
+The test expects one `201`, 999 `409 SEAT_UNAVAILABLE` responses, and exactly one active owner in PostgreSQL. See the [M2 verification record](docs/planning/tasks/M2-T05-reservation-correctness-evidence.md) for the results with Redis running and stopped.

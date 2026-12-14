@@ -1,3 +1,9 @@
+import { Logger } from '@nestjs/common';
+import { Queue, QueueEvents } from 'bullmq';
+import { startExpiryWorker } from '../src/jobs/reservation-expiry.worker';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { resolve } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -5,9 +11,15 @@ import { sign } from 'jsonwebtoken';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { AUTH_SETTINGS } from '../src/auth/auth.settings';
+import { ApiError } from '../src/common/api-error';
+import { runIdempotently } from '../src/common/idempotency';
 import { configureHttp } from '../src/common/configure-http';
 import { reservationHoldMinutes } from '../src/config';
 import { PrismaService } from '../src/database/prisma.service';
+import {
+  expireActiveReservations,
+  expireDueBatch,
+} from '../src/reservations/reservation-expiry';
 import { SeatType, UserRole } from '../src/generated/prisma/enums';
 
 const localDatabaseUrl = process.env.CINEX_ROOM_TEST_DATABASE_URL;
@@ -93,21 +105,7 @@ suite('Room layouts against isolated PostgreSQL', () => {
       })
     ).id;
     for (const role of [UserRole.ADMIN, UserRole.CUSTOMER, UserRole.STAFF]) {
-      const email = `${role.toLowerCase()}-${randomUUID()}@example.com`;
-      const user = await db.user.create({
-        data: {
-          email,
-          normalizedEmail: email,
-          passwordHash: 'unused-test-fixture',
-          role,
-        },
-      });
-      const token = `Bearer ${sign({}, secret, {
-        subject: user.id,
-        issuer: 'cinex-api',
-        audience: 'cinex-client',
-        expiresIn: 600,
-      })}`;
+      const { user, token } = await createTestUser(role);
       if (role === UserRole.ADMIN) adminToken = token;
       if (role === UserRole.STAFF) staffToken = token;
       if (role === UserRole.CUSTOMER) {
@@ -116,6 +114,25 @@ suite('Room layouts against isolated PostgreSQL', () => {
       }
     }
   });
+
+  async function createTestUser(role: UserRole) {
+    const email = `${role.toLowerCase()}-${randomUUID()}@example.com`;
+    const user = await db.user.create({
+      data: {
+        email,
+        normalizedEmail: email,
+        passwordHash: 'unused-test-fixture',
+        role,
+      },
+    });
+    const token = `Bearer ${sign({}, secret, {
+      subject: user.id,
+      issuer: 'cinex-api',
+      audience: 'cinex-client',
+      expiresIn: 600,
+    })}`;
+    return { user, token };
+  }
 
   afterAll(async () => {
     if (app) await app.close();
@@ -872,6 +889,70 @@ suite('Room layouts against isolated PostgreSQL', () => {
       ).toBe(0);
     });
 
+    it('rolls back transient failures and allows the same key to succeed on retry', async () => {
+      const scope = {
+        principal: customerId,
+        operation: 'test.retry',
+        key: randomUUID(),
+      };
+      const where = { principal_operation_key: scope };
+      const before = await db.cinema.count();
+      const attempt = runIdempotently(db, scope, 'same', async (tx) => {
+        await tx.cinema.create({
+          data: { name: 'Rolled back', address: 'test', timezone: 'UTC' },
+        });
+        throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Try again.');
+      });
+      await expect(attempt).rejects.toMatchObject({
+        code: 'SERVICE_UNAVAILABLE',
+      });
+      expect(await db.cinema.count()).toBe(before);
+      expect(await db.idempotencyKey.findUnique({ where })).toBeNull();
+      const success = jest.fn(() => Promise.resolve({ id: randomUUID() }));
+      const result = await runIdempotently(db, scope, 'same', success);
+      expect(await runIdempotently(db, scope, 'same', success)).toEqual(result);
+      expect(success).toHaveBeenCalledTimes(1);
+      // A transient failure committed by an earlier version must also be recoverable.
+      await db.idempotencyKey.update({
+        where,
+        data: {
+          status: 'FAILED',
+          response: {
+            status: 503,
+            code: 'SERVICE_UNAVAILABLE',
+            message: 'Try again.',
+          },
+        },
+      });
+      await expect(
+        runIdempotently(db, scope, 'different', success),
+      ).rejects.toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+      await runIdempotently(db, scope, 'same', success);
+      expect(success).toHaveBeenCalledTimes(2);
+    });
+
+    it('isolates identical keys by principal and operation', async () => {
+      const other = await db.user.findFirstOrThrow({
+        where: { role: UserRole.STAFF },
+        select: { id: true },
+      });
+      const key = randomUUID();
+      const scopes = [
+        { principal: customerId, operation: 'first', key },
+        { principal: other.id, operation: 'first', key },
+        { principal: customerId, operation: 'second', key },
+      ];
+      for (const scope of scopes) {
+        const execute = jest.fn(() => Promise.resolve({ id: randomUUID() }));
+        const result = await runIdempotently(db, scope, 'fingerprint', execute);
+        expect(
+          await runIdempotently(db, scope, 'fingerprint', execute),
+        ).toEqual(result);
+        expect(execute).toHaveBeenCalledTimes(1);
+      }
+      expect(await db.idempotencyKey.count({ where: { key } })).toBe(3);
+    });
+
     it('replays a concurrent request and stores prices, ownership and expiry once', async () => {
       const { showtime, seats } = await reservationLayout();
       const ids = seats.map(({ seatId }) => seatId).sort();
@@ -904,6 +985,24 @@ suite('Room layouts against isolated PostgreSQL', () => {
       const [after] = await db.$queryRaw<
         { now: Date }[]
       >`SELECT clock_timestamp() AS now`;
+      const record = await db.idempotencyKey.findUniqueOrThrow({
+        where: {
+          principal_operation_key: {
+            principal: customerId,
+            operation: 'reservation.create',
+            key,
+          },
+        },
+      });
+      expect(record.status).toBe('COMPLETED');
+      expect(record.response).toEqual(first.body);
+      const sevenDays = 7 * 24 * 60 * 60_000;
+      expect(record.expiresAt?.getTime()).toBeGreaterThanOrEqual(
+        before.now.getTime() + sevenDays,
+      );
+      expect(record.expiresAt?.getTime()).toBeLessThanOrEqual(
+        after.now.getTime() + sevenDays,
+      );
       const holdMilliseconds = reservationHoldMinutes() * 60_000;
       expect(persisted[0].expiresAt.getTime()).toBeGreaterThanOrEqual(
         before.now.getTime() + holdMilliseconds,
@@ -923,6 +1022,111 @@ suite('Room layouts against isolated PostgreSQL', () => {
       await reserve(other.showtime.id, [other.seats[0].seatId], key).expect(
         201,
       );
+    });
+
+    it('grants exactly one hold to 1000 concurrent customers requesting one seat', async () => {
+      const {
+        showtime,
+        seats: [target, spare],
+      } = await reservationLayout();
+      const customers = await Promise.all(
+        Array.from({ length: 1000 }, () => createTestUser(UserRole.CUSTOMER)),
+      );
+      const responses = await Promise.all(
+        customers.map(({ token }) =>
+          reserve(showtime.id, [target.seatId], randomUUID(), token),
+        ),
+      );
+      const winners = responses.filter(({ status }) => status === 201);
+      expect(winners.length).toBe(1);
+      const conflicts = responses.filter(({ status }) => status === 409);
+      expect(conflicts.length).toBe(999);
+      for (const conflict of conflicts) {
+        expect(conflict.body).toMatchObject({
+          error: { code: 'SEAT_UNAVAILABLE' },
+        });
+      }
+      const winner = winners[0];
+      const reservationId = (winner.body as { data: { id: string } }).data.id;
+      const where = { showtimeId: showtime.id };
+      expect(
+        await db.reservation.findMany({
+          where,
+          select: {
+            id: true,
+            userId: true,
+            status: true,
+            items: { select: { showtimeSeatId: true } },
+          },
+        }),
+      ).toEqual([
+        {
+          id: reservationId,
+          userId: customers[responses.indexOf(winner)].user.id,
+          status: 'ACTIVE',
+          items: [{ showtimeSeatId: target.id }],
+        },
+      ]);
+      expect(
+        await db.showtimeSeat.findUniqueOrThrow({ where: { id: target.id } }),
+      ).toMatchObject({
+        status: 'HELD',
+        reservationId,
+        bookingId: null,
+        version: target.version + 1,
+      });
+      expect(
+        await db.showtimeSeat.findUniqueOrThrow({ where: { id: spare.id } }),
+      ).toEqual(spare);
+      expect(await db.booking.count({ where })).toBe(0);
+    }, 30000);
+
+    it('assigns both seats to exactly one of two competing customers', async () => {
+      const { showtime, seats } = await reservationLayout();
+      const ids = seats.map(({ seatId }) => seatId);
+      const second = await createTestUser(UserRole.CUSTOMER);
+      const key = randomUUID();
+      const responses = await Promise.all([
+        reserve(showtime.id, ids, key),
+        reserve(showtime.id, [...ids].reverse(), key, second.token),
+      ]);
+      expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+      const winner = responses[0].status === 201 ? 0 : 1;
+      expect(responses[1 - winner].body).toMatchObject({
+        error: { code: 'SEAT_UNAVAILABLE' },
+      });
+      const reservationId = (responses[winner].body as { data: { id: string } })
+        .data.id;
+      const where = { showtimeId: showtime.id };
+      expect(
+        await db.reservation.findMany({
+          where,
+          select: {
+            id: true,
+            userId: true,
+            status: true,
+            _count: { select: { items: true } },
+          },
+        }),
+      ).toEqual([
+        {
+          id: reservationId,
+          userId: [customerId, second.user.id][winner],
+          status: 'ACTIVE',
+          _count: { items: 2 },
+        },
+      ]);
+      expect(
+        await db.showtimeSeat.count({
+          where: {
+            ...where,
+            seatId: { in: ids },
+            reservationId,
+            status: 'HELD',
+            bookingId: null,
+          },
+        }),
+      ).toBe(2);
     });
 
     it('allows one competing hold and rolls back all seats of a conflicting request', async () => {
@@ -1002,6 +1206,63 @@ suite('Room layouts against isolated PostgreSQL', () => {
       await reserve(showtime.id, selected).expect(201);
     });
 
+    it('preserves a booked seat referenced by an expiring reservation item', async () => {
+      const { showtime, seats } = await reservationLayout();
+      const [held, sold] = seats;
+      const original = await reserve(
+        showtime.id,
+        seats.map(({ seatId }) => seatId),
+      ).expect(201);
+      const originalId = (original.body as { data: { id: string } }).data.id;
+      const confirmed = await db.reservation.create({
+        data: {
+          userId: customerId,
+          showtimeId: showtime.id,
+          expiresAt: new Date(),
+          status: 'CONFIRMED',
+        },
+      });
+      const booking = await db.booking.create({
+        data: {
+          userId: customerId,
+          reservationId: confirmed.id,
+          showtimeId: showtime.id,
+          totalMinor: sold.priceMinor,
+          status: 'CONFIRMED',
+        },
+      });
+      await db.$transaction([
+        db.reservation.update({
+          where: { id: originalId },
+          data: { expiresAt: new Date(0) },
+        }),
+        db.showtimeSeat.update({
+          where: { id: sold.id },
+          data: {
+            status: 'BOOKED',
+            reservationId: null,
+            bookingId: booking.id,
+          },
+        }),
+      ]);
+
+      await reserve(showtime.id, [held.seatId]).expect(201);
+      const conflict = await reserve(showtime.id, [sold.seatId]).expect(409);
+      expect(conflict.body).toMatchObject({
+        error: { code: 'SEAT_UNAVAILABLE' },
+      });
+      expect(
+        await db.reservation.findUniqueOrThrow({ where: { id: originalId } }),
+      ).toMatchObject({ status: 'EXPIRED' });
+      expect(
+        await db.showtimeSeat.findUniqueOrThrow({ where: { id: sold.id } }),
+      ).toMatchObject({
+        status: 'BOOKED',
+        bookingId: booking.id,
+        reservationId: null,
+      });
+    });
+
     it('reclaims only due active ownership and leaves payment-pending inventory protected', async () => {
       const expiredLayout = await reservationLayout();
       const pendingLayout = await reservationLayout();
@@ -1046,6 +1307,338 @@ suite('Room layouts against isolated PostgreSQL', () => {
           ]);
         }
       }
+    });
+
+    describe('reservation lifecycle', () => {
+      async function createHold() {
+        const { showtime, seats } = await reservationLayout();
+        const response = await reserve(
+          showtime.id,
+          seats.map((seat) => seat.seatId),
+        ).expect(201);
+        const { data } = response.body as { data: { id: string } };
+        return { data, seats, showtime, path: `/reservations/${data.id}` };
+      }
+
+      it('scopes both routes to the customer and validates path, query and body', async () => {
+        const { path, data } = await createHold();
+        const other = await createTestUser(UserRole.CUSTOMER);
+        const server = request(app.getHttpServer());
+        for (const method of ['get', 'post'] as const) {
+          const call = (base: string) =>
+            server[method](method === 'get' ? base : base + '/release');
+          await call(path).expect(401);
+          await call(path).set('Authorization', staffToken).expect(403);
+          for (const target of [path, '/reservations/' + randomUUID()]) {
+            const missing = await call(target)
+              .set('Authorization', other.token)
+              .expect(404);
+            expect(missing.body).toMatchObject({
+              error: { code: 'RESOURCE_NOT_FOUND' },
+            });
+          }
+          await call('/reservations/invalid')
+            .set('Authorization', customerToken)
+            .expect(400);
+          await call(path)
+            .set('Authorization', customerToken)
+            .query({ userId: customerId })
+            .expect(400);
+          await call(path)
+            .set('Authorization', customerToken)
+            .send({ userId: customerId })
+            .expect(400);
+        }
+        await server
+          .get(path)
+          .set('Authorization', customerToken)
+          .expect(200, { data });
+      });
+
+      it('releases once across concurrent calls and preserves the original detail after resale', async () => {
+        const { path, data, showtime, seats } = await createHold();
+        const server = request(app.getHttpServer());
+        const released = { data: { ...data, status: 'CANCELLED' } };
+        const release = () =>
+          server
+            .post(path + '/release')
+            .set('Authorization', customerToken)
+            .expect(200, released);
+        const before = await db.showtimeSeat.findMany({
+          where: { showtimeId: showtime.id },
+          orderBy: { id: 'asc' },
+        });
+        await Promise.all([release(), release()]);
+        const after = await db.showtimeSeat.findMany({
+          where: { showtimeId: showtime.id },
+          orderBy: { id: 'asc' },
+        });
+        after.forEach((seat, i) =>
+          expect(seat).toMatchObject({
+            status: 'AVAILABLE',
+            reservationId: null,
+            version: before[i].version + 1,
+          }),
+        );
+        await db.showtimeSeat.updateMany({
+          where: { showtimeId: showtime.id },
+          data: { priceMinor: 1 },
+        });
+        const replacement = await reserve(
+          showtime.id,
+          seats.map((seat) => seat.seatId),
+        ).expect(201);
+        await release();
+        await server
+          .get(path)
+          .set('Authorization', customerToken)
+          .expect(200, released);
+        expect(
+          await db.showtimeSeat.count({
+            where: {
+              reservationId: (replacement.body as { data: { id: string } }).data
+                .id,
+              status: 'HELD',
+            },
+          }),
+        ).toBe(2);
+      });
+
+      it('reports effective expiry without writing and ignores stale expiry work after reacquisition', async () => {
+        const { path, data, showtime, seats } = await createHold();
+        const server = request(app.getHttpServer());
+        const expiresAt = new Date(0);
+        await db.reservation.update({
+          where: { id: data.id },
+          data: { expiresAt },
+        });
+        await server
+          .get(path)
+          .set('Authorization', customerToken)
+          .expect(200, {
+            data: {
+              ...data,
+              expiresAt: expiresAt.toISOString(),
+              status: 'EXPIRED',
+            },
+          });
+        const release = () =>
+          server
+            .post(path + '/release')
+            .set('Authorization', customerToken)
+            .expect(409);
+        expect((await release()).body).toMatchObject({
+          error: { code: 'RESERVATION_EXPIRED' },
+        });
+        expect(
+          (await db.reservation.findUniqueOrThrow({ where: { id: data.id } }))
+            .status,
+        ).toBe('ACTIVE');
+        expect(
+          await db.showtimeSeat.count({
+            where: { reservationId: data.id, status: 'HELD' },
+          }),
+        ).toBe(2);
+        const newOwner = await createTestUser(UserRole.CUSTOMER);
+        const replacement = await reserve(
+          showtime.id,
+          seats.map((seat) => seat.seatId),
+          randomUUID(),
+          newOwner.token,
+        ).expect(201);
+        await db.$transaction((tx) =>
+          expireActiveReservations(tx, showtime.id, [data.id], new Date()),
+        );
+        expect((await release()).body).toMatchObject({
+          error: { code: 'RESERVATION_EXPIRED' },
+        });
+        expect(
+          await db.showtimeSeat.count({
+            where: {
+              reservationId: (replacement.body as { data: { id: string } }).data
+                .id,
+              status: 'HELD',
+            },
+          }),
+        ).toBe(2);
+      });
+
+      it('keeps both seats when payment protection starts immediately before expiry', async () => {
+        const { data } = await createHold();
+        // Exercise the reservation side of payment start until M3 provides its HTTP endpoint.
+        await db.$executeRaw`
+          UPDATE reservations SET expires_at = clock_timestamp() + interval '1 second'
+          WHERE id = ${data.id}::uuid
+        `;
+        const changed = await db.$executeRaw`
+          UPDATE reservations SET status = 'PAYMENT_PENDING'
+          WHERE id = ${data.id}::uuid AND status = 'ACTIVE' AND expires_at > clock_timestamp()
+        `;
+        expect(changed).toBe(1);
+        await db.$queryRaw`
+          SELECT pg_sleep(greatest(extract(epoch FROM (expires_at - clock_timestamp())), 0))::text
+          FROM reservations WHERE id = ${data.id}::uuid
+        `;
+        await expireDueBatch(db);
+        expect(
+          (await db.reservation.findUniqueOrThrow({ where: { id: data.id } }))
+            .status,
+        ).toBe('PAYMENT_PENDING');
+        expect(
+          await db.showtimeSeat.count({
+            where: { reservationId: data.id, status: 'HELD', bookingId: null },
+          }),
+        ).toBe(2);
+      });
+
+      it('protects pending payments past expiry and rejects other terminal states', async () => {
+        const { data, path } = await createHold();
+        const server = request(app.getHttpServer());
+        for (const status of [
+          'PAYMENT_PENDING',
+          'CONFIRMED',
+          'FAILED',
+        ] as const) {
+          await db.reservation.update({
+            where: { id: data.id },
+            data: { status, expiresAt: new Date(0) },
+          });
+          await expireDueBatch(db);
+          const detail = await server
+            .get(path)
+            .set('Authorization', customerToken)
+            .expect(200);
+          expect(detail.body).toMatchObject({ data: { status } });
+          expect(
+            (
+              await server
+                .post(path + '/release')
+                .set('Authorization', customerToken)
+                .expect(409)
+            ).body,
+          ).toMatchObject({ error: { code: 'CONFLICT' } });
+          expect(
+            await db.showtimeSeat.count({
+              where: { reservationId: data.id, status: 'HELD' },
+            }),
+          ).toBe(2);
+        }
+      });
+
+      const redisUrl = process.env.CINEX_EXPIRY_TEST_REDIS_URL;
+      (redisUrl ? it : it.skip)(
+        'records a safe scan failure code in Redis and logs its job and attempt',
+        async () => {
+          const target = new URL(redisUrl!);
+          if (
+            target.protocol !== 'redis:' ||
+            !['localhost', '127.0.0.1'].includes(target.hostname)
+          )
+            throw new Error('Use a disposable loopback Redis test instance.');
+          const connection = { url: redisUrl! };
+          const queue = new Queue('cinex-reservation-expiry', { connection });
+          const events = new QueueEvents(queue.name, { connection });
+          const secret = 'sensitive-test-marker';
+          const query = jest.spyOn(db, '$queryRaw').mockRejectedValue(
+            Object.assign(new Error(secret), {
+              code: 'P2010',
+              meta: { code: '40001', message: secret },
+            }),
+          );
+          const warn = jest
+            .spyOn(Logger.prototype, 'warn')
+            .mockImplementation(() => {});
+          let stop: (() => Promise<void>) | undefined;
+          try {
+            await events.waitUntilReady();
+            stop = await startExpiryWorker(db, redisUrl!);
+            const job = await queue.add('scan-due', {}, { attempts: 1 });
+            const reason = 'Reservation expiry scan failed (P2010/40001).';
+            await expect(job.waitUntilFinished(events, 10000)).rejects.toThrow(
+              reason,
+            );
+            const failed = await queue.getJob(job.id!);
+            expect(failed?.failedReason).toBe(reason);
+            expect((failed?.stacktrace ?? []).join(' ')).not.toContain(secret);
+            expect(warn).toHaveBeenCalledWith(
+              `${reason} Job ${job.id}, attempt 1.`,
+            );
+            expect(JSON.stringify(warn.mock.calls)).not.toContain(secret);
+          } finally {
+            try {
+              await stop?.();
+            } finally {
+              query.mockRestore();
+              warn.mockRestore();
+              await events.close();
+              await queue.close();
+            }
+          }
+        },
+        20000,
+      );
+      (redisUrl ? it : it.skip)(
+        'recovers overdue holds after a BullMQ worker process restart',
+        async () => {
+          const target = new URL(redisUrl!);
+          if (
+            target.protocol !== 'redis:' ||
+            !['localhost', '127.0.0.1'].includes(target.hostname)
+          )
+            throw new Error('Use a disposable loopback Redis test instance.');
+          for (let run = 0; run < 2; run++) {
+            const { data, showtime } = await createHold();
+            await db.reservation.update({
+              where: { id: data.id },
+              data: { expiresAt: new Date(0) },
+            });
+            await db.showtime.update({
+              where: { id: showtime.id },
+              data: { startsAt: new Date(0) },
+            });
+            const child = spawn(
+              process.execPath,
+              [resolve(__dirname, '../dist/expiry-worker.js')],
+              {
+                env: {
+                  ...process.env,
+                  DATABASE_URL: databaseUrl,
+                  REDIS_URL: redisUrl,
+                },
+                stdio: 'ignore',
+              },
+            );
+            const exited = once(child, 'exit');
+            try {
+              const deadline = Date.now() + 15000;
+              while (
+                (
+                  await db.reservation.findUniqueOrThrow({
+                    where: { id: data.id },
+                  })
+                ).status !== 'EXPIRED'
+              ) {
+                if (child.exitCode !== null || Date.now() > deadline)
+                  throw new Error('Worker did not recover the due hold.');
+                await new Promise((resolve) => setTimeout(resolve, 100));
+              }
+              expect(
+                await db.showtimeSeat.count({
+                  where: {
+                    showtimeId: showtime.id,
+                    status: 'AVAILABLE',
+                    reservationId: null,
+                  },
+                }),
+              ).toBe(2);
+            } finally {
+              child.kill(run === 0 ? 'SIGKILL' : 'SIGTERM');
+              await exited;
+            }
+          }
+        },
+        40000,
+      );
     });
 
     function reserve(

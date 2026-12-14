@@ -1,3 +1,5 @@
+export const idempotencyRetentionMinutes = 7 * 24 * 60;
+
 export interface AppConfig {
   databaseUrl: string;
   port: number;
@@ -101,16 +103,23 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error('JWT_REFRESH_TOKEN_TTL_DAYS must not exceed 90.');
   }
 
+  const paymentReconciliationTimeoutMinutes = positiveInteger(
+    'PAYMENT_RECONCILIATION_TIMEOUT_MINUTES',
+    env.PAYMENT_RECONCILIATION_TIMEOUT_MINUTES,
+    30,
+  );
+  if (paymentReconciliationTimeoutMinutes >= idempotencyRetentionMinutes) {
+    throw new Error(
+      `PAYMENT_RECONCILIATION_TIMEOUT_MINUTES must be less than ${idempotencyRetentionMinutes}.`,
+    );
+  }
+
   return {
     databaseUrl,
     showtimeTurnoverMinutes: showtimeTurnoverMinutes(env),
     port: positiveInteger('PORT', env.PORT, 3000),
     reservationHoldMinutes: reservationHoldMinutes(env),
-    paymentReconciliationTimeoutMinutes: positiveInteger(
-      'PAYMENT_RECONCILIATION_TIMEOUT_MINUTES',
-      env.PAYMENT_RECONCILIATION_TIMEOUT_MINUTES,
-      30,
-    ),
+    paymentReconciliationTimeoutMinutes,
     jwtSecret,
     jwtAccessTokenTtlSeconds,
     jwtRefreshTokenTtlDays,

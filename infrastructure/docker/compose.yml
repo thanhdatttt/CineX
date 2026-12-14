@@ -49,6 +49,22 @@ services:
       retries: 5
       start_period: 20s
 
+  expiry-worker:
+    profiles: [redis]
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/api.Dockerfile
+    init: true
+    restart: unless-stopped
+    command: ["npm", "run", "start:expiry"]
+    env_file:
+      - ../../apps/api/.env
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+
   redis:
     image: redis:7-alpine
     profiles: [redis]

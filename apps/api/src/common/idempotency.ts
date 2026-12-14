@@ -1,9 +1,10 @@
-import { ApiError } from '../common/api-error';
+import { idempotencyRetentionMinutes } from '../config';
+import { ApiError } from './api-error';
 import { PrismaService } from '../database/prisma.service';
 import { Prisma } from '../generated/prisma/client';
 import { IdempotencyStatus } from '../generated/prisma/enums';
 
-const retentionMilliseconds = 7 * 24 * 60 * 60 * 1000;
+const retentionMilliseconds = idempotencyRetentionMinutes * 60_000;
 
 type Failure = { status: number; code: string; message: string };
 
@@ -12,6 +13,7 @@ export async function runIdempotently<Result extends Prisma.InputJsonObject>(
   scope: { principal: string; operation: string; key: string },
   requestHash: string,
   run: (tx: Prisma.TransactionClient) => Promise<Result>,
+  replayableFailures: Readonly<Record<string, number>> = {},
 ): Promise<Result> {
   const outcome = await db.$transaction(
     async (tx) => {
@@ -47,9 +49,14 @@ export async function runIdempotently<Result extends Prisma.InputJsonObject>(
           );
         }
         if (existing.status === IdempotencyStatus.FAILED) {
-          return { error: existing.response as Failure };
+          const failure = existing.response as Failure;
+          if (replayableFailures[failure.code] === failure.status) {
+            return { error: failure };
+          }
+          // Older versions also stored transient errors. Retry the same request.
+        } else {
+          return { data: existing.response as Result };
         }
-        return { data: existing.response as Result };
       }
 
       if (existing) await tx.idempotencyKey.delete({ where });
@@ -67,7 +74,11 @@ export async function runIdempotently<Result extends Prisma.InputJsonObject>(
       try {
         data = await run(tx);
       } catch (error) {
-        if (!(error instanceof ApiError)) throw error;
+        if (
+          !(error instanceof ApiError) ||
+          replayableFailures[error.code] !== error.getStatus()
+        )
+          throw error;
         await tx.$executeRaw`ROLLBACK TO SAVEPOINT idempotent_operation`;
         const failure: Failure = {
           status: error.getStatus(),
@@ -86,7 +97,11 @@ export async function runIdempotently<Result extends Prisma.InputJsonObject>(
       });
       return { data };
     },
-    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    {
+      isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      // Allow bursts to wait for a pool connection before the short transaction starts.
+      maxWait: 10_000,
+    },
   );
 
   if (outcome.error) {

@@ -1,4 +1,4 @@
-# M6-T01 — Gate changes with CI and verify clean setup
+# M7-T01 — Gate changes with CI and verify clean setup
 
 **Objective.** Automate repository quality checks and prove documented setup from a clean checkout.
 

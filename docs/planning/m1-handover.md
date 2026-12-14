@@ -23,4 +23,4 @@
 ## Việc đã chuyển sang milestone sau
 
 - **M2-T04:** API trả ghế và tiến trình định kỳ dọn lượt giữ hết hạn. [Chi tiết](tasks/M2-T04-release-and-expiry.md)
-- **M6-T01:** Chạy bộ test tích hợp PostgreSQL trên nhánh Neon test cô lập và ghi kết quả. [Chi tiết](tasks/M6-T01-ci-and-clean-setup.md)
+- **M7-T01:** Chạy bộ test tích hợp PostgreSQL trên nhánh Neon test cô lập và ghi kết quả. [Chi tiết](tasks/M7-T01-ci-and-clean-setup.md)

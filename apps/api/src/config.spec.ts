@@ -37,6 +37,22 @@ describe('loadConfig', () => {
     ).toThrow('PORT must be a positive integer');
   });
 
+  it('requires automatic reconciliation to finish within the replay window', () => {
+    const config = (minutes: string) =>
+      loadConfig({
+        DATABASE_URL: databaseUrl,
+        JWT_SECRET: jwtSecret,
+        PAYMENT_RECONCILIATION_TIMEOUT_MINUTES: minutes,
+      });
+    expect(config('1').paymentReconciliationTimeoutMinutes).toBe(1);
+    expect(config('10079').paymentReconciliationTimeoutMinutes).toBe(10079);
+    for (const invalid of ['0', '-1', '1.5', '10080', '11520']) {
+      expect(() => config(invalid)).toThrow(
+        'PAYMENT_RECONCILIATION_TIMEOUT_MINUTES',
+      );
+    }
+  });
+
   it('validates the configurable turnover interval', () => {
     const base = { DATABASE_URL: databaseUrl, JWT_SECRET: jwtSecret };
     expect(

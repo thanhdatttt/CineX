@@ -7,7 +7,8 @@ import { Prisma } from '../generated/prisma/client';
 import { InventoryStatus, ReservationStatus } from '../generated/prisma/enums';
 import { ShowtimesService } from '../showtimes/showtimes.service';
 import type { CreateReservationDto } from './create-reservation.dto';
-import { runIdempotently } from './idempotency';
+import { runIdempotently } from '../common/idempotency';
+import { expireActiveReservations, freeOwnedSeats } from './reservation-expiry';
 import { nextReservationStatus } from './reservation-state';
 
 @Injectable()
@@ -28,7 +29,43 @@ export class ReservationsService {
       { principal: userId, operation: 'reservation.create', key },
       requestHash,
       (tx) => this.hold(tx, userId, showtimeId, seatIds),
+      { RESOURCE_NOT_FOUND: 404, SHOWTIME_CLOSED: 409, SEAT_UNAVAILABLE: 409 },
     );
+  }
+
+  detail(userId: string, id: string) {
+    return this.db.$transaction((tx) => reservationDetail(tx, userId, id), {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+    });
+  }
+
+  release(userId: string, id: string) {
+    return this.db.$transaction(async (tx) => {
+      // All inventory writers serialize on the showtime before changing ownership.
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT s.id FROM showtimes s JOIN reservations r ON r.showtime_id = s.id
+        WHERE r.id = ${id}::uuid AND r.user_id = ${userId}::uuid FOR UPDATE OF s
+      `;
+      if (!locked.length) throw missingReservation();
+      const changed = await tx.$queryRaw<{ showtime_id: string }[]>`
+        UPDATE reservations SET status = 'CANCELLED', updated_at = clock_timestamp()
+        WHERE id = ${id}::uuid AND user_id = ${userId}::uuid
+          AND status = 'ACTIVE' AND expires_at > clock_timestamp()
+        RETURNING showtime_id
+      `;
+      if (changed.length)
+        await freeOwnedSeats(tx, changed[0].showtime_id, [id]);
+      const result = await reservationDetail(tx, userId, id);
+      if (result.data.status === ReservationStatus.EXPIRED)
+        throw new ApiError(
+          409,
+          'RESERVATION_EXPIRED',
+          'Reservation has expired.',
+        );
+      if (result.data.status !== ReservationStatus.CANCELLED)
+        throw new ApiError(409, 'CONFLICT', 'Reservation cannot be released.');
+      return result;
+    });
   }
 
   private async hold(
@@ -171,34 +208,47 @@ export class ReservationsService {
   }
 }
 
-async function expireActiveReservations(
+function missingReservation() {
+  return new ApiError(404, 'RESOURCE_NOT_FOUND', 'Reservation not found.');
+}
+
+async function reservationDetail(
   tx: Prisma.TransactionClient,
-  showtimeId: string,
-  reservationIds: string[],
-  now: Date,
+  userId: string,
+  id: string,
 ) {
-  if (!reservationIds.length) return;
-  const expired = await tx.reservation.updateManyAndReturn({
-    where: {
-      id: { in: reservationIds },
-      showtimeId,
-      status: ReservationStatus.ACTIVE,
-      expiresAt: { lte: now },
+  const row = await tx.reservation.findFirst({
+    where: { id, userId },
+    select: {
+      id: true,
+      status: true,
+      showtimeId: true,
+      expiresAt: true,
+      items: {
+        select: {
+          priceMinor: true,
+          showtimeSeat: { select: { seatId: true } },
+        },
+      },
     },
-    data: { status: ReservationStatus.EXPIRED },
-    select: { id: true },
   });
-  await tx.showtimeSeat.updateMany({
-    where: {
-      showtimeId,
-      reservationId: { in: expired.map(({ id }) => id) },
-      status: InventoryStatus.HELD,
-      bookingId: null,
-    },
+  if (!row) throw missingReservation();
+  const [clock] = await tx.$queryRaw<
+    { now: Date }[]
+  >`SELECT clock_timestamp() AS now`;
+  return {
     data: {
-      status: InventoryStatus.AVAILABLE,
-      reservationId: null,
-      version: { increment: 1 },
+      id: row.id,
+      showtimeId: row.showtimeId,
+      status:
+        nextReservationStatus(row, { type: 'EXPIRE', at: clock.now }) ??
+        row.status,
+      seatIds: row.items.map((item) => item.showtimeSeat.seatId).sort(),
+      expiresAt: row.expiresAt.toISOString(),
+      price: {
+        totalMinor: row.items.reduce((sum, item) => sum + item.priceMinor, 0),
+        currency: 'VND',
+      },
     },
-  });
+  };
 }

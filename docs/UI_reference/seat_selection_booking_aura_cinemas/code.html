@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={"darkMode":"class","theme":{"extend":{"colors":{"secondary":"#f2c034","on-primary":"#3d2f00","background":"#131317","on-background":"#e4e1e7","inverse-surface":"#e4e1e7","on-secondary":"#3e2e00","surface-container-high":"#2a292e","on-error-container":"#ffdad6","primary":"#ffe5a0","surface-variant":"#353439","on-primary-container":"#695200","primary-fixed":"#ffe08b","surface-container-highest":"#353439","on-tertiary":"#303037","on-tertiary-container":"#55545c","tertiary-fixed":"#e4e1eb","error":"#ffb4ab","surface":"#131317","outline":"#9a9078","inverse-primary":"#745b00","tertiary-container":"#cbc9d3","surface-dim":"#131317","on-surface":"#e4e1e7","on-error":"#690005","on-surface-variant":"#d1c5ac","surface-container-low":"#1b1b1f","error-container":"#93000a","on-primary-fixed":"#241a00","on-tertiary-fixed-variant":"#46464e","secondary-fixed-dim":"#f2c034","secondary-container":"#c89a00","primary-fixed-dim":"#f0c110","surface-container":"#1f1f23","outline-variant":"#4e4633","surface-tint":"#f0c110","on-primary-fixed-variant":"#584400","primary-container":"#f5c518","surface-container-lowest":"#0e0e12","on-secondary-fixed":"#251a00","secondary-fixed":"#ffdf96","on-secondary-fixed-variant":"#5a4400","tertiary-fixed-dim":"#c7c5ce","tertiary":"#e8e5ef","surface-bright":"#39393d","on-tertiary-fixed":"#1b1b22","inverse-on-surface":"#303034","on-secondary-container":"#473500"},"borderRadius":{"DEFAULT":"1rem","lg":"2rem","xl":"3rem","full":"9999px"},"spacing":{"space-md":"1rem","space-lg":"1.5rem","margin-mobile":"1rem","space-xs":"0.25rem","space-sm":"0.5rem","gutter":"1.5rem","gutter-sm":"1rem","space-xl":"2.5rem","margin":"2rem"},"fontFamily":{"label-sm":["Space Grotesk"],"headline-xl-mobile":["Space Grotesk"],"headline-lg":["Space Grotesk"],"headline-lg-mobile":["Space Grotesk"],"body-lg":["Plus Jakarta Sans"],"headline-xl":["Space Grotesk"],"title-md":["Plus Jakarta Sans"],"label-lg":["Space Grotesk"],"body-md":["Plus Jakarta Sans"],"body-sm":["Plus Jakarta Sans"],"headline-sm":["Space Grotesk"],"label-md":["Space Grotesk"],"headline-md":["Space Grotesk"]},"fontSize":{"label-sm":["10px",{"lineHeight":"14px","letterSpacing":"0.08em","fontWeight":"700"}],"headline-xl-mobile":["32px",{"lineHeight":"40px","letterSpacing":"-0.01em","fontWeight":"700"}],"headline-lg":["36px",{"lineHeight":"44px","letterSpacing":"-0.02em","fontWeight":"700"}],"headline-lg-mobile":["26px",{"lineHeight":"34px","letterSpacing":"-0.01em","fontWeight":"600"}],"body-lg":["16px",{"lineHeight":"26px","fontWeight":"400"}],"headline-xl":["48px",{"lineHeight":"56px","letterSpacing":"-0.02em","fontWeight":"700"}],"title-md":["18px",{"lineHeight":"26px","fontWeight":"600"}],"label-lg":["14px",{"lineHeight":"20px","letterSpacing":"0.04em","fontWeight":"600"}],"body-md":["14px",{"lineHeight":"22px","fontWeight":"400"}],"body-sm":["12px",{"lineHeight":"18px","fontWeight":"400"}],"headline-sm":["20px",{"lineHeight":"28px","letterSpacing":"0em","fontWeight":"600"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.06em","fontWeight":"600"}],"headline-md":["24px",{"lineHeight":"32px","letterSpacing":"-0.01em","fontWeight":"600"}]}}}};</script></head><body class="bg-surface font-body-md text-on-surface antialiased selection:bg-primary selection:text-on-primary"><header class="fixed top-0 left-0 right-0 z-50 bg-surface/85 backdrop-blur-xl shadow-[0_12px_32px_-4px_rgba(0,0,0,0.7)]"><div class="h-20 w-full max-w-[1440px] mx-auto px-margin-mobile md:px-margin flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-lg"><a class="flex items-center gap-space-sm group" data-path="home" href="#"><img alt="Aura Cinemas Brand Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrAUntBc5VTbMpApwE8g3shrczRIl-7rB0IKb90KJvovoObDWevubpi-KA7nDUbtT4m1Nlki83iCYNzZxOxY3re-CGejG_lyBMxxdPQmze4T-mvGdH9_M92mB9pDd32Fewv-yuPoyiKGUJkI1-LIjkFmMyWv_v8xsKm8vbk2DGi4yHh5zHDi7CjLp2SdVZPGMJNEvkVPiRJGOwvAgH_7WHJbQH7Mrsbv72Jqx4zpq_eP"/><span class="font-headline-sm text-headline-sm uppercase tracking-wider text-primary group-hover:text-primary-fixed transition-colors">Aura</span><span class="hidden lg:inline-flex items-center px-space-xs py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase tracking-widest">IMAX VIP</span></a><button class="hidden xl:flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-surface-container-low hover:bg-surface-container-high transition-colors text-left" type="button"><span class="material-symbols-outlined text-[16px] text-primary">location_on</span><div class="flex flex-col"><span class="font-label-sm text-label-sm uppercase text-on-surface-variant">Location</span><span class="font-body-sm text-body-sm text-on-surface font-medium truncate max-w-[160px]">Beverly Hills Grand Luxe</span></div><span class="material-symbols-outlined text-[16px] text-on-surface-variant ml-1">expand_more</span></button></div><nav class="hidden md:flex items-center gap-space-xs p-space-xs rounded-full bg-surface-container-lowest/60" data-active-classes="bg-surface-container-high text-primary font-bold shadow-[0_0_16px_rgba(245,197,24,0.15)]"><a class="px-space-md py-space-xs rounded-full font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-all duration-200" data-path="home" href="#">Now Showing</a><a class="px-space-md py-space-xs rounded-full font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-all duration-200" data-path="movie-details" href="#">Experiences</a><a aria-current="page" class="px-space-md py-space-xs rounded-full transition-all duration-200 bg-surface-container-high text-primary font-bold shadow-[0_0_16px_rgba(245,197,24,0.15)]" data-path="booking" href="#">Theatres</a><a class="px-space-md py-space-xs rounded-full font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-all duration-200" data-path="my-bookings" href="#">My Bookings</a><a class="px-space-md py-space-xs rounded-full font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-all duration-200" data-path="checkout" href="#">Offers</a></nav><div class="flex items-center gap-space-md"><div class="hidden sm:flex items-center gap-space-sm px-space-md py-space-xs rounded-full bg-surface-container-low focus-within:ring-2 focus-within:ring-primary/40 transition-all"><span class="material-symbols-outlined text-[18px] text-on-surface-variant">search</span><input class="bg-transparent font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant outline-none w-36 lg:w-48" placeholder="Search titles, VIP halls..." type="text"/><kbd class="font-label-sm text-label-sm text-on-surface-variant bg-surface-container-high px-1.5 py-0.5 rounded shadow-sm">⌘K</kbd></div><a class="hidden sm:inline-flex items-center justify-center px-space-lg py-space-xs rounded-full bg-primary-container hover:bg-secondary-container text-on-primary font-headline-sm text-label-lg uppercase tracking-wider transition-all duration-200 shadow-[0_0_20px_rgba(245,197,24,0.25)] hover:shadow-[0_0_28px_rgba(245,197,24,0.45)]" data-path="booking" href="#">Book Now</a><a class="flex items-center gap-space-xs pl-space-xs pr-space-sm py-space-xs rounded-full bg-surface-container-low hover:bg-surface-container-high transition-colors" data-path="my-bookings" href="#"><div class="relative p-0.5 rounded-full bg-gradient-to-tr from-secondary via-primary to-surface-bright shadow-[0_0_10px_rgba(245,197,24,0.3)]"><img alt="Profile" class="w-8 h-8 rounded-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCkz-eXsDAPSCDzwks0mf06IuYcvPeQbR45DtDMIx0W-DSbRMwgOGwPAeWC35mc0JxurOh1VDAuDWkMuaRYEKBg7y4oqPW9CgxxliJ0i7COIn8WPZc0elSihtnEVVdwanZaslGe1ocPtiGpVp5SxPnR_41xEH5sT6a_cBCk8fO0e6b6YXyAn8rzE7bnGPFk6ElbJvE4zBAN4_hKDufLlK5kSryMFfhwG3XYJxN5O90"/></div><div class="hidden lg:flex flex-col text-left mr-1"><span class="font-label-sm text-label-sm text-primary uppercase leading-tight">Black Diamond</span><span class="font-body-sm text-body-sm text-on-surface font-semibold leading-tight">Member VIP</span></div></a></div></div></header><main class="w-full pt-20 bg-surface min-h-[calc(100vh-80px)]"><div class="flex flex-col w-full">
+<!-- Dynamic Notification / Seat Notice Toast (Hidden by default) -->
+<div class="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 flex items-center gap-space-sm px-space-lg py-space-sm rounded-full bg-surface-container-highest text-error shadow-[0_12px_32px_rgba(0,0,0,0.8)] opacity-0 pointer-events-none transition-all duration-300 transform translate-y-4" id="seat-toast">
+<span class="material-symbols-outlined text-[18px]">block</span>
+<span class="font-label-md text-label-md uppercase tracking-wider" id="toast-text">Seat already reserved</span>
+</div>
+<!-- Booking Flow Header & Context -->
+<section class="w-full bg-surface-container-lowest/80 backdrop-blur-md px-margin-mobile md:px-margin py-space-md">
+<div class="max-w-[1440px] mx-auto flex flex-col gap-space-md">
+<!-- Multi-step Indicator Bar -->
+<div class="w-full flex items-center justify-between overflow-x-auto pb-space-xs scrollbar-none">
+<div class="flex items-center gap-space-md min-w-max mx-auto py-space-xs">
+<!-- Step 1 -->
+<div class="flex items-center gap-space-xs text-on-surface-variant group cursor-pointer">
+<span class="w-7 h-7 rounded-full bg-surface-container-high flex items-center justify-center font-label-sm text-label-sm text-secondary">
+<span class="material-symbols-outlined text-[16px] text-secondary">check</span>
+</span>
+<span class="font-label-md text-label-md uppercase tracking-wider text-on-surface">1. Showtime</span>
+</div>
+<div class="w-8 md:w-16 h-[2px] bg-secondary/30"></div>
+<!-- Step 2 (Active) -->
+<div class="flex items-center gap-space-xs text-on-surface">
+<span class="relative flex h-7 w-7">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary opacity-75"></span>
+<span class="relative inline-flex rounded-full h-7 w-7 bg-primary-container text-on-primary items-center justify-center font-label-sm text-label-sm font-bold shadow-[0_0_16px_rgba(245,197,24,0.6)]">
+                2
+              </span>
+</span>
+<span class="font-label-md text-label-md uppercase tracking-wider text-primary font-bold">2. Select Seats</span>
+</div>
+<div class="w-8 md:w-16 h-[2px] bg-surface-variant"></div>
+<!-- Step 3 -->
+<div class="flex items-center gap-space-xs text-on-surface-variant opacity-60">
+<span class="w-7 h-7 rounded-full bg-surface-container-high flex items-center justify-center font-label-sm text-label-sm">
+              3
+            </span>
+<span class="font-label-md text-label-md uppercase tracking-wider">3. VIP Dining</span>
+</div>
+<div class="w-8 md:w-16 h-[2px] bg-surface-variant"></div>
+<!-- Step 4 -->
+<div class="flex items-center gap-space-xs text-on-surface-variant opacity-60">
+<span class="w-7 h-7 rounded-full bg-surface-container-high flex items-center justify-center font-label-sm text-label-sm">
+              4
+            </span>
+<span class="font-label-md text-label-md uppercase tracking-wider">4. Checkout</span>
+</div>
+</div>
+</div>
+<!-- Booking Screening Context Strip -->
+<div class="flex flex-wrap items-center justify-between gap-space-md p-space-md rounded-DEFAULT bg-surface-container shadow-sm">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="relative w-12 h-16 rounded-sm overflow-hidden flex-shrink-0 bg-surface-container-high">
+<img class="w-full h-full object-cover" data-alt="Cinematic movie poster for Dune Part Two featuring Paul Atreides and Chani silhouetted against glowing orange desert dunes and dual celestial moons, golden cinematic lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDrQLjJipaPXU15dVftnSRobtuaEXWGoSD4f6PIwbIT6JVWpHMtJvMu5uvx73vl07A6WrqWwRQ4DZ_3vWzCWTcrPJctOtwfkUN9qW25DK-pWpoMGLIx9j6EIVNiUXvcot3K40W_zErxLRBNQMzmCotulh7-tKfTlygjX7XT4dufcX9Bg9GaGT_6tmOuLz_RIw6uScwBouuAxFyGdwjDPxRp1PUanGaydio0GIn7FwQ"/>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-space-sm flex-wrap">
+<h1 class="font-headline-sm text-headline-sm text-on-surface truncate">Dune: Part Two</h1>
+<span class="px-space-xs py-0.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm uppercase font-bold">IMAX with Laser</span>
+<span class="px-space-xs py-0.5 rounded-full bg-surface-variant text-on-surface font-label-sm text-label-sm uppercase">Dolby Atmos</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate mt-0.5">
+              Beverly Hills Grand Luxe VIP • Screening Room 4 • 2h 46m • PG-13
+            </p>
+</div>
+</div>
+<div class="flex items-center gap-space-md self-end sm:self-auto">
+<div class="flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-surface-container-high">
+<span class="material-symbols-outlined text-[18px] text-primary">calendar_month</span>
+<span class="font-label-md text-label-md text-on-surface">Today, Oct 24</span>
+</div>
+<div class="flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-secondary text-on-secondary font-label-md text-label-md font-bold shadow-[0_0_14px_rgba(242,192,52,0.3)]">
+<span class="material-symbols-outlined text-[18px]">schedule</span>
+<span>08:30 PM</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Main Canvas: Interactive Seating Map & Floating Checkout Drawer Grid -->
+<div class="w-full max-w-[1440px] mx-auto px-margin-mobile md:px-margin py-space-lg flex-1">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+<!-- Seating Canvas Area (Cols 1-8) -->
+<div class="lg:col-span-8 flex flex-col items-center bg-surface-container-lowest rounded-lg p-space-md md:p-space-lg shadow-xl relative overflow-hidden">
+<!-- Screen Visualizer Header -->
+<div class="w-full flex flex-col items-center pt-space-xs pb-space-lg select-none">
+<div class="relative w-full max-w-xl flex flex-col items-center">
+<!-- Curved glowing screen arc -->
+<svg class="w-full h-14 overflow-visible filter drop-shadow-[0_8px_18px_rgba(245,197,24,0.4)]" viewbox="0 0 600 60">
+<defs>
+<lineargradient id="screenGlow" x1="0%" x2="100%" y1="0%" y2="0%">
+<stop offset="0%" stop-color="#2a292e" stop-opacity="0.2"></stop>
+<stop offset="30%" stop-color="#ffe5a0" stop-opacity="0.8"></stop>
+<stop offset="50%" stop-color="#ffffff" stop-opacity="1"></stop>
+<stop offset="70%" stop-color="#ffe5a0" stop-opacity="0.8"></stop>
+<stop offset="100%" stop-color="#2a292e" stop-opacity="0.2"></stop>
+</lineargradient>
+<lineargradient id="beamFill" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#f5c518" stop-opacity="0.15"></stop>
+<stop offset="100%" stop-color="#f5c518" stop-opacity="0"></stop>
+</lineargradient>
+</defs>
+<polygon fill="url(#beamFill)" points="30,15 570,15 520,60 80,60"></polygon>
+<path d="M 20 25 Q 300 -5 580 25" fill="none" stroke="url(#screenGlow)" stroke-linecap="round" stroke-width="4.5"></path>
+</svg>
+<div class="flex items-center gap-space-xs mt-1 text-on-surface-variant font-label-sm text-label-sm uppercase tracking-[0.25em]">
+<span class="material-symbols-outlined text-[14px] text-primary">videocam</span>
+<span>Cinema Screen • 70ft IMAX Curved Laser</span>
+</div>
+</div>
+</div>
+<!-- Seating Legend -->
+<div class="w-full flex flex-wrap items-center justify-center gap-space-md py-space-sm px-space-md mb-space-md bg-surface-container rounded-full text-on-surface-variant">
+<div class="flex items-center gap-space-xs">
+<span class="w-4 h-4 rounded-sm bg-surface-variant inline-block"></span>
+<span class="font-label-sm text-label-sm uppercase">Available</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="w-4 h-4 rounded-sm bg-primary-container text-on-primary flex items-center justify-center font-bold text-[10px] shadow-[0_0_8px_rgba(245,197,24,0.6)]">
+              ✓
+            </span>
+<span class="font-label-sm text-label-sm uppercase text-primary font-bold">Selected</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="w-4 h-4 rounded-sm bg-surface-container-high opacity-30 flex items-center justify-center text-[10px] text-on-surface-variant">✕</span>
+<span class="font-label-sm text-label-sm uppercase">Booked</span>
+</div>
+<div class="h-3 w-[1px] bg-outline-variant hidden sm:block"></div>
+<div class="flex items-center gap-space-xs text-primary">
+<span class="material-symbols-outlined text-[16px]">chair</span>
+<span class="font-label-sm text-label-sm uppercase">Standard $22</span>
+</div>
+<div class="flex items-center gap-space-xs text-secondary">
+<span class="material-symbols-outlined text-[16px]">airline_seat_recline_extra</span>
+<span class="font-label-sm text-label-sm uppercase">VIP Recliner $32</span>
+</div>
+<div class="flex items-center gap-space-xs text-primary-fixed">
+<span class="material-symbols-outlined text-[16px]">weekend</span>
+<span class="font-label-sm text-label-sm uppercase">Couple Bed $68</span>
+</div>
+</div>
+<!-- Interactive Grid Wrapper (with mobile horizontal scroll) -->
+<div class="w-full overflow-x-auto pb-space-md flex justify-center scrollbar-none">
+<div class="flex flex-col gap-2 min-w-[620px] px-space-xs select-none" id="seating-grid">
+<!-- Standard Category Banner -->
+<div class="flex items-center justify-between px-space-sm pt-space-xs text-on-surface-variant">
+<span class="font-label-sm text-label-sm uppercase tracking-widest text-outline">Tier 1: Standard Executive Rows A-D ($22)</span>
+<span class="font-label-sm text-label-sm text-outline">Sound Balanced</span>
+</div>
+<!-- Row A -->
+<div class="flex items-center gap-2">
+<span class="w-5 text-center font-label-md text-label-md text-on-surface-variant font-bold">A</span>
+<div class="flex items-center gap-1.5 flex-1 justify-between">
+<!-- Left Wing -->
+<div class="flex items-center gap-1.5">
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center text-on-surface font-label-sm text-label-sm transition-all" data-col="1" data-price="22" data-row="A" data-seat="A1" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center text-on-surface font-label-sm text-label-sm transition-all" data-col="2" data-price="22" data-row="A" data-seat="A2" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center text-on-surface font-label-sm text-label-sm transition-all" data-col="3" data-price="22" data-row="A" data-seat="A3" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center text-on-surface font-label-sm text-label-sm transition-all" data-col="4" data-price="22" data-row="A" data-seat="A4" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center text-on-surface font-label-sm text-label-sm transition-all" data-col="5" data-price="22" data-row="A" data-seat="A5" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center text-on-surface font-label-sm text-label-sm transition-all" data-col="6" data-price="22" data-row="A" data-seat="A6" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center text-on-surface font-label-sm text-label-sm transition-all" data-col="7" data-price="22" data-row="A" data-seat="A7" data-type="Standard" type="button"></button>
+</div>
+<!-- Center Aisle -->
+<div class="w-8 text-center font-label-sm text-[10px] text-outline-variant">AISLE</div>
+<!-- Right Wing -->
+<div class="flex items-center gap-1.5">
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center text-on-surface font-label-sm text-label-sm transition-all" data-col="8" data-price="22" data-row="A" data-seat="A8" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center text-on-surface font-label-sm text-label-sm transition-all" data-col="9" data-price="22" data-row="A" data-seat="A9" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center text-on-surface font-label-sm text-label-sm transition-all" data-col="10" data-price="22" data-row="A" data-seat="A10" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center text-on-surface font-label-sm text-label-sm transition-all" data-col="11" data-price="22" data-row="A" data-seat="A11" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center text-on-surface font-label-sm text-label-sm transition-all" data-col="12" data-price="22" data-row="A" data-seat="A12" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center text-on-surface font-label-sm text-label-sm transition-all" data-col="13" data-price="22" data-row="A" data-seat="A13" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center text-on-surface font-label-sm text-label-sm transition-all" data-col="14" data-price="22" data-row="A" data-seat="A14" data-type="Standard" type="button"></button>
+</div>
+</div>
+<span class="w-5 text-center font-label-md text-label-md text-on-surface-variant font-bold">A</span>
+</div>
+<!-- Row B -->
+<div class="flex items-center gap-2">
+<span class="w-5 text-center font-label-md text-label-md text-on-surface-variant font-bold">B</span>
+<div class="flex items-center gap-1.5 flex-1 justify-between">
+<div class="flex items-center gap-1.5">
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="1" data-price="22" data-row="B" data-seat="B1" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="2" data-price="22" data-row="B" data-seat="B2" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="3" data-price="22" data-row="B" data-seat="B3" data-type="Standard" type="button"></button>
+<!-- Pre-Booked Seat B4 -->
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-container-high opacity-25 cursor-not-allowed flex items-center justify-center text-on-surface-variant text-[10px]" data-booked="true" data-col="4" data-row="B" data-seat="B4" type="button">✕</button>
+<!-- Pre-Booked Seat B5 -->
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-container-high opacity-25 cursor-not-allowed flex items-center justify-center text-on-surface-variant text-[10px]" data-booked="true" data-col="5" data-row="B" data-seat="B5" type="button">✕</button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="6" data-price="22" data-row="B" data-seat="B6" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="7" data-price="22" data-row="B" data-seat="B7" data-type="Standard" type="button"></button>
+</div>
+<div class="w-8 text-center font-label-sm text-[10px] text-outline-variant">AISLE</div>
+<div class="flex items-center gap-1.5">
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="8" data-price="22" data-row="B" data-seat="B8" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="9" data-price="22" data-row="B" data-seat="B9" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="10" data-price="22" data-row="B" data-seat="B10" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="11" data-price="22" data-row="B" data-seat="B11" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="12" data-price="22" data-row="B" data-seat="B12" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="13" data-price="22" data-row="B" data-seat="B13" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="14" data-price="22" data-row="B" data-seat="B14" data-type="Standard" type="button"></button>
+</div>
+</div>
+<span class="w-5 text-center font-label-md text-label-md text-on-surface-variant font-bold">B</span>
+</div>
+<!-- Row C -->
+<div class="flex items-center gap-2">
+<span class="w-5 text-center font-label-md text-label-md text-on-surface-variant font-bold">C</span>
+<div class="flex items-center gap-1.5 flex-1 justify-between">
+<div class="flex items-center gap-1.5">
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="1" data-price="22" data-row="C" data-seat="C1" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="2" data-price="22" data-row="C" data-seat="C2" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="3" data-price="22" data-row="C" data-seat="C3" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="4" data-price="22" data-row="C" data-seat="C4" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="5" data-price="22" data-row="C" data-seat="C5" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="6" data-price="22" data-row="C" data-seat="C6" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="7" data-price="22" data-row="C" data-seat="C7" data-type="Standard" type="button"></button>
+</div>
+<div class="w-8 text-center font-label-sm text-[10px] text-outline-variant">AISLE</div>
+<div class="flex items-center gap-1.5">
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="8" data-price="22" data-row="C" data-seat="C8" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="9" data-price="22" data-row="C" data-seat="C9" data-type="Standard" type="button"></button>
+<!-- Pre-Booked C10, C11 -->
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-container-high opacity-25 cursor-not-allowed flex items-center justify-center text-on-surface-variant text-[10px]" data-booked="true" data-col="10" data-row="C" data-seat="C10" type="button">✕</button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-container-high opacity-25 cursor-not-allowed flex items-center justify-center text-on-surface-variant text-[10px]" data-booked="true" data-col="11" data-row="C" data-seat="C11" type="button">✕</button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="12" data-price="22" data-row="C" data-seat="C12" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="13" data-price="22" data-row="C" data-seat="C13" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="14" data-price="22" data-row="C" data-seat="C14" data-type="Standard" type="button"></button>
+</div>
+</div>
+<span class="w-5 text-center font-label-md text-label-md text-on-surface-variant font-bold">C</span>
+</div>
+<!-- Row D -->
+<div class="flex items-center gap-2">
+<span class="w-5 text-center font-label-md text-label-md text-on-surface-variant font-bold">D</span>
+<div class="flex items-center gap-1.5 flex-1 justify-between">
+<div class="flex items-center gap-1.5">
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="1" data-price="22" data-row="D" data-seat="D1" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="2" data-price="22" data-row="D" data-seat="D2" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="3" data-price="22" data-row="D" data-seat="D3" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="4" data-price="22" data-row="D" data-seat="D4" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="5" data-price="22" data-row="D" data-seat="D5" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="6" data-price="22" data-row="D" data-seat="D6" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="7" data-price="22" data-row="D" data-seat="D7" data-type="Standard" type="button"></button>
+</div>
+<div class="w-8 text-center font-label-sm text-[10px] text-outline-variant">AISLE</div>
+<div class="flex items-center gap-1.5">
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="8" data-price="22" data-row="D" data-seat="D8" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="9" data-price="22" data-row="D" data-seat="D9" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="10" data-price="22" data-row="D" data-seat="D10" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="11" data-price="22" data-row="D" data-seat="D11" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="12" data-price="22" data-row="D" data-seat="D12" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="13" data-price="22" data-row="D" data-seat="D13" data-type="Standard" type="button"></button>
+<button class="seat-btn w-7 h-7 rounded-sm bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all" data-col="14" data-price="22" data-row="D" data-seat="D14" data-type="Standard" type="button"></button>
+</div>
+</div>
+<span class="w-5 text-center font-label-md text-label-md text-on-surface-variant font-bold">D</span>
+</div>
+<!-- VIP Lounge Divider Line -->
+<div class="flex items-center justify-between px-space-sm pt-space-md pb-space-xs text-secondary">
+<span class="font-label-sm text-label-sm uppercase tracking-widest font-bold">Tier 2: Premium VIP Recliner Loungers ($32)</span>
+<span class="flex items-center gap-1 font-label-sm text-label-sm uppercase text-secondary">
+<span class="material-symbols-outlined text-[14px]">table_bar</span>
+                Service At Seat
+              </span>
+</div>
+<!-- Row E (VIP - Includes pre-selected E6, E7) -->
+<div class="flex items-center gap-2">
+<span class="w-5 text-center font-label-md text-label-md text-secondary font-bold">E</span>
+<div class="flex items-center gap-2 flex-1 justify-between">
+<div class="flex items-center gap-2">
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all relative group" data-col="1" data-price="32" data-row="E" data-seat="E1" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all relative group" data-col="2" data-price="32" data-row="E" data-seat="E2" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all relative group" data-col="3" data-price="32" data-row="E" data-seat="E3" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all relative group" data-col="4" data-price="32" data-row="E" data-seat="E4" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all relative group" data-col="5" data-price="32" data-row="E" data-seat="E5" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<!-- PRE-SELECTED SEATS: E6 and E7 -->
+<button class="seat-btn is-selected w-8 h-8 rounded-DEFAULT bg-primary-container text-on-primary flex items-center justify-center transition-all shadow-[0_0_16px_rgba(245,197,24,0.6)] font-bold text-label-sm" data-col="6" data-price="32" data-row="E" data-seat="E6" data-type="VIP Recliner" type="button">
+                    ✓
+                  </button>
+<button class="seat-btn is-selected w-8 h-8 rounded-DEFAULT bg-primary-container text-on-primary flex items-center justify-center transition-all shadow-[0_0_16px_rgba(245,197,24,0.6)] font-bold text-label-sm" data-col="7" data-price="32" data-row="E" data-seat="E7" data-type="VIP Recliner" type="button">
+                    ✓
+                  </button>
+</div>
+<div class="w-8 text-center font-label-sm text-[10px] text-outline-variant">AISLE</div>
+<div class="flex items-center gap-2">
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all relative group" data-col="8" data-price="32" data-row="E" data-seat="E8" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all relative group" data-col="9" data-price="32" data-row="E" data-seat="E9" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all relative group" data-col="10" data-price="32" data-row="E" data-seat="E10" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all relative group" data-col="11" data-price="32" data-row="E" data-seat="E11" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all relative group" data-col="12" data-price="32" data-row="E" data-seat="E12" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all relative group" data-col="13" data-price="32" data-row="E" data-seat="E13" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all relative group" data-col="14" data-price="32" data-row="E" data-seat="E14" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+</div>
+</div>
+<span class="w-5 text-center font-label-md text-label-md text-secondary font-bold">E</span>
+</div>
+<!-- Row F (VIP) -->
+<div class="flex items-center gap-2">
+<span class="w-5 text-center font-label-md text-label-md text-secondary font-bold">F</span>
+<div class="flex items-center gap-2 flex-1 justify-between">
+<div class="flex items-center gap-2">
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="1" data-price="32" data-row="F" data-seat="F1" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="2" data-price="32" data-row="F" data-seat="F2" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="3" data-price="32" data-row="F" data-seat="F3" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="4" data-price="32" data-row="F" data-seat="F4" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="5" data-price="32" data-row="F" data-seat="F5" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="6" data-price="32" data-row="F" data-seat="F6" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="7" data-price="32" data-row="F" data-seat="F7" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+</div>
+<div class="w-8 text-center font-label-sm text-[10px] text-outline-variant">AISLE</div>
+<div class="flex items-center gap-2">
+<!-- Booked seats F8, F9 -->
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-container-high opacity-25 cursor-not-allowed flex items-center justify-center text-on-surface-variant text-[10px]" data-booked="true" data-col="8" data-row="F" data-seat="F8" type="button">✕</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-container-high opacity-25 cursor-not-allowed flex items-center justify-center text-on-surface-variant text-[10px]" data-booked="true" data-col="9" data-row="F" data-seat="F9" type="button">✕</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="10" data-price="32" data-row="F" data-seat="F10" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="11" data-price="32" data-row="F" data-seat="F11" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="12" data-price="32" data-row="F" data-seat="F12" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="13" data-price="32" data-row="F" data-seat="F13" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="14" data-price="32" data-row="F" data-seat="F14" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+</div>
+</div>
+<span class="w-5 text-center font-label-md text-label-md text-secondary font-bold">F</span>
+</div>
+<!-- Row G (VIP) -->
+<div class="flex items-center gap-2">
+<span class="w-5 text-center font-label-md text-label-md text-secondary font-bold">G</span>
+<div class="flex items-center gap-2 flex-1 justify-between">
+<div class="flex items-center gap-2">
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="1" data-price="32" data-row="G" data-seat="G1" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="2" data-price="32" data-row="G" data-seat="G2" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="3" data-price="32" data-row="G" data-seat="G3" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="4" data-price="32" data-row="G" data-seat="G4" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="5" data-price="32" data-row="G" data-seat="G5" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="6" data-price="32" data-row="G" data-seat="G6" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="7" data-price="32" data-row="G" data-seat="G7" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+</div>
+<div class="w-8 text-center font-label-sm text-[10px] text-outline-variant">AISLE</div>
+<div class="flex items-center gap-2">
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="8" data-price="32" data-row="G" data-seat="G8" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="9" data-price="32" data-row="G" data-seat="G9" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="10" data-price="32" data-row="G" data-seat="G10" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="11" data-price="32" data-row="G" data-seat="G11" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-variant hover:bg-surface-bright flex items-center justify-center transition-all group" data-col="12" data-price="32" data-row="G" data-seat="G12" data-type="VIP Recliner" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>
+</button>
+<!-- Booked G13, G14 -->
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-container-high opacity-25 cursor-not-allowed flex items-center justify-center text-on-surface-variant text-[10px]" data-booked="true" data-col="13" data-row="G" data-seat="G13" type="button">✕</button>
+<button class="seat-btn w-8 h-8 rounded-DEFAULT bg-surface-container-high opacity-25 cursor-not-allowed flex items-center justify-center text-on-surface-variant text-[10px]" data-booked="true" data-col="14" data-row="G" data-seat="G14" type="button">✕</button>
+</div>
+</div>
+<span class="w-5 text-center font-label-md text-label-md text-secondary font-bold">G</span>
+</div>
+<!-- Couple Royal Daybeds Header -->
+<div class="flex items-center justify-between px-space-sm pt-space-md pb-space-xs text-primary-fixed">
+<span class="font-label-sm text-label-sm uppercase tracking-widest font-bold">Tier 3: Aura Ultra Daybeds for Couples ($68 / Pair)</span>
+<span class="font-label-sm text-label-sm uppercase text-outline">Complimentary Prosecco</span>
+</div>
+<!-- Row H (Couples Double Sofas) -->
+<div class="flex items-center gap-2">
+<span class="w-5 text-center font-label-md text-label-md text-primary-fixed font-bold">H</span>
+<div class="flex items-center gap-3 flex-1 justify-between">
+<!-- Left Daybeds -->
+<div class="flex items-center gap-3">
+<button class="seat-btn w-16 h-9 rounded-lg bg-surface-variant hover:bg-surface-bright flex items-center justify-center gap-1 transition-all group" data-col="1-2" data-price="68" data-row="H" data-seat="H1-2" data-type="Couple Daybed" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:text-primary-fixed">weekend</span>
+<span class="font-label-sm text-[10px] text-on-surface-variant">H1-2</span>
+</button>
+<button class="seat-btn w-16 h-9 rounded-lg bg-surface-variant hover:bg-surface-bright flex items-center justify-center gap-1 transition-all group" data-col="3-4" data-price="68" data-row="H" data-seat="H3-4" data-type="Couple Daybed" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:text-primary-fixed">weekend</span>
+<span class="font-label-sm text-[10px] text-on-surface-variant">H3-4</span>
+</button>
+<!-- Booked Couple Bed H5-6 -->
+<button class="seat-btn w-16 h-9 rounded-lg bg-surface-container-high opacity-25 cursor-not-allowed flex items-center justify-center gap-1 text-[10px] text-on-surface-variant" data-booked="true" data-col="5-6" data-row="H" data-seat="H5-6" type="button">
+                    ✕ Reserved
+                  </button>
+</div>
+<div class="w-8 text-center font-label-sm text-[10px] text-outline-variant">AISLE</div>
+<!-- Right Daybeds -->
+<div class="flex items-center gap-3">
+<button class="seat-btn w-16 h-9 rounded-lg bg-surface-variant hover:bg-surface-bright flex items-center justify-center gap-1 transition-all group" data-col="7-8" data-price="68" data-row="H" data-seat="H7-8" data-type="Couple Daybed" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:text-primary-fixed">weekend</span>
+<span class="font-label-sm text-[10px] text-on-surface-variant">H7-8</span>
+</button>
+<button class="seat-btn w-16 h-9 rounded-lg bg-surface-variant hover:bg-surface-bright flex items-center justify-center gap-1 transition-all group" data-col="9-10" data-price="68" data-row="H" data-seat="H9-10" data-type="Couple Daybed" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:text-primary-fixed">weekend</span>
+<span class="font-label-sm text-[10px] text-on-surface-variant">H9-10</span>
+</button>
+<button class="seat-btn w-16 h-9 rounded-lg bg-surface-variant hover:bg-surface-bright flex items-center justify-center gap-1 transition-all group" data-col="11-12" data-price="68" data-row="H" data-seat="H11-12" data-type="Couple Daybed" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:text-primary-fixed">weekend</span>
+<span class="font-label-sm text-[10px] text-on-surface-variant">H11-12</span>
+</button>
+</div>
+</div>
+<span class="w-5 text-center font-label-md text-label-md text-primary-fixed font-bold">H</span>
+</div>
+</div>
+</div>
+<!-- Hall Features Bar -->
+<div class="w-full mt-space-md pt-space-md flex flex-wrap items-center justify-between gap-space-md bg-surface-container-low px-space-md py-space-sm rounded-DEFAULT">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-primary text-[20px]">airline_seat_legroom_extra</span>
+<span class="font-body-sm text-body-sm text-on-surface">Spacious 48" Legroom with individual temperature dial</span>
+</div>
+<div class="flex items-center gap-space-xs font-label-sm text-label-sm text-on-surface-variant uppercase">
+<span class="material-symbols-outlined text-[16px] text-secondary">hdr_auto</span>
+<span>Ultra-Bright Dual 4K Laser Projection</span>
+</div>
+</div>
+</div>
+<!-- Right Column: Glassmorphic Reservation Summary Panel (Cols 9-12) -->
+<div class="lg:col-span-4 flex flex-col gap-space-md">
+<!-- Cart & Breakdown Box -->
+<div class="w-full bg-surface-container rounded-lg p-space-lg shadow-xl flex flex-col gap-space-md relative overflow-hidden">
+<!-- Timer Holding Pill -->
+<div class="flex items-center justify-between bg-surface-container-high px-space-md py-space-xs rounded-full">
+<div class="flex items-center gap-space-xs text-primary font-label-sm text-label-sm uppercase">
+<span class="material-symbols-outlined text-[16px] animate-spin">timer</span>
+<span>Seats Held Guaranteed</span>
+</div>
+<span class="font-label-md text-label-md text-primary font-bold tracking-wider" id="countdown-timer">09:42</span>
+</div>
+<!-- Order Summary Header -->
+<div class="flex items-center justify-between pb-space-xs">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Order Summary</h2>
+<span class="px-space-xs py-0.5 rounded-full bg-surface-container-highest text-secondary font-label-sm text-label-sm font-bold" id="selected-count-badge">
+              2 Seats
+            </span>
+</div>
+<!-- Dynamic Selected Seat Chips Container -->
+<div class="flex flex-col gap-space-xs">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Allocated Tickets</span>
+<div class="flex flex-col gap-space-xs max-h-44 overflow-y-auto pr-1" id="selected-seats-list">
+<!-- Item 1: E6 -->
+<div class="flex items-center justify-between p-space-sm rounded-DEFAULT bg-surface-container-low transition-all" data-seat-item="E6">
+<div class="flex items-center gap-space-sm">
+<div class="w-8 h-8 rounded-full bg-primary-container/20 text-secondary flex items-center justify-center font-headline-sm text-label-sm font-bold">
+                    E6
+                  </div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface font-semibold">Row E, Seat 6</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">VIP Motorized Recliner</span>
+</div>
+</div>
+<div class="flex items-center gap-space-sm">
+<span class="font-headline-sm text-label-lg text-on-surface font-bold">$32.00</span>
+<button class="text-on-surface-variant hover:text-error transition-colors p-1" onclick="removeSeat('E6')" title="Remove seat" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+</div>
+<!-- Item 2: E7 -->
+<div class="flex items-center justify-between p-space-sm rounded-DEFAULT bg-surface-container-low transition-all" data-seat-item="E7">
+<div class="flex items-center gap-space-sm">
+<div class="w-8 h-8 rounded-full bg-primary-container/20 text-secondary flex items-center justify-center font-headline-sm text-label-sm font-bold">
+                    E7
+                  </div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface font-semibold">Row E, Seat 7</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">VIP Motorized Recliner</span>
+</div>
+</div>
+<div class="flex items-center gap-space-sm">
+<span class="font-headline-sm text-label-lg text-on-surface font-bold">$32.00</span>
+<button class="text-on-surface-variant hover:text-error transition-colors p-1" onclick="removeSeat('E7')" title="Remove seat" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Empty Seats Notice (Hidden initially) -->
+<div class="hidden py-space-md text-center bg-surface-container-low rounded-DEFAULT text-on-surface-variant font-body-sm text-body-sm" id="no-seats-placeholder">
+              Please click an available seat on the map.
+            </div>
+</div>
+<!-- VIP Gourmet Pairing Add-ons -->
+<div class="flex flex-col gap-space-xs pt-space-xs">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">VIP Lounge Dining Add-ons</span>
+<span class="font-label-sm text-label-sm text-secondary uppercase font-bold">In-Seat Delivery</span>
+</div>
+<!-- Addon 1: Popcorn -->
+<div class="flex items-center justify-between p-space-sm rounded-DEFAULT bg-surface-container-low">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-DEFAULT bg-surface-container-high overflow-hidden flex-shrink-0">
+<img class="w-full h-full object-cover" data-alt="Close-up shot of artisanal white truffle popcorn sprinkled with herbs and fresh parmesan inside a luxury matte black cinema container with warm ambient gold lights" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC77k2lPhMwiIVThCTAso9vwEVZX3FG58F-5bJrUbvOOWIP-mNpEL-jJP-C-O26b6E3TRVIz5S9Rtb3VUlWySljUn9b0B48ZHbkSsUNPiokG0OnUjxK9dg-xBD1G-RmEoGq1SxRBRkrGjihhNOEXWAwl3J1U366fDQfJqCW6gr2Qo0MRYHZ-J8Ol0QrjVtDMsR3eLNoYt-97A21qmnfU42vdZIG9XIJV87Q1VLyiaA"/>
+</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface font-medium">Truffle Artisan Popcorn</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">White truffle butter, chives • +$14.00</span>
+</div>
+</div>
+<button class="px-space-md py-1 rounded-full font-label-sm text-label-sm uppercase tracking-wider transition-all bg-surface-container-high text-on-surface hover:bg-surface-variant" id="addon-popcorn-btn" onclick="toggleAddon('popcorn', 14)" type="button">
+                Add
+              </button>
+</div>
+<!-- Addon 2: Champagne -->
+<div class="flex items-center justify-between p-space-sm rounded-DEFAULT bg-surface-container-low">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-DEFAULT bg-surface-container-high overflow-hidden flex-shrink-0">
+<img class="w-full h-full object-cover" data-alt="Elegant crystal champagne flute filled with golden bubbling Bollinger champagne placed on a dark luxury cinema table in dim theater lounge lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA7cMW5pQy276vJXdTzDo5z-VoKEGjI8wobaS5Xg10FuVtnlJBsjhY6etpBGJpEx8sIW7y03An123MpDI36ZERu5ozAsQs93bL3zGj6QQL80-DZU-J10otwh9iiEeRgdcSIUnNeUThO8osLCKabisjy7Ftt4eoz94CjgjZcuMC0sUW7NgZo_HH2yZ3YKsXPEyuVl8BJAF0b5--bN8LdiWORUo0HL4Q5jDCHaEiqQII"/>
+</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface font-medium">Bollinger Champagne Flute</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Special Cuvée Brut • +$24.00</span>
+</div>
+</div>
+<button class="px-space-md py-1 rounded-full font-label-sm text-label-sm uppercase tracking-wider transition-all bg-primary-container text-on-primary font-bold shadow-[0_0_12px_rgba(245,197,24,0.3)]" id="addon-champagne-btn" onclick="toggleAddon('champagne', 24)" type="button">
+                Added ✓
+              </button>
+</div>
+</div>
+<!-- Price Calculation Rows -->
+<div class="flex flex-col gap-space-xs pt-space-xs bg-surface-container-low p-space-md rounded-DEFAULT">
+<div class="flex items-center justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Seats Subtotal</span>
+<span class="text-on-surface font-medium" id="price-subtotal">$64.00</span>
+</div>
+<div class="flex items-center justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>VIP Add-ons Total</span>
+<span class="text-on-surface font-medium" id="price-addons">$24.00</span>
+</div>
+<div class="flex items-center justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Booking &amp; Laser IMAX Fee ($2.50/seat)</span>
+<span class="text-on-surface font-medium" id="price-fees">$5.00</span>
+</div>
+<div class="flex items-center justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Taxes &amp; Surcharge (8.5%)</span>
+<span class="text-on-surface font-medium" id="price-taxes">$5.86</span>
+</div>
+<div class="h-[1px] bg-surface-container-high my-space-xs"></div>
+<div class="flex items-center justify-between font-headline-sm text-headline-sm text-on-surface">
+<span>Grand Total</span>
+<span class="text-primary font-bold tracking-tight shadow-sm" id="price-total">$98.86</span>
+</div>
+</div>
+<!-- Checkout CTA Action -->
+<a class="w-full flex items-center justify-center gap-space-sm py-space-md px-space-lg rounded-full bg-primary-container hover:bg-secondary-container text-on-primary font-headline-sm text-label-lg uppercase tracking-wider transition-all duration-200 shadow-[0_0_24px_rgba(245,197,24,0.35)] hover:shadow-[0_0_36px_rgba(245,197,24,0.5)]" data-path="checkout" href="#" id="checkout-cta-btn">
+<span id="checkout-cta-label">Continue to Checkout ($98.86)</span>
+<span class="material-symbols-outlined text-[20px]">arrow_forward</span>
+</a>
+<!-- Cancellation policy badge -->
+<div class="flex items-center justify-center gap-space-xs text-on-surface-variant font-body-sm text-[11px] text-center">
+<span class="material-symbols-outlined text-[14px] text-secondary">verified_user</span>
+<span>Free cancellation up to 60 minutes prior to premiere start.</span>
+</div>
+</div>
+<!-- VIP Concierge Note -->
+<div class="p-space-md rounded-DEFAULT bg-surface-container-lowest flex items-start gap-space-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-primary text-[20px] mt-0.5">room_service</span>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase text-on-surface font-bold">Complimentary Lounge Check-in</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Your seat reservation includes 45-minute early access to the Beverly Hills Mezzanine Bar.</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Dynamic Interactivity Script -->
+<script>
+  (function initAuraSeatBooking() {
+    // Current State
+    const state = {
+      selectedSeats: {
+        'E6': { seat: 'E6', row: 'E', col: '6', type: 'VIP Recliner', price: 32 },
+        'E7': { seat: 'E7', row: 'E', col: '7', type: 'VIP Recliner', price: 32 }
+      },
+      addons: {
+        'popcorn': false,
+        'champagne': true // pre-selected $24
+      },
+      addonPrices: {
+        'popcorn': 14,
+        'champagne': 24
+      }
+    };
+
+    // DOM Elements
+    const toastEl = document.getElementById('seat-toast');
+    const toastText = document.getElementById('toast-text');
+    const seatsListEl = document.getElementById('selected-seats-list');
+    const noSeatsEl = document.getElementById('no-seats-placeholder');
+    const selectedBadgeEl = document.getElementById('selected-count-badge');
+    const priceSubtotalEl = document.getElementById('price-subtotal');
+    const priceAddonsEl = document.getElementById('price-addons');
+    const priceFeesEl = document.getElementById('price-fees');
+    const priceTaxesEl = document.getElementById('price-taxes');
+    const priceTotalEl = document.getElementById('price-total');
+    const checkoutCtaLabel = document.getElementById('checkout-cta-label');
+    const checkoutCtaBtn = document.getElementById('checkout-cta-btn');
+
+    // Toast Trigger helper
+    let toastTimeout;
+    function showToast(msg) {
+      if (!toastEl) return;
+      toastText.textContent = msg;
+      toastEl.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-4');
+      toastEl.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastEl.classList.add('opacity-0', 'pointer-events-none', 'translate-y-4');
+        toastEl.classList.remove('opacity-100', 'translate-y-0');
+      }, 2500);
+    }
+
+    // Recalculate and update interface
+    function updateInterface() {
+      const seats = Object.values(state.selectedSeats);
+      const count = seats.length;
+
+      // Update badge
+      if (selectedBadgeEl) {
+        selectedBadgeEl.textContent = count === 1 ? '1 Seat' : `${count} Seats`;
+      }
+
+      // Render Selected Seats List
+      if (seatsListEl) {
+        seatsListEl.innerHTML = '';
+        if (count === 0) {
+          if (noSeatsEl) noSeatsEl.classList.remove('hidden');
+        } else {
+          if (noSeatsEl) noSeatsEl.classList.add('hidden');
+          seats.forEach(item => {
+            const rowDiv = document.createElement('div');
+            rowDiv.className = 'flex items-center justify-between p-space-sm rounded-DEFAULT bg-surface-container-low transition-all';
+            rowDiv.setAttribute('data-seat-item', item.seat);
+            rowDiv.innerHTML = `
+              <div class="flex items-center gap-space-sm">
+                <div class="w-8 h-8 rounded-full bg-primary-container/20 text-secondary flex items-center justify-center font-headline-sm text-label-sm font-bold">
+                  ${item.seat}
+                </div>
+                <div class="flex flex-col">
+                  <span class="font-label-md text-label-md text-on-surface font-semibold">Row ${item.row}, Seat ${item.col}</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">${item.type}</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-space-sm">
+                <span class="font-headline-sm text-label-lg text-on-surface font-bold">$${item.price.toFixed(2)}</span>
+                <button type="button" class="remove-seat-btn text-on-surface-variant hover:text-error transition-colors p-1" title="Remove seat">
+                  <span class="material-symbols-outlined text-[16px]">close</span>
+                </button>
+              </div>
+            `;
+            // Attach individual remove
+            rowDiv.querySelector('.remove-seat-btn').addEventListener('click', () => {
+              toggleSeatSelection(item.seat, item.row, item.col, item.type, item.price);
+            });
+            seatsListEl.appendChild(rowDiv);
+          });
+        }
+      }
+
+      // Calculate Totals
+      const seatsSubtotal = seats.reduce((acc, cur) => acc + cur.price, 0);
+      let addonsSubtotal = 0;
+      if (state.addons.popcorn) addonsSubtotal += state.addonPrices.popcorn;
+      if (state.addons.champagne) addonsSubtotal += state.addonPrices.champagne;
+
+      const feePerSeat = 2.50;
+      const fees = count > 0 ? (count * feePerSeat) : 0;
+      const taxableAmount = seatsSubtotal + addonsSubtotal + fees;
+      const taxes = taxableAmount > 0 ? taxableAmount * 0.085 : 0;
+      const grandTotal = taxableAmount + taxes;
+
+      // Update Texts
+      if (priceSubtotalEl) priceSubtotalEl.textContent = `$${seatsSubtotal.toFixed(2)}`;
+      if (priceAddonsEl) priceAddonsEl.textContent = `$${addonsSubtotal.toFixed(2)}`;
+      if (priceFeesEl) priceFeesEl.textContent = `$${fees.toFixed(2)}`;
+      if (priceTaxesEl) priceTaxesEl.textContent = `$${taxes.toFixed(2)}`;
+      if (priceTotalEl) priceTotalEl.textContent = `$${grandTotal.toFixed(2)}`;
+
+      if (checkoutCtaLabel) {
+        if (count === 0) {
+          checkoutCtaLabel.textContent = 'Select Seats to Proceed';
+          checkoutCtaBtn.classList.add('opacity-50', 'pointer-events-none');
+        } else {
+          checkoutCtaLabel.textContent = `Continue to Checkout ($${grandTotal.toFixed(2)})`;
+          checkoutCtaBtn.classList.remove('opacity-50', 'pointer-events-none');
+        }
+      }
+    }
+
+    // Toggle Seat
+    function toggleSeatSelection(seatCode, row, col, type, price) {
+      const btn = document.querySelector(`.seat-btn[data-seat="${seatCode}"]`);
+      if (state.selectedSeats[seatCode]) {
+        // Deselect
+        delete state.selectedSeats[seatCode];
+        if (btn) {
+          btn.classList.remove('is-selected', 'bg-primary-container', 'text-on-primary', 'shadow-[0_0_16px_rgba(245,197,24,0.6)]', 'font-bold');
+          btn.classList.add('bg-surface-variant', 'text-on-surface');
+          if (type === 'VIP Recliner') {
+            btn.innerHTML = `<span class="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-secondary">airline_seat_recline_extra</span>`;
+          } else if (type === 'Couple Daybed') {
+            btn.innerHTML = `<span class="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:text-primary-fixed">weekend</span><span class="font-label-sm text-[10px] text-on-surface-variant">${seatCode}</span>`;
+          } else {
+            btn.innerHTML = '';
+          }
+        }
+      } else {
+        // Limit maximum seats per transaction to 8
+        if (Object.keys(state.selectedSeats).length >= 8) {
+          showToast('VIP screening limit: maximum 8 seats per order');
+          return;
+        }
+        // Select
+        state.selectedSeats[seatCode] = {
+          seat: seatCode,
+          row: row,
+          col: col,
+          type: type,
+          price: parseFloat(price)
+        };
+        if (btn) {
+          btn.classList.add('is-selected', 'bg-primary-container', 'text-on-primary', 'shadow-[0_0_16px_rgba(245,197,24,0.6)]', 'font-bold');
+          btn.classList.remove('bg-surface-variant', 'text-on-surface');
+          btn.innerHTML = '✓';
+        }
+      }
+      updateInterface();
+    }
+
+    // Seat button event listeners
+    document.querySelectorAll('.seat-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const isBooked = btn.getAttribute('data-booked') === 'true';
+        if (isBooked) {
+          showToast(`Seat ${btn.getAttribute('data-seat')} is already reserved`);
+          return;
+        }
+
+        const seatCode = btn.getAttribute('data-seat');
+        const row = btn.getAttribute('data-row');
+        const col = btn.getAttribute('data-col');
+        const type = btn.getAttribute('data-type') || 'Standard';
+        const price = btn.getAttribute('data-price') || '22';
+
+        toggleSeatSelection(seatCode, row, col, type, price);
+      });
+    });
+
+    // Addons toggle
+    window.toggleAddon = function(addonKey, price) {
+      state.addons[addonKey] = !state.addons[addonKey];
+      const btn = document.getElementById(`addon-${addonKey}-btn`);
+      if (btn) {
+        if (state.addons[addonKey]) {
+          btn.classList.remove('bg-surface-container-high', 'text-on-surface', 'hover:bg-surface-variant');
+          btn.classList.add('bg-primary-container', 'text-on-primary', 'font-bold', 'shadow-[0_0_12px_rgba(245,197,24,0.3)]');
+          btn.textContent = 'Added ✓';
+        } else {
+          btn.classList.add('bg-surface-container-high', 'text-on-surface', 'hover:bg-surface-variant');
+          btn.classList.remove('bg-primary-container', 'text-on-primary', 'font-bold', 'shadow-[0_0_12px_rgba(245,197,24,0.3)]');
+          btn.textContent = 'Add';
+        }
+      }
+      updateInterface();
+    };
+
+    // Global hook for seat removal
+    window.removeSeat = function(seatCode) {
+      if (state.selectedSeats[seatCode]) {
+        const item = state.selectedSeats[seatCode];
+        toggleSeatSelection(item.seat, item.row, item.col, item.type, item.price);
+      }
+    };
+
+    // Reservation Countdown Timer Simulation
+    let remainingSeconds = 9 * 60 + 42;
+    const timerDisplay = document.getElementById('countdown-timer');
+    if (timerDisplay) {
+      setInterval(() => {
+        if (remainingSeconds > 0) {
+          remainingSeconds--;
+          const mins = Math.floor(remainingSeconds / 60);
+          const secs = remainingSeconds % 60;
+          timerDisplay.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        } else {
+          timerDisplay.textContent = "Expired";
+        }
+      }, 1000);
+    }
+
+    // Initial render setup
+    updateInterface();
+  })();
+</script></main><footer class="w-full bg-surface-container-lowest text-on-surface-variant"><div class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin pt-space-xl pb-space-lg"><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-space-xl pb-space-xl"><div class="lg:col-span-2 space-y-space-md"><div class="flex items-center gap-space-sm"><img alt="Aura Cinemas Brand Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrAUntBc5VTbMpApwE8g3shrczRIl-7rB0IKb90KJvovoObDWevubpi-KA7nDUbtT4m1Nlki83iCYNzZxOxY3re-CGejG_lyBMxxdPQmze4T-mvGdH9_M92mB9pDd32Fewv-yuPoyiKGUJkI1-LIjkFmMyWv_v8xsKm8vbk2DGi4yHh5zHDi7CjLp2SdVZPGMJNEvkVPiRJGOwvAgH_7WHJbQH7Mrsbv72Jqx4zpq_eP"/><span class="font-headline-sm text-headline-sm uppercase tracking-wider text-primary">Aura Cinemas</span></div><p class="font-body-md text-body-md text-on-surface-variant max-w-md">Reimagining cinematic prestige with laser-sharp IMAX presentation, curated gourmet dining lounges, and bespoke private auditoriums tailored for true cinephiles.</p><div class="flex items-center gap-space-sm pt-space-xs"><span class="px-space-md py-space-xs rounded-full bg-surface-container-high font-label-sm text-label-sm text-secondary uppercase">IMAX with Laser</span><span class="px-space-md py-space-xs rounded-full bg-surface-container-high font-label-sm text-label-sm text-secondary uppercase">Dolby Atmos</span><span class="px-space-md py-space-xs rounded-full bg-surface-container-high font-label-sm text-label-sm text-secondary uppercase">70mm Premiere</span></div></div><div class="space-y-space-sm"><h3 class="font-headline-sm text-headline-sm text-on-surface">Curated Cinema</h3><ul class="space-y-space-xs font-body-md text-body-md"><li><a class="hover:text-primary transition-colors" data-path="home" href="#">Now Showing</a></li><li><a class="hover:text-primary transition-colors" data-path="home" href="#">Advance Premieres</a></li><li><a class="hover:text-primary transition-colors" data-path="movie-details" href="#">Private Lounges</a></li><li><a class="hover:text-primary transition-colors" data-path="booking" href="#">Festival Screenings</a></li></ul></div><div class="space-y-space-sm"><h3 class="font-headline-sm text-headline-sm text-on-surface">Guest Services</h3><ul class="space-y-space-xs font-body-md text-body-md"><li><a class="hover:text-primary transition-colors" data-path="my-bookings" href="#">Digital Passes</a></li><li><a class="hover:text-primary transition-colors" data-path="checkout" href="#">Gift Vouchers</a></li><li><a class="hover:text-primary transition-colors" data-path="checkout" href="#">VIP Concierge</a></li><li><a class="hover:text-primary transition-colors" data-path="home" href="#">Private Hall Hire</a></li></ul></div><div class="space-y-space-sm"><h3 class="font-headline-sm text-headline-sm text-on-surface">Premiere Access</h3><p class="font-body-sm text-body-sm text-on-surface-variant">Receive exclusive festival invitations, red carpet invitations, and opening gala tickets directly.</p><div class="flex flex-col gap-space-xs pt-space-xs"><div class="flex items-center gap-space-xs rounded-full bg-surface-container-high px-space-md py-space-xs"><input class="bg-transparent font-body-sm text-body-sm text-on-surface outline-none w-full placeholder:text-on-surface-variant" placeholder="Enter your VIP email" type="email"/><button class="text-primary hover:text-primary-fixed font-label-md text-label-md uppercase tracking-wider font-bold" type="button">Join</button></div></div></div></div><div class="pt-space-lg flex flex-col md:flex-row items-center justify-between gap-space-md font-body-sm text-body-sm text-on-surface-variant/80"><p>© 2025 AURA Luxury Cinemas Worldwide Ltd. All Rights Reserved.</p><div class="flex items-center gap-space-lg font-label-sm text-label-sm uppercase"><span>Privacy Policy</span><span>Terms of Service</span><span>Concierge 24/7</span></div></div></div></footer></body></html>

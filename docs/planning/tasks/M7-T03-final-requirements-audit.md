@@ -1,10 +1,10 @@
-# M6-T03 — Audit requirements and report delivery status
+# M7-T03 — Audit requirements and report delivery status
 
 **Objective.** Produce an evidence-linked DONE/PARTIAL/NOT DONE assessment for every completion checklist item.
 
 **Requirements references.** `requirements.md` §1.1, §17–18.
 
-**Dependencies.** M6-T01, M6-T02, all prior milestones.
+**Dependencies.** M7-T01, M7-T02, all prior milestones.
 
 **Files/modules affected.** Final delivery report or `docs/planning/completion.md`; requirements evidence links.
 
