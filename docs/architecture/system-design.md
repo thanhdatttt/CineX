@@ -51,6 +51,8 @@ Reservation, booking, payment, voucher, cancellation, and ticket-admission decis
 
 ## Reliability and operations
 
+The expiry worker records a sanitized diagnostic code in the BullMQ failure reason and logs it with the job ID and attempt number. Unrecognized errors use `UNKNOWN`. See the [worker setup and recovery instructions](../../README.md#docker-compose).
+
 Write each outbox event in the same transaction as its domain change. A dispatcher publishes pending events; consumers deduplicate by event ID. Configure bounded exponential retries with jitter, distinguish permanent errors, retain failed jobs, and document replay/dead-letter recovery. Expiry and reconciliation are recoverable from database state after restart; do not rely on in-memory timers.
 
 Use UTC for persisted timestamps and ISO-8601 at the API; convert to cinema timezone for display. Use integer minor units or exact decimal for money. Provide liveness and dependency readiness checks, clear missing-config startup errors, request/correlation IDs, and metrics/logs for seat conflicts, payment outcomes, duplicate keys/webhooks, rate-limit decisions, queue retries/depth, and oldest unpublished outbox event. Never log secrets or sensitive payment payloads.

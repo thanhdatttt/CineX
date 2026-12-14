@@ -29,6 +29,9 @@ The first inventory insert sets `cinema_rooms.layout_locked` in the same transac
 ## Transaction boundaries
 
 1. **Reservation:** lock all requested `ShowtimeSeat` rows in ascending ID order; after locking, verify showtime open, exact seat membership, current state/owner and hold expiry. Claim all rows and insert reservation/items/price snapshots/idempotency result in one transaction. Roll back all if any seat fails. Reject duplicate seat IDs before persistence.
+
+   Idempotent operations allow up to ten seconds to acquire a transaction connection. This wait occurs before the transaction execution timeout starts. A savepoint lets the API roll back domain writes and commit a replayable business error in the same transaction. A transient failure rolls back the entire attempt. On retry with the original fingerprint, the helper can replace a legacy transient failure record.
+
 2. **Booking/voucher:** verify reservation belongs to caller and is active. Compute price/discount/fees on the server; atomically reserve voucher usage under its limits, snapshot applied rules and totals, and create/replay the booking.
 3. **Payment start:** atomically verify unexpired hold, transition reservation/booking to payment-pending, and insert payment attempt/idempotency result. Commit before gateway network calls; never hold seat locks while calling the gateway.
 4. **Webhook application:** durably insert webhook receipt with unique provider event ID. In an application transaction, lock payment/booking/inventory as needed, verify signature result, references, amount, currency, and legal state; apply the payment once, update all sale states, create ticket rows or ticket outbox work, and insert outbox events.

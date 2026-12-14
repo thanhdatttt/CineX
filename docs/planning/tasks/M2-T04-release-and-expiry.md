@@ -22,3 +22,5 @@
 - With `CINEX_ROOM_TEST_DATABASE_URL` and `CINEX_EXPIRY_TEST_REDIS_URL` set to the isolated services, `NODE_OPTIONS=--experimental-vm-modules npm run test:e2e --prefix apps/api -- --runInBand` passed (102/102 tests, including worker restart).
 - From `apps/api`, `node_modules/.bin/tsc --noEmit` and `node_modules/.bin/eslint src/expiry-worker.ts src/jobs src/reservations test/rooms-postgres.e2e-spec.ts` passed.
 - The OpenAPI YAML parsed with both new paths and resolved internal references. `docker compose -f infrastructure/docker/compose.yml --profile redis config --quiet` and `git diff --check` passed.
+
+**Follow-up (2026-12-14), approved.** A Redis-backed regression checks the diagnostic code in the failed job, the job ID and attempt number in worker logs, and the exclusion of sensitive driver messages. See the [worker operations guide](../../../README.md#docker-compose).

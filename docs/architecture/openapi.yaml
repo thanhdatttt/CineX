@@ -539,7 +539,11 @@ paths:
   /reservations:
     post:
       summary: Atomically hold seats for the authenticated customer
-      description: Replays the original result for the same customer, key and normalized request for seven days.
+      description: >-
+        For seven days the same customer, key and normalized request replay the original success,
+        404 RESOURCE_NOT_FOUND, 409 SHOWTIME_CLOSED or 409 SEAT_UNAVAILABLE.
+        After a transient failure the client can retry with the same key and payload.
+        Changing the payload of a recorded request returns 409 IDEMPOTENCY_KEY_REUSED.
       security: *bearer
       parameters:
         - name: Idempotency-Key

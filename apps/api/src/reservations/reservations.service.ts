@@ -29,6 +29,7 @@ export class ReservationsService {
       { principal: userId, operation: 'reservation.create', key },
       requestHash,
       (tx) => this.hold(tx, userId, showtimeId, seatIds),
+      { RESOURCE_NOT_FOUND: 404, SHOWTIME_CLOSED: 409, SEAT_UNAVAILABLE: 409 },
     );
   }
 

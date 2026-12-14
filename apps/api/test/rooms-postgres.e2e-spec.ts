@@ -1,3 +1,6 @@
+import { Logger } from '@nestjs/common';
+import { Queue, QueueEvents } from 'bullmq';
+import { startExpiryWorker } from '../src/jobs/reservation-expiry.worker';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { resolve } from 'node:path';
@@ -8,6 +11,7 @@ import { sign } from 'jsonwebtoken';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { AUTH_SETTINGS } from '../src/auth/auth.settings';
+import { ApiError } from '../src/common/api-error';
 import { runIdempotently } from '../src/common/idempotency';
 import { configureHttp } from '../src/common/configure-http';
 import { reservationHoldMinutes } from '../src/config';
@@ -885,6 +889,48 @@ suite('Room layouts against isolated PostgreSQL', () => {
       ).toBe(0);
     });
 
+    it('rolls back transient failures and allows the same key to succeed on retry', async () => {
+      const scope = {
+        principal: customerId,
+        operation: 'test.retry',
+        key: randomUUID(),
+      };
+      const where = { principal_operation_key: scope };
+      const before = await db.cinema.count();
+      const attempt = runIdempotently(db, scope, 'same', async (tx) => {
+        await tx.cinema.create({
+          data: { name: 'Rolled back', address: 'test', timezone: 'UTC' },
+        });
+        throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Try again.');
+      });
+      await expect(attempt).rejects.toMatchObject({
+        code: 'SERVICE_UNAVAILABLE',
+      });
+      expect(await db.cinema.count()).toBe(before);
+      expect(await db.idempotencyKey.findUnique({ where })).toBeNull();
+      const success = jest.fn(() => Promise.resolve({ id: randomUUID() }));
+      const result = await runIdempotently(db, scope, 'same', success);
+      expect(await runIdempotently(db, scope, 'same', success)).toEqual(result);
+      expect(success).toHaveBeenCalledTimes(1);
+      // A transient failure committed by an earlier version must also be recoverable.
+      await db.idempotencyKey.update({
+        where,
+        data: {
+          status: 'FAILED',
+          response: {
+            status: 503,
+            code: 'SERVICE_UNAVAILABLE',
+            message: 'Try again.',
+          },
+        },
+      });
+      await expect(
+        runIdempotently(db, scope, 'different', success),
+      ).rejects.toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+      await runIdempotently(db, scope, 'same', success);
+      expect(success).toHaveBeenCalledTimes(2);
+    });
+
     it('isolates identical keys by principal and operation', async () => {
       const other = await db.user.findFirstOrThrow({
         where: { role: UserRole.STAFF },
@@ -978,13 +1024,13 @@ suite('Room layouts against isolated PostgreSQL', () => {
       );
     });
 
-    it('grants exactly one hold to 100 concurrent customers requesting one seat', async () => {
+    it('grants exactly one hold to 1000 concurrent customers requesting one seat', async () => {
       const {
         showtime,
         seats: [target, spare],
       } = await reservationLayout();
       const customers = await Promise.all(
-        Array.from({ length: 100 }, () => createTestUser(UserRole.CUSTOMER)),
+        Array.from({ length: 1000 }, () => createTestUser(UserRole.CUSTOMER)),
       );
       const responses = await Promise.all(
         customers.map(({ token }) =>
@@ -992,9 +1038,9 @@ suite('Room layouts against isolated PostgreSQL', () => {
         ),
       );
       const winners = responses.filter(({ status }) => status === 201);
-      expect(winners).toHaveLength(1);
+      expect(winners.length).toBe(1);
       const conflicts = responses.filter(({ status }) => status === 409);
-      expect(conflicts).toHaveLength(99);
+      expect(conflicts.length).toBe(999);
       for (const conflict of conflicts) {
         expect(conflict.body).toMatchObject({
           error: { code: 'SEAT_UNAVAILABLE' },
@@ -1480,6 +1526,57 @@ suite('Room layouts against isolated PostgreSQL', () => {
       });
 
       const redisUrl = process.env.CINEX_EXPIRY_TEST_REDIS_URL;
+      (redisUrl ? it : it.skip)(
+        'records a safe scan failure code in Redis and logs its job and attempt',
+        async () => {
+          const target = new URL(redisUrl!);
+          if (
+            target.protocol !== 'redis:' ||
+            !['localhost', '127.0.0.1'].includes(target.hostname)
+          )
+            throw new Error('Use a disposable loopback Redis test instance.');
+          const connection = { url: redisUrl! };
+          const queue = new Queue('cinex-reservation-expiry', { connection });
+          const events = new QueueEvents(queue.name, { connection });
+          const secret = 'sensitive-test-marker';
+          const query = jest.spyOn(db, '$queryRaw').mockRejectedValue(
+            Object.assign(new Error(secret), {
+              code: 'P2010',
+              meta: { code: '40001', message: secret },
+            }),
+          );
+          const warn = jest
+            .spyOn(Logger.prototype, 'warn')
+            .mockImplementation(() => {});
+          let stop: (() => Promise<void>) | undefined;
+          try {
+            await events.waitUntilReady();
+            stop = await startExpiryWorker(db, redisUrl!);
+            const job = await queue.add('scan-due', {}, { attempts: 1 });
+            const reason = 'Reservation expiry scan failed (P2010/40001).';
+            await expect(job.waitUntilFinished(events, 10000)).rejects.toThrow(
+              reason,
+            );
+            const failed = await queue.getJob(job.id!);
+            expect(failed?.failedReason).toBe(reason);
+            expect((failed?.stacktrace ?? []).join(' ')).not.toContain(secret);
+            expect(warn).toHaveBeenCalledWith(
+              `${reason} Job ${job.id}, attempt 1.`,
+            );
+            expect(JSON.stringify(warn.mock.calls)).not.toContain(secret);
+          } finally {
+            try {
+              await stop?.();
+            } finally {
+              query.mockRestore();
+              warn.mockRestore();
+              await events.close();
+              await queue.close();
+            }
+          }
+        },
+        20000,
+      );
       (redisUrl ? it : it.skip)(
         'recovers overdue holds after a BullMQ worker process restart',
         async () => {

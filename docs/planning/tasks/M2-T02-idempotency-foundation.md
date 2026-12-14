@@ -21,3 +21,5 @@
 - `npm test --prefix apps/api -- --runInBand` — 47 unit tests. Configuration tests cover the default, the supported limits, exactly seven days and longer deadlines.
 - With `CINEX_ROOM_TEST_DATABASE_URL` explicitly set to the disposable database, `NODE_OPTIONS=--experimental-vm-modules npm run test:e2e --prefix apps/api -- --runInBand` — 96 tests. Independent principals and operations can use the same key. Concurrent identical reservation requests return the same stored response and create one reservation. Reordered seat IDs replay, changed payloads conflict, business errors replay after inventory changes, and expired keys allow a new operation. The persisted expiry was checked against PostgreSQL time plus seven days.
 - API TypeScript (`tsc --noEmit`), ESLint on the affected TypeScript files, and `git diff --check` passed.
+
+**Follow-up (2026-12-14), approved.** Each operation specifies the status and code pairs it can replay. The regression test checks rollback after a 503, successful same-key retry, and recovery of a legacy transient failure record. See the [reservation creation contract](../../architecture/api-design.md#reservation-creation).

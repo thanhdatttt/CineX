@@ -22,9 +22,11 @@ Tasks: [M1-T01](tasks/M1-T01-domain-schema.md), [M1-T02](tasks/M1-T02-auth-and-a
 
 Tasks: [M2-T01](tasks/M2-T01-reservation-state-and-data.md), [M2-T02](tasks/M2-T02-idempotency-foundation.md), [M2-T03](tasks/M2-T03-atomic-seat-reservation.md), [M2-T04](tasks/M2-T04-release-and-expiry.md), [M2-T05](tasks/M2-T05-reservation-correctness-evidence.md).
 
-**Exit:** reservation is all-or-nothing, owner-scoped, retry-safe, recoverable after restart, and proven against PostgreSQL contention (including 100 contenders for one seat).
+**Exit:** reservation is all-or-nothing, owner-scoped, retry-safe, recoverable after restart, and proven against PostgreSQL contention (including 1,000 contenders for one seat).
 
 **Acceptance (2026-12-13).** The project owner approved M2-T01 through M2-T05. PostgreSQL integration tests demonstrated atomic multi-seat holds, retry-safe creation, owner-scoped release and protection of payment-pending inventory. The BullMQ worker recovered due holds after restart. In the [100-customer contention test](tasks/M2-T05-reservation-correctness-evidence.md), one request acquired the seat and the other 99 received `409 SEAT_UNAVAILABLE`.
+
+**Follow-up (2026-12-14), approved.** The expanded single-seat test produced one successful hold and 999 seat conflicts with Redis running and again with Redis stopped. See the [M2-T05 verification record](tasks/M2-T05-reservation-correctness-evidence.md).
 
 ## M3 — Booking and payment
 

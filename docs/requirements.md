@@ -687,7 +687,9 @@ Contract:
 2.  Key scope must be documented (recommended: authenticated principal +
     operation).
 3.  Persist a request fingerprint/hash with the key.
-4.  Same key + same payload returns the original logical result.
+4.  Same key + same payload replays a recorded success or a documented
+    deterministic business error. A transient failure rolls back the
+    attempt so the same key and payload can be retried.
 5.  Same key + different payload returns a conflict (`409`) and does not
     execute.
 6.  Concurrent requests with the same key must converge to one
@@ -1070,6 +1072,9 @@ Implement structured logs and useful metrics. At minimum, log/measure:
 
 Never log secrets or raw sensitive payment data.
 
+Expiry scan failures retain a sanitized diagnostic code in BullMQ.
+Worker logs include the code, job ID, and attempt number.
+
 Provide: - Health endpoint for application liveness. - Readiness check
 for required dependencies. - Database and Redis connectivity visibility
 without exposing credentials. - Clear startup errors for missing
@@ -1100,7 +1105,7 @@ Required scenarios:
 
 1.  One available seat, two concurrent reservation requests: exactly one
     succeeds.
-2.  One available seat, 100 concurrent requests: exactly one active
+2.  One available seat, 1,000 concurrent requests: exactly one active
     owner succeeds.
 3.  Multi-seat reservation where one seat is unavailable: no partial
     hold remains.
@@ -1256,7 +1261,7 @@ can browse showtimes and inspect seat maps.
 -   Reservation ownership and release.
 
 **Exit criteria:** All reservation invariants and concurrency
-integration tests pass, including 100 concurrent attempts for one seat.
+integration tests pass, including 1,000 concurrent attempts for one seat.
 
 ### Phase 3 --- Booking, voucher, and payment
 
