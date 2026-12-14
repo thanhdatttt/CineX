@@ -1,6 +1,7 @@
 import { PrismaService } from '../database/prisma.service';
 import { Prisma } from '../generated/prisma/client';
 import { InventoryStatus, ReservationStatus } from '../generated/prisma/enums';
+import { restoreVoucherUses } from '../vouchers/voucher-redemption';
 
 export async function expireDueBatch(db: PrismaService) {
   const candidates = await db.$queryRaw<{ id: string; showtime_id: string }[]>`
@@ -41,17 +42,19 @@ export async function expireActiveReservations(
     data: { status: ReservationStatus.EXPIRED },
     select: { id: true },
   });
-  await freeOwnedSeats(
+  await releaseHeldResources(
     tx,
     showtimeId,
     expired.map(({ id }) => id),
+    now,
   );
 }
 
-export async function freeOwnedSeats(
+export async function releaseHeldResources(
   tx: Prisma.TransactionClient,
   showtimeId: string,
   ids: string[],
+  now: Date,
 ) {
   if (!ids.length) return;
   await tx.showtimeSeat.updateMany({
@@ -67,4 +70,5 @@ export async function freeOwnedSeats(
       version: { increment: 1 },
     },
   });
+  await restoreVoucherUses(tx, ids, now);
 }

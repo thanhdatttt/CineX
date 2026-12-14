@@ -30,11 +30,11 @@ export class BookingsController {
 
   @Post()
   @AcceptRequestInput('body')
-  create(@Req() request: Request, @Body() { reservationId }: CreateBookingDto) {
+  create(@Req() request: Request, @Body() input: CreateBookingDto) {
     return this.bookings.create(
       request.user!.id,
       readIdempotencyKey(request),
-      reservationId,
+      input,
     );
   }
 

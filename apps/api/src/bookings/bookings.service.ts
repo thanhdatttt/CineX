@@ -10,6 +10,12 @@ import {
   ReservationStatus,
   ShowtimeStatus,
 } from '../generated/prisma/enums';
+import {
+  lockVoucherByCode,
+  redeemVoucher,
+} from '../vouchers/voucher-redemption';
+import { normalizeVoucherCode } from '../vouchers/voucher-code';
+import type { CreateBookingDto } from './create-booking.dto';
 
 const summaryFields = {
   id: true,
@@ -23,6 +29,7 @@ const summaryFields = {
 
 const detailFields = {
   ...summaryFields,
+  voucherRedemption: { select: { amountMinor: true, ruleSnapshot: true } },
   items: {
     orderBy: { showtimeSeatId: 'asc' },
     select: {
@@ -43,15 +50,20 @@ type BookingDetail = Prisma.BookingGetPayload<{ select: typeof detailFields }>;
 export class BookingsService {
   constructor(private readonly db: PrismaService) {}
 
-  create(userId: string, key: string, reservationId: string) {
+  async create(userId: string, key: string, input: CreateBookingDto) {
+    const { reservationId } = input;
+    const voucherCode =
+      input.voucherCode === undefined
+        ? undefined
+        : await normalizeVoucherCode(this.db, input.voucherCode);
     const requestHash = createHash('sha256')
-      .update(JSON.stringify({ reservationId }))
+      .update(JSON.stringify({ reservationId, voucherCode }))
       .digest('hex');
     return runIdempotently(
       this.db,
       { principal: userId, operation: 'booking.create', key },
       requestHash,
-      (tx) => this.createFromHold(tx, userId, reservationId),
+      (tx) => this.createFromHold(tx, userId, reservationId, voucherCode),
       {
         RESOURCE_NOT_FOUND: 404,
         RESERVATION_EXPIRED: 409,
@@ -59,6 +71,10 @@ export class BookingsService {
         SHOWTIME_CLOSED: 409,
         SEAT_UNAVAILABLE: 409,
         BOOKING_ALREADY_EXISTS: 409,
+        VOUCHER_NOT_FOUND: 404,
+        VOUCHER_INACTIVE: 409,
+        VOUCHER_MINIMUM_SPEND: 409,
+        VOUCHER_EXHAUSTED: 409,
       },
     );
   }
@@ -98,6 +114,7 @@ export class BookingsService {
     tx: Prisma.TransactionClient,
     userId: string,
     reservationId: string,
+    voucherCode: string | undefined,
   ) {
     // Reservation creation, release, expiry and showtime updates use this lock.
     const [locked] = await tx.$queryRaw<{ id: string }[]>`
@@ -137,6 +154,10 @@ export class BookingsService {
       where: { reservationId },
       select: { id: true },
     });
+    // The showtime lock comes first. Read the database clock after both locks.
+    const voucher = voucherCode
+      ? await lockVoucherByCode(tx, voucherCode)
+      : null;
     const [clock] = await tx.$queryRaw<{ now: Date }[]>`
       SELECT clock_timestamp() AS now
     `;
@@ -184,12 +205,18 @@ export class BookingsService {
     if (hold.items.some(({ currency }) => currency !== 'VND'))
       throw new Error('Unsupported reservation currency.');
 
+    const subtotalMinor = subtotal(hold.items);
+    const redemption = voucherCode
+      ? await redeemVoucher(tx, voucher, userId, subtotalMinor, clock.now)
+      : undefined;
+
     const booking = await tx.booking.create({
       data: {
         userId,
         reservationId,
         showtimeId: hold.showtimeId,
-        totalMinor: BigInt(subtotal(hold.items)),
+        totalMinor: subtotalMinor - (redemption?.amountMinor ?? 0n),
+        ...(redemption && { voucherRedemption: { create: redemption } }),
         currency: 'VND',
         items: {
           createMany: {
@@ -210,7 +237,10 @@ export class BookingsService {
 }
 
 function subtotal(items: { priceMinor: number }[]) {
-  return items.reduce((total, { priceMinor }) => total + priceMinor, 0);
+  return items.reduce(
+    (total, { priceMinor }) => total + BigInt(priceMinor),
+    0n,
+  );
 }
 
 function bookingSummary({
@@ -227,11 +257,21 @@ function bookingSummary({
   };
 }
 
-function bookingDetail({ items, ...row }: BookingDetail) {
+function bookingDetail({ items, voucherRedemption, ...row }: BookingDetail) {
   const summary = bookingSummary(row);
+  const discountMinor = voucherRedemption
+    ? Number(voucherRedemption.amountMinor)
+    : undefined;
   return {
     ...summary,
-    price: { ...summary.price, subtotalMinor: subtotal(items) },
+    price: {
+      ...summary.price,
+      subtotalMinor: Number(subtotal(items)),
+      ...(discountMinor !== undefined && { discountMinor }),
+    },
+    ...(voucherRedemption && {
+      voucher: { rule: voucherRedemption.ruleSnapshot },
+    }),
     items: items.map(({ showtimeSeat, ...item }) => ({
       ...item,
       seatId: showtimeSeat.seatId,

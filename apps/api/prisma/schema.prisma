@@ -320,7 +320,9 @@ model VoucherRedemption {
   voucherId   String   @map("voucher_id") @db.Uuid
   bookingId   String   @map("booking_id") @db.Uuid
   userId      String   @map("user_id") @db.Uuid
-  amountMinor Int      @map("amount_minor")
+  amountMinor BigInt   @map("amount_minor")
+  ruleSnapshot Json?   @map("rule_snapshot")
+  releasedAt  DateTime? @map("released_at") @db.Timestamptz(3)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   voucher     Voucher  @relation(fields: [voucherId], references: [id], onDelete: Restrict)
   booking     Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)

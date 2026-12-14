@@ -2030,6 +2030,540 @@ suite('Room layouts against isolated PostgreSQL', () => {
       });
     });
 
+    describe('transactional voucher redemption', () => {
+      function definition() {
+        return {
+          code: `V-${randomUUID()}`.toUpperCase(),
+          discountType: 'FIXED_AMOUNT' as const,
+          discountValue: 20_000,
+          startsAt: new Date(Date.now() - 3_600_000).toISOString(),
+          endsAt: new Date(Date.now() + 3_600_000).toISOString(),
+          usageLimit: 1,
+        };
+      }
+
+      async function bookableHold(token = customerToken, large = false) {
+        const { showtime, seats } = await reservationLayout();
+        if (large) {
+          await db.showtimeSeat.updateMany({
+            where: { showtimeId: showtime.id },
+            data: { priceMinor: 2_147_483_647 },
+          });
+        }
+        const response = await reserve(
+          showtime.id,
+          seats.map(({ seatId }) => seatId),
+          randomUUID(),
+          token,
+        ).expect(201);
+        const { id } = (response.body as { data: { id: string } }).data;
+        return { id, showtime, seats };
+      }
+
+      function applyVoucher(
+        reservationId: string,
+        voucherCode: string,
+        key = randomUUID() as string,
+        token = customerToken,
+      ) {
+        return request(app.getHttpServer())
+          .post('/bookings')
+          .set('Authorization', token)
+          .set('Idempotency-Key', key)
+          .send({ reservationId, voucherCode });
+      }
+
+      it('limits management to admins and validates edits and normalized code uniqueness', async () => {
+        const server = request(app.getHttpServer());
+        const url = '/admin/vouchers';
+        const input = {
+          ...definition(),
+          code: `ƯU ĐÃI ${randomUUID()}`.toUpperCase(),
+        };
+        await server.post(url).send(input).expect(401);
+        for (const token of [customerToken, staffToken]) {
+          await server
+            .post(url)
+            .set('Authorization', token)
+            .send(input)
+            .expect(403);
+          await server.get(url).set('Authorization', token).expect(403);
+          await server
+            .get(`${url}/${randomUUID()}`)
+            .set('Authorization', token)
+            .expect(403);
+          await server
+            .patch(`${url}/${randomUUID()}`)
+            .set('Authorization', token)
+            .send({ isActive: false })
+            .expect(403);
+        }
+        const create = () => server.post(url).set('Authorization', adminToken);
+        const created = await create()
+          .send({ ...input, code: ` ${input.code.toLowerCase()} ` })
+          .expect(201);
+        expect(created.body).toMatchObject({
+          data: { code: input.code, usageCount: 0, isActive: true },
+        });
+        const path = `${url}/${(created.body as { data: { id: string } }).data.id}`;
+        const patch = () => server.patch(path).set('Authorization', adminToken);
+        const duplicate = await create().send(input).expect(409);
+        expect(duplicate.body).toMatchObject({
+          error: { code: 'VOUCHER_CODE_EXISTS' },
+        });
+        await create()
+          .send({ ...input, code: '   ' })
+          .expect(400);
+        await create()
+          .send({ ...input, usageCount: 123 })
+          .expect(400);
+        await create()
+          .send({ ...input, startsAt: '2026-12-14T00:00:00' })
+          .expect(400);
+        const badWindow = await patch()
+          .send({ endsAt: input.startsAt })
+          .expect(400);
+        expect(badWindow.body).toMatchObject({
+          error: { code: 'INVALID_VOUCHER_WINDOW' },
+        });
+        const badPercentage = await patch()
+          .send({ discountType: 'PERCENTAGE', discountValue: 101 })
+          .expect(400);
+        expect(badPercentage.body).toMatchObject({
+          error: { code: 'INVALID_VOUCHER_DISCOUNT' },
+        });
+        await patch()
+          .send({ isActive: false, usageLimit: null, maxDiscountMinor: null })
+          .expect(200);
+        const detail = await server
+          .get(path)
+          .set('Authorization', adminToken)
+          .expect(200);
+        expect(detail.body).toMatchObject({
+          data: { code: input.code, isActive: false, usageLimit: null },
+        });
+        const list = await server
+          .get(`${url}?limit=1`)
+          .set('Authorization', adminToken)
+          .expect(200);
+        expect(list.body).toMatchObject({
+          data: [{ code: input.code }],
+          meta: { page: 1, limit: 1 },
+        });
+      });
+
+      it('computes capped percentage pricing and snapshots the rule despite edits, while replaying a normalized code', async () => {
+        const hold = await bookableHold();
+        const voucher = await db.voucher.create({
+          data: {
+            ...definition(),
+            discountType: 'PERCENTAGE',
+            discountValue: 15,
+            maxDiscountMinor: 10_000,
+            minimumSpendMinor: 130_000,
+          },
+        });
+        const server = request(app.getHttpServer());
+        const key = randomUUID();
+        await server
+          .post('/bookings')
+          .set('Authorization', customerToken)
+          .set('Idempotency-Key', key)
+          .send({
+            reservationId: hold.id,
+            voucherCode: voucher.code,
+            discountMinor: 1,
+          })
+          .expect(400);
+        const created = await applyVoucher(
+          hold.id,
+          ` ${voucher.code.toLowerCase()} `,
+          key,
+        ).expect(201);
+        expect(created.body).toMatchObject({
+          data: {
+            price: {
+              subtotalMinor: 130_000,
+              discountMinor: 10_000,
+              totalMinor: 120_000,
+              currency: 'VND',
+            },
+            voucher: {
+              rule: {
+                code: voucher.code,
+                discountType: 'PERCENTAGE',
+                discountValue: 15,
+                maxDiscountMinor: 10_000,
+                minimumSpendMinor: 130_000,
+              },
+            },
+          },
+        });
+        const id = (created.body as { data: { id: string } }).data.id;
+        const changed = await server
+          .patch(`/admin/vouchers/${voucher.id}`)
+          .set('Authorization', adminToken)
+          .send({
+            code: definition().code,
+            maxDiscountMinor: 1,
+            isActive: false,
+          })
+          .expect(200);
+        expect(changed.body).toMatchObject({ data: { usageCount: 1 } });
+        const detail = await server
+          .get(`/bookings/${id}`)
+          .set('Authorization', customerToken)
+          .expect(200);
+        expect(detail.body).toEqual(created.body);
+        const replay = await applyVoucher(hold.id, voucher.code, key).expect(
+          201,
+        );
+        expect(replay.body).toEqual(created.body);
+        const conflict = await applyVoucher(
+          hold.id,
+          definition().code,
+          key,
+        ).expect(409);
+        expect(conflict.body).toMatchObject({
+          error: { code: 'IDEMPOTENCY_KEY_REUSED' },
+        });
+        expect(
+          await db.voucherRedemption.count({
+            where: { voucherId: voucher.id },
+          }),
+        ).toBe(1);
+      });
+
+      it('rounds percentage discounts down in VND and supports exact totals of zero and large discounts', async () => {
+        const rounded = await db.voucher.create({
+          data: {
+            ...definition(),
+            discountType: 'PERCENTAGE',
+            discountValue: 25,
+          },
+        });
+        const layout = await reservationLayout();
+        await db.showtimeSeat.update({
+          where: { id: layout.seats[0].id },
+          data: { priceMinor: 101 },
+        });
+        const hold = await reserve(layout.showtime.id, [
+          layout.seats[0].seatId,
+        ]).expect(201);
+        const result = await applyVoucher(
+          (hold.body as { data: { id: string } }).data.id,
+          rounded.code,
+        ).expect(201);
+        expect(result.body).toMatchObject({
+          data: {
+            price: { subtotalMinor: 101, discountMinor: 25, totalMinor: 76 },
+          },
+        });
+
+        const zero = await db.voucher.create({
+          data: {
+            ...definition(),
+            discountType: 'PERCENTAGE',
+            discountValue: 100,
+          },
+        });
+        const large = await bookableHold(customerToken, true);
+        const free = await applyVoucher(large.id, zero.code).expect(201);
+        expect(free.body).toMatchObject({
+          data: {
+            status: 'PENDING_PAYMENT',
+            price: {
+              subtotalMinor: 4_294_967_294,
+              discountMinor: 4_294_967_294,
+              totalMinor: 0,
+            },
+          },
+        });
+        expect(
+          await db.voucherRedemption.findFirst({
+            where: { voucherId: zero.id },
+          }),
+        ).toMatchObject({ amountMinor: 4_294_967_294n });
+
+        const cappedFixed = await db.voucher.create({
+          data: {
+            ...definition(),
+            discountValue: 200_000,
+            maxDiscountMinor: 50_000,
+          },
+        });
+        const cappedHold = await bookableHold();
+        const capped = await applyVoucher(
+          cappedHold.id,
+          cappedFixed.code,
+        ).expect(201);
+        expect(capped.body).toMatchObject({
+          data: { price: { discountMinor: 50_000, totalMinor: 80_000 } },
+        });
+        const oversized = await db.voucher.create({
+          data: { ...definition(), discountValue: 200_000 },
+        });
+        const fixedHold = await bookableHold();
+        const fixed = await applyVoucher(fixedHold.id, oversized.code).expect(
+          201,
+        );
+        expect(fixed.body).toMatchObject({
+          data: { price: { discountMinor: 130_000, totalMinor: 0 } },
+        });
+      });
+
+      it('documents distinct invalid voucher outcomes and leaves the hold and quota unchanged', async () => {
+        const hold = await bookableHold();
+        const input = definition();
+        const inactive = await db.voucher.create({
+          data: { ...input, isActive: false },
+        });
+        const future = await db.voucher.create({
+          data: {
+            ...definition(),
+            startsAt: new Date(Date.now() + 60_000),
+            endsAt: new Date(Date.now() + 120_000),
+          },
+        });
+        const expired = await db.voucher.create({
+          data: {
+            ...definition(),
+            startsAt: new Date(Date.now() - 120_000),
+            endsAt: new Date(Date.now() - 60_000),
+          },
+        });
+        const minimum = await db.voucher.create({
+          data: { ...definition(), minimumSpendMinor: 130_001 },
+        });
+        const missing = await applyVoucher(hold.id, definition().code).expect(
+          404,
+        );
+        expect(missing.body).toMatchObject({
+          error: { code: 'VOUCHER_NOT_FOUND' },
+        });
+        for (const voucher of [inactive, future, expired, minimum]) {
+          const result = await applyVoucher(hold.id, voucher.code).expect(409);
+          expect(result.body).toMatchObject({
+            error: {
+              code:
+                voucher === minimum
+                  ? 'VOUCHER_MINIMUM_SPEND'
+                  : 'VOUCHER_INACTIVE',
+            },
+          });
+          expect(
+            await db.voucher.findUnique({ where: { id: voucher.id } }),
+          ).toMatchObject({ usageCount: 0 });
+        }
+        expect(
+          await db.booking.count({ where: { reservationId: hold.id } }),
+        ).toBe(0);
+        expect(
+          await db.showtimeSeat.count({
+            where: { reservationId: hold.id, status: 'HELD' },
+          }),
+        ).toBe(2);
+      });
+
+      it('allows exactly one final use across different showtimes and customers', async () => {
+        const other = await createTestUser(UserRole.CUSTOMER);
+        const [first, second, voucher] = await Promise.all([
+          bookableHold(),
+          bookableHold(other.token),
+          db.voucher.create({ data: definition() }),
+        ]);
+        const results = await Promise.all([
+          applyVoucher(first.id, voucher.code),
+          applyVoucher(second.id, voucher.code, randomUUID(), other.token),
+        ]);
+        expect(results.map(({ status }) => status).sort()).toEqual([201, 409]);
+        const loser = results.find(({ status }) => status === 409);
+        expect(loser?.body).toMatchObject({
+          error: { code: 'VOUCHER_EXHAUSTED' },
+        });
+        expect(
+          await db.voucher.findUnique({ where: { id: voucher.id } }),
+        ).toMatchObject({ usageCount: 1 });
+        expect(
+          await db.voucherRedemption.count({
+            where: { voucherId: voucher.id },
+          }),
+        ).toBe(1);
+        expect(
+          await db.booking.count({
+            where: { reservationId: { in: [first.id, second.id] } },
+          }),
+        ).toBe(1);
+      });
+
+      it('checks hold expiry after waiting for the voucher lock', async () => {
+        const hold = await bookableHold();
+        const voucher = await db.voucher.create({ data: definition() });
+        const locked = deferred();
+        const unlock = deferred();
+        const blocker = db.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM vouchers WHERE id = ${voucher.id}::uuid FOR UPDATE`;
+          locked.resolve();
+          await unlock.promise;
+        });
+        let pending: Promise<request.Response> | undefined;
+        try {
+          await Promise.race([locked.promise, blocker]);
+          await db.$executeRaw`
+            UPDATE reservations SET expires_at = clock_timestamp() + interval '1 second'
+            WHERE id = ${hold.id}::uuid
+          `;
+          pending = applyVoucher(hold.id, voucher.code).then(
+            (response) => response,
+          );
+          for (let attempt = 0; ; attempt++) {
+            const [row] = await db.$queryRaw<{ waiting: boolean }[]>`
+              SELECT EXISTS (
+                SELECT 1 FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                  AND query LIKE '%SELECT id FROM vouchers WHERE code =%'
+              ) AS waiting
+            `;
+            if (row.waiting) break;
+            if (attempt === 75)
+              throw new Error('Booking did not wait for the voucher lock.');
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          await db.$queryRaw`
+            SELECT pg_sleep(greatest(extract(epoch FROM (expires_at - clock_timestamp())), 0))::text
+            FROM reservations WHERE id = ${hold.id}::uuid
+          `;
+        } finally {
+          unlock.resolve();
+          await blocker;
+        }
+        expect(await pending).toMatchObject({
+          status: 409,
+          body: { error: { code: 'RESERVATION_EXPIRED' } },
+        });
+        expect(
+          await db.booking.count({ where: { reservationId: hold.id } }),
+        ).toBe(0);
+        expect(
+          await db.voucher.findUnique({ where: { id: voucher.id } }),
+        ).toMatchObject({ usageCount: 0 });
+      });
+
+      it('returns the quota only once on release and preserves the historical booking discount', async () => {
+        const voucher = await db.voucher.create({
+          data: { ...definition(), usageLimit: 2 },
+        });
+        const [first, second, replacement] = await Promise.all([
+          bookableHold(),
+          bookableHold(),
+          bookableHold(),
+        ]);
+        const oldBooking = await applyVoucher(first.id, voucher.code).expect(
+          201,
+        );
+        await applyVoucher(second.id, voucher.code).expect(201);
+        const server = request(app.getHttpServer());
+        const quotaEdit = await server
+          .patch(`/admin/vouchers/${voucher.id}`)
+          .set('Authorization', adminToken)
+          .send({ usageLimit: 1 })
+          .expect(409);
+        expect(quotaEdit.body).toMatchObject({
+          error: { code: 'VOUCHER_LIMIT_BELOW_USAGE' },
+        });
+        const release = () =>
+          server
+            .post(`/reservations/${first.id}/release`)
+            .set('Authorization', customerToken);
+        await Promise.all([release().expect(200), release().expect(200)]);
+        expect(
+          await db.voucher.findUnique({ where: { id: voucher.id } }),
+        ).toMatchObject({ usageCount: 1 });
+        expect(
+          await db.voucherRedemption.count({
+            where: { voucherId: voucher.id, releasedAt: { not: null } },
+          }),
+        ).toBe(1);
+        await applyVoucher(replacement.id, voucher.code).expect(201);
+        const { id } = (oldBooking.body as { data: { id: string } }).data;
+        const detail = await server
+          .get(`/bookings/${id}`)
+          .set('Authorization', customerToken)
+          .expect(200);
+        expect(detail.body).toEqual(oldBooking.body);
+        await release().expect(200);
+        expect(
+          await db.voucher.findUnique({ where: { id: voucher.id } }),
+        ).toMatchObject({ usageCount: 2 });
+      });
+
+      it('restores overdue active holds during worker scans without restoring payment-pending uses', async () => {
+        const voucher = await db.voucher.create({
+          data: { ...definition(), usageLimit: 2 },
+        });
+        const [due, protectedHold] = await Promise.all([
+          bookableHold(),
+          bookableHold(),
+        ]);
+        await applyVoucher(due.id, voucher.code).expect(201);
+        await applyVoucher(protectedHold.id, voucher.code).expect(201);
+        await db.reservation.update({
+          where: { id: protectedHold.id },
+          data: { status: 'PAYMENT_PENDING' },
+        });
+        await db.reservation.updateMany({
+          where: { id: { in: [due.id, protectedHold.id] } },
+          data: { expiresAt: new Date(0) },
+        });
+        await Promise.all([expireDueBatch(db), expireDueBatch(db)]);
+        const redemptions = await db.voucherRedemption.findMany({
+          where: { voucherId: voucher.id },
+          select: {
+            booking: { select: { reservationId: true } },
+            releasedAt: true,
+          },
+        });
+        expect(redemptions).toHaveLength(2);
+        expect(
+          redemptions.find(({ booking }) => booking.reservationId === due.id)
+            ?.releasedAt,
+        ).toBeInstanceOf(Date);
+        expect(
+          redemptions.find(
+            ({ booking }) => booking.reservationId === protectedHold.id,
+          )?.releasedAt,
+        ).toBeNull();
+        expect(
+          await db.voucher.findUnique({ where: { id: voucher.id } }),
+        ).toMatchObject({ usageCount: 1 });
+      });
+
+      it('restores quota when a reservation request reclaims expired inventory', async () => {
+        const voucher = await db.voucher.create({ data: definition() });
+        const hold = await bookableHold();
+        await applyVoucher(hold.id, voucher.code).expect(201);
+        await db.reservation.update({
+          where: { id: hold.id },
+          data: { expiresAt: new Date(0) },
+        });
+        const replacement = await reserve(hold.showtime.id, [
+          hold.seats[0].seatId,
+        ]).expect(201);
+        expect(
+          await db.voucher.findUnique({ where: { id: voucher.id } }),
+        ).toMatchObject({ usageCount: 0 });
+        await applyVoucher(
+          (replacement.body as { data: { id: string } }).data.id,
+          voucher.code,
+        ).expect(201);
+        expect(
+          await db.voucherRedemption.count({
+            where: { voucherId: voucher.id, releasedAt: null },
+          }),
+        ).toBe(1);
+      });
+    });
+
     function reserve(
       showtimeId: string,
       seatIds: string[],

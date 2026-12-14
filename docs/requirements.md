@@ -640,6 +640,15 @@ expired, released, or another user's reservation. - Repeated booking
 submission with the same idempotency key returns the original logical
 result.
 
+For the initial voucher release, one code applies per booking and can be used
+by any customer for any showtime, subject to its active window, minimum
+subtotal, and global usage limit. Trim surrounding whitespace and compare
+codes case-insensitively. Percentage discounts use the seat subtotal and
+round down to whole VND. The configured cap applies to either discount type,
+and the resulting total may be zero. Consume one use on booking creation.
+Restore the use exactly once when a hold is released or expires before
+payment starts. Keep the original discount and rule snapshot for history.
+
 ### 6.8 Payment and Mock Payment Gateway
 
 Create an internal mock gateway/service capable of simulating:
