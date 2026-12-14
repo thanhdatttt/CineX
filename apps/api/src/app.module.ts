@@ -15,6 +15,7 @@ import { CinemasModule } from './cinemas/cinemas.module';
 import { RoomsModule } from './rooms/rooms.module';
 import { ShowtimesModule } from './showtimes/showtimes.module';
 import { ReservationsModule } from './reservations/reservations.module';
+import { BookingsModule } from './bookings/bookings.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { ReservationsModule } from './reservations/reservations.module';
     RoomsModule,
     ShowtimesModule,
     ReservationsModule,
+    BookingsModule,
   ],
   controllers: [AppController],
   providers: [

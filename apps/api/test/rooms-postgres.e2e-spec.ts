@@ -1641,6 +1641,395 @@ suite('Room layouts against isolated PostgreSQL', () => {
       );
     });
 
+    describe('booking creation and price snapshots', () => {
+      async function holdSeats(maxPrices = false) {
+        const { showtime, seats } = await reservationLayout();
+        if (maxPrices) {
+          await db.showtimeSeat.updateMany({
+            where: { showtimeId: showtime.id },
+            data: { priceMinor: 2_147_483_647 },
+          });
+        }
+        const response = await reserve(
+          showtime.id,
+          seats.map(({ seatId }) => seatId),
+        ).expect(201);
+        const { id } = (response.body as { data: { id: string } }).data;
+        return { reservationId: id, showtime, seats };
+      }
+
+      function createBooking(
+        reservationId: string,
+        key = randomUUID() as string,
+        token = customerToken,
+      ) {
+        return request(app.getHttpServer())
+          .post('/bookings')
+          .set('Authorization', token)
+          .set('Idempotency-Key', key)
+          .send({ reservationId });
+      }
+
+      it('validates booking access, price fields, UUIDs, idempotency headers and pagination', async () => {
+        const server = request(app.getHttpServer());
+        const { reservationId } = await holdSeats();
+        const body = { reservationId };
+        await server.post('/bookings').send(body).expect(401);
+        await server.get('/bookings').expect(401);
+        await server.get(`/bookings/${reservationId}`).expect(401);
+        for (const token of [staffToken, adminToken]) {
+          await createBooking(reservationId, randomUUID(), token).expect(403);
+          await server.get('/bookings').set('Authorization', token).expect(403);
+          await server
+            .get(`/bookings/${reservationId}`)
+            .set('Authorization', token)
+            .expect(403);
+        }
+
+        const post = () =>
+          server.post('/bookings').set('Authorization', customerToken);
+        await post().send(body).expect(400);
+        await post()
+          .set('Idempotency-Key', ['one', 'two'] as unknown as string)
+          .send(body)
+          .expect(400);
+        await createBooking(reservationId, 'invalid,key').expect(400);
+        await createBooking('invalid').expect(400);
+        const key = randomUUID();
+        const manipulated = await post()
+          .set('Idempotency-Key', key)
+          .send({ ...body, totalMinor: 1, discountMinor: 129_999 })
+          .expect(400);
+        expect(manipulated.body).toMatchObject({
+          error: { code: 'VALIDATION_ERROR' },
+        });
+        expect(await db.booking.count({ where: { reservationId } })).toBe(0);
+        expect(
+          await db.idempotencyKey.count({
+            where: { key, operation: 'booking.create' },
+          }),
+        ).toBe(0);
+        await createBooking(reservationId.toUpperCase(), key).expect(201);
+        for (const path of [
+          '/bookings/invalid',
+          '/bookings?limit=0',
+          '/bookings?page=1&page=2',
+          '/bookings?userId=other',
+        ]) {
+          await server
+            .get(path)
+            .set('Authorization', customerToken)
+            .expect(400);
+        }
+      });
+
+      it('uses reservation snapshots and keeps booking history and detail owner-scoped', async () => {
+        const { reservationId, showtime, seats } = await holdSeats();
+        const other = await createTestUser(UserRole.CUSTOMER);
+        const server = request(app.getHttpServer());
+        await db.showtimeSeat.updateMany({
+          where: { showtimeId: showtime.id },
+          data: { priceMinor: 1 },
+        });
+        const response = await createBooking(reservationId).expect(201);
+        const body = response.body as {
+          data: { id: string; items: unknown[] };
+        };
+        expect(body).toMatchObject({
+          data: {
+            reservationId,
+            showtimeId: showtime.id,
+            status: 'PENDING_PAYMENT',
+            price: {
+              subtotalMinor: 130_000,
+              totalMinor: 130_000,
+              currency: 'VND',
+            },
+            payment: null,
+          },
+        });
+        expect(body.data.items).toHaveLength(2);
+        for (const { seatId, priceMinor } of seats) {
+          expect(body.data.items).toContainEqual(
+            expect.objectContaining({ seatId, priceMinor, currency: 'VND' }),
+          );
+        }
+        expect(
+          await db.reservation.findUnique({ where: { id: reservationId } }),
+        ).toMatchObject({ status: 'ACTIVE' });
+        expect(
+          await db.showtimeSeat.count({
+            where: {
+              showtimeId: showtime.id,
+              reservationId,
+              status: 'HELD',
+              bookingId: null,
+            },
+          }),
+        ).toBe(2);
+
+        await db.showtimeSeat.updateMany({
+          where: { showtimeId: showtime.id },
+          data: { priceMinor: 999_000 },
+        });
+        await db.reservationItem.updateMany({
+          where: { reservationId },
+          data: { priceMinor: 222_000 },
+        });
+        const detailPath = `/bookings/${body.data.id}`;
+        const detail = await server
+          .get(detailPath)
+          .set('Authorization', customerToken)
+          .expect(200);
+        expect(detail.body).toEqual(body);
+        for (const path of [detailPath, `/bookings/${randomUUID()}`]) {
+          const hidden = await server
+            .get(path)
+            .set('Authorization', other.token)
+            .expect(404);
+          expect(hidden.body).toMatchObject({
+            error: {
+              code: 'RESOURCE_NOT_FOUND',
+              message: 'Booking not found.',
+            },
+          });
+        }
+
+        const newest = await holdSeats();
+        const latest = await createBooking(newest.reservationId).expect(201);
+        const history = await server
+          .get('/bookings?limit=1')
+          .set('Authorization', customerToken)
+          .expect(200);
+        expect(history.body).toMatchObject({
+          data: [{ reservationId: newest.reservationId }],
+          meta: { page: 1, limit: 1 },
+        });
+        const older = await server
+          .get('/bookings?page=2&limit=1')
+          .set('Authorization', customerToken)
+          .expect(200);
+        expect(older.body).toMatchObject({
+          data: [
+            {
+              id: body.data.id,
+              price: { totalMinor: 130_000, currency: 'VND' },
+            },
+          ],
+        });
+        expect((history.body as { data: unknown[] }).data).toHaveLength(1);
+        expect(latest.body).toMatchObject({
+          data: { reservationId: newest.reservationId },
+        });
+        const otherHistory = await server
+          .get('/bookings')
+          .set('Authorization', other.token)
+          .expect(200);
+        expect(otherHistory.body).toEqual({
+          data: [],
+          meta: { page: 1, limit: 20, total: 0, totalPages: 0 },
+        });
+      });
+
+      it('stores and returns exact totals above the seat price INTEGER limit', async () => {
+        const { reservationId } = await holdSeats(true);
+        const response = await createBooking(reservationId).expect(201);
+        expect(response.body).toMatchObject({
+          data: {
+            price: {
+              subtotalMinor: 4_294_967_294,
+              totalMinor: 4_294_967_294,
+              currency: 'VND',
+            },
+          },
+        });
+        expect(
+          await db.booking.findUnique({ where: { reservationId } }),
+        ).toMatchObject({ totalMinor: 4_294_967_294n });
+      });
+
+      it('rejects other owners, missing, released, expired, non-active and lost holds', async () => {
+        const server = request(app.getHttpServer());
+        const other = await createTestUser(UserRole.CUSTOMER);
+        const released = await holdSeats();
+        const expired = await holdSeats();
+        const processed = await holdSeats();
+        const pending = await holdSeats();
+        const lost = await holdSeats();
+        const closed = await holdSeats();
+        const releasePath = `/reservations/${released.reservationId}/release`;
+        await server
+          .post(releasePath)
+          .set('Authorization', customerToken)
+          .expect(200);
+        await db.$executeRaw`
+          UPDATE reservations SET expires_at = clock_timestamp()
+          WHERE id = ${expired.reservationId}::uuid
+        `;
+        await db.reservation.update({
+          where: { id: processed.reservationId },
+          data: { status: 'EXPIRED' },
+        });
+        await db.reservation.update({
+          where: { id: pending.reservationId },
+          data: { status: 'PAYMENT_PENDING' },
+        });
+        await db.showtimeSeat.update({
+          where: { id: lost.seats[0].id },
+          data: { reservationId: null, status: 'AVAILABLE' },
+        });
+        await db.showtime.update({
+          where: { id: closed.showtime.id },
+          data: { status: 'CANCELLED' },
+        });
+
+        for (const id of [released.reservationId, randomUUID()]) {
+          const hidden = await createBooking(
+            id,
+            randomUUID(),
+            other.token,
+          ).expect(404);
+          expect(hidden.body).toMatchObject({
+            error: {
+              code: 'RESOURCE_NOT_FOUND',
+              message: 'Reservation not found.',
+            },
+          });
+        }
+        for (const [reservationId, code] of [
+          [released.reservationId, 'CONFLICT'],
+          [expired.reservationId, 'RESERVATION_EXPIRED'],
+          [processed.reservationId, 'RESERVATION_EXPIRED'],
+          [pending.reservationId, 'CONFLICT'],
+          [lost.reservationId, 'SEAT_UNAVAILABLE'],
+          [closed.reservationId, 'SHOWTIME_CLOSED'],
+        ]) {
+          const key = randomUUID();
+          const response = await createBooking(reservationId, key).expect(409);
+          expect(response.body).toMatchObject({ error: { code } });
+          const retry = await createBooking(reservationId, key).expect(409);
+          expect(retry.body).toMatchObject({ error: { code } });
+          expect(await db.booking.count({ where: { reservationId } })).toBe(0);
+        }
+      });
+
+      it('converges concurrent identical requests and replays the original result after release', async () => {
+        const { reservationId } = await holdSeats();
+        const second = await holdSeats();
+        const key = randomUUID();
+        const results = await Promise.all(
+          Array.from({ length: 12 }, () =>
+            createBooking(reservationId, key).expect(201),
+          ),
+        );
+        for (const response of results)
+          expect(response.body).toEqual(results[0].body);
+        expect(await db.booking.count({ where: { reservationId } })).toBe(1);
+        expect(
+          await db.bookingItem.count({ where: { booking: { reservationId } } }),
+        ).toBe(2);
+        expect(
+          await db.idempotencyKey.count({
+            where: {
+              principal: customerId,
+              operation: 'booking.create',
+              key,
+              status: 'COMPLETED',
+            },
+          }),
+        ).toBe(1);
+        const server = request(app.getHttpServer());
+        await server
+          .post(`/reservations/${reservationId}/release`)
+          .set('Authorization', customerToken)
+          .expect(200);
+        const replay = await createBooking(reservationId, key).expect(201);
+        expect(replay.body).toEqual(results[0].body);
+        const conflict = await createBooking(second.reservationId, key).expect(
+          409,
+        );
+        expect(conflict.body).toMatchObject({
+          error: { code: 'IDEMPOTENCY_KEY_REUSED' },
+        });
+        expect(
+          await db.booking.count({
+            where: { reservationId: second.reservationId },
+          }),
+        ).toBe(0);
+
+        const other = await createTestUser(UserRole.CUSTOMER);
+        await createBooking(reservationId, key, other.token).expect(404);
+        const third = await reservationLayout();
+        await reserve(third.showtime.id, [third.seats[0].seatId], key).expect(
+          201,
+        );
+      });
+
+      it('permits a single booking even when concurrent requests use different keys', async () => {
+        const { reservationId } = await holdSeats();
+        const results = await Promise.all(
+          Array.from({ length: 12 }, () => createBooking(reservationId)),
+        );
+        expect(results.filter(({ status }) => status === 201)).toHaveLength(1);
+        for (const result of results.filter(({ status }) => status !== 201)) {
+          expect(result.status).toBe(409);
+          expect(result.body).toMatchObject({
+            error: { code: 'BOOKING_ALREADY_EXISTS' },
+          });
+        }
+        expect(await db.booking.count({ where: { reservationId } })).toBe(1);
+        expect(
+          await db.bookingItem.count({ where: { booking: { reservationId } } }),
+        ).toBe(2);
+      });
+
+      it('waits for a competing release to commit before validating the hold', async () => {
+        const { reservationId, showtime } = await holdSeats();
+        const locked = deferred();
+        const finish = deferred();
+        const releasing = db.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM showtimes WHERE id = ${showtime.id}::uuid FOR UPDATE`;
+          await tx.reservation.update({
+            where: { id: reservationId },
+            data: { status: 'CANCELLED' },
+          });
+          await tx.showtimeSeat.updateMany({
+            where: { reservationId },
+            data: { reservationId: null, status: 'AVAILABLE' },
+          });
+          locked.resolve();
+          await finish.promise;
+        });
+        let pending: Promise<request.Response> | undefined;
+        try {
+          await Promise.race([locked.promise, releasing]);
+          pending = createBooking(reservationId).then((response) => response);
+          for (let attempt = 0; ; attempt++) {
+            const [row] = await db.$queryRaw<{ waiting: boolean }[]>`
+              SELECT EXISTS (
+                SELECT 1 FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                  AND query LIKE '%JOIN reservations r%' AND query LIKE '%FOR UPDATE OF s%'
+              ) AS waiting
+            `;
+            if (row.waiting) break;
+            if (attempt === 75)
+              throw new Error('Booking did not wait for the release.');
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+        } finally {
+          finish.resolve();
+          await releasing;
+        }
+        const result = await pending;
+        expect(result).toMatchObject({
+          status: 409,
+          body: { error: { code: 'CONFLICT' } },
+        });
+        expect(await db.booking.count({ where: { reservationId } })).toBe(0);
+      });
+    });
+
     function reserve(
       showtimeId: string,
       seatIds: string[],

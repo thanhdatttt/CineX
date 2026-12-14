@@ -262,7 +262,7 @@ model Booking {
   reservationId String       @map("reservation_id") @db.Uuid
   showtimeId    String       @map("showtime_id") @db.Uuid
   status        BookingStatus @default(PENDING_PAYMENT)
-  totalMinor    Int          @map("total_minor")
+  totalMinor    BigInt       @map("total_minor")
   currency      String       @default("VND") @db.Char(3)
   user          User         @relation(fields: [userId], references: [id], onDelete: Restrict)
   reservation   Reservation  @relation(fields: [reservationId], references: [id], onDelete: Restrict)
