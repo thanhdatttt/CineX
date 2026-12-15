@@ -92,6 +92,21 @@ Select the target explicitly by setting that environment's `DATABASE_URL` before
 
 Prisma Migrate transfers the schema, not existing rows. If you already have data in another PostgreSQL database, create the Neon database/branch, take a dump from the source, and restore it into the Neon target using PostgreSQL's `pg_dump` and `pg_restore` tools. Verify the target URL and backup before restoring; a restore can overwrite objects in the destination. For a schema-only setup with no existing data, use the Prisma migration commands above instead.
 
+## Internal mock payment adapter
+
+The mock adapter is available for backend development and tests with
+`NODE_ENV=development` or `NODE_ENV=test`. Set a separate
+`MOCK_PAYMENT_WEBHOOK_SECRET` of at least 32 bytes using a random value
+from `openssl rand -base64 48`. A backend caller passes the result of
+`loadMockPaymentConfig()` to `MockPaymentGateway`. Payment initiation and
+webhook delivery are wired in M3-T04 and M3-T05.
+
+`MOCK_PAYMENT_DELAY_MS` defaults to 5000. A blank
+`MOCK_PAYMENT_TIMEOUT_RESOLUTION_MS` uses that same delay. Set it to
+`never` to keep a timeout outcome unresolved, or use a positive delay
+in milliseconds to simulate a later success. Both delays accept up to
+2147483647 milliseconds.
+
 ## Docker Compose
 
 After creating `apps/api/.env` and setting its development Neon connection string as described above, build and run the API and web containers:

@@ -55,6 +55,57 @@ export function reservationHoldMinutes(env: NodeJS.ProcessEnv = process.env) {
   );
 }
 
+export interface MockPaymentConfig {
+  webhookSecret: string;
+  delayMs: number;
+  timeoutResolutionMs: number | null;
+}
+
+export function loadMockPaymentConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): MockPaymentConfig {
+  if (env.NODE_ENV !== 'development' && env.NODE_ENV !== 'test')
+    throw new Error('Mock payment requires NODE_ENV=development or test.');
+
+  const webhookSecret = env.MOCK_PAYMENT_WEBHOOK_SECRET?.trim();
+  if (!webhookSecret || Buffer.byteLength(webhookSecret, 'utf8') < 32)
+    throw new Error(
+      'MOCK_PAYMENT_WEBHOOK_SECRET must contain at least 32 bytes.',
+    );
+  if (webhookSecret === env.JWT_SECRET?.trim())
+    throw new Error('MOCK_PAYMENT_WEBHOOK_SECRET must differ from JWT_SECRET.');
+
+  const delayMs = mockPaymentDuration(
+    'MOCK_PAYMENT_DELAY_MS',
+    env.MOCK_PAYMENT_DELAY_MS,
+    5_000,
+  );
+  const timeout = env.MOCK_PAYMENT_TIMEOUT_RESOLUTION_MS?.trim();
+  return {
+    webhookSecret,
+    delayMs,
+    timeoutResolutionMs:
+      timeout === 'never'
+        ? null
+        : mockPaymentDuration(
+            'MOCK_PAYMENT_TIMEOUT_RESOLUTION_MS',
+            timeout,
+            delayMs,
+          ),
+  };
+}
+
+function mockPaymentDuration(
+  name: string,
+  value: string | undefined,
+  fallback: number,
+) {
+  const duration = positiveInteger(name, value, fallback);
+  if (duration > 2_147_483_647)
+    throw new Error(`${name} must not exceed 2147483647 milliseconds.`);
+  return duration;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const databaseUrl = env.DATABASE_URL?.trim();
   if (!databaseUrl) {
