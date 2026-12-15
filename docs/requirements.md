@@ -647,7 +647,9 @@ codes case-insensitively. Percentage discounts use the seat subtotal and
 round down to whole VND. The configured cap applies to either discount type,
 and the resulting total may be zero. Consume one use on booking creation.
 Restore the use exactly once when a hold is released or expires before
-payment starts. Keep the original discount and rule snapshot for history.
+payment starts, or when a payment attempt definitively fails and releases
+its hold. An unknown payment result preserves the voucher use. Keep the
+original discount and rule snapshot for history.
 
 ### 6.8 Payment and Mock Payment Gateway
 
@@ -682,6 +684,12 @@ amount/currency is rejected or quarantined. - A delayed successful
 webhook follows the reservation/payment race policy. - Payment result
 can be reconciled by querying the mock gateway or processing its
 authoritative event.
+
+For a booking whose authoritative total is `0 VND`, record a successful
+internal no-charge result after the same booking ownership, held-seat and
+expiry checks used for paid bookings. The server applies that result
+through the booking confirmation flow without a gateway request or
+external webhook.
 
 ### 6.9 Idempotency
 

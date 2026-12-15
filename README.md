@@ -98,8 +98,13 @@ The mock adapter is available for backend development and tests with
 `NODE_ENV=development` or `NODE_ENV=test`. Set a separate
 `MOCK_PAYMENT_WEBHOOK_SECRET` of at least 32 bytes using a random value
 from `openssl rand -base64 48`. A backend caller passes the result of
-`loadMockPaymentConfig()` to `MockPaymentGateway`. Payment initiation and
-webhook delivery are wired in M3-T04 and M3-T05.
+`loadMockPaymentConfig()` to `MockPaymentGateway`. The API uses the mock
+for positive totals at `POST /bookings/:id/payment`. It records and protects
+the attempt before calling the mock. A booking with no amount due uses an
+internal result. The mock webhook is received at
+`POST /webhooks/mock-payment` using the `X-Mock-Payment-Signature` header.
+Its acknowledgement means the receipt is stored. The background worker
+applies receipts and reconciles pending mock or internal attempts.
 
 `MOCK_PAYMENT_DELAY_MS` defaults to 5000. A blank
 `MOCK_PAYMENT_TIMEOUT_RESOLUTION_MS` uses that same delay. Set it to
@@ -121,15 +126,21 @@ The containers are named `cinex-api` and `cinex-web`. The web app is available a
 docker compose -f infrastructure/docker/compose.yml ps
 ```
 
-To run automatic reservation expiry, start the Redis profile. It includes Redis and the BullMQ worker:
+To run automatic reservation expiry and payment reconciliation, start the Redis profile. It includes Redis and the BullMQ worker:
 
 ```sh
 docker compose -f infrastructure/docker/compose.yml --profile redis up --build
 ```
 
-For a host-run worker set `REDIS_URL` (for example `redis://127.0.0.1:6379`) and the same development `DATABASE_URL` as the API, then run `npm run start:expiry --prefix apps/api`. Use a dedicated Redis instance or logical database per CineX environment.
+For a host-run worker set `REDIS_URL` (for example `redis://127.0.0.1:6379`) and the same development `DATABASE_URL` and mock environment settings as the API, then run `npm run start:expiry --prefix apps/api`. Use a dedicated Redis instance or logical database per CineX environment.
 
 BullMQ schedules a scan every five seconds in the `cinex-reservation-expiry` queue. Each scan reads up to 100 due active holds from PostgreSQL. Overdue work survives worker downtime in PostgreSQL. Detail reads report effective expiry even while processing is paused. A failed scan gets up to three attempts with exponential backoff and jitter. The queue retains the last 100 failed scans. The failed reason includes a sanitized diagnostic code (for example `P2010/40001` for a raw-query serialization failure). Worker logs correlate this code with the job ID and attempt. Unrecognized errors use `UNKNOWN`. For repeated failures inspect worker logs and service connectivity, correct the cause, then restart the worker. Startup registers the schedule and subsequent scans recover remaining holds.
+
+The same worker applies up to 100 payment webhook receipts and checks up
+to 100 due payment attempts per scan. With the worker paused, PostgreSQL
+keeps receipts and payment attempts for recovery. Booking detail reads
+the last saved outcome and payment-pending seats stay protected. Restart
+the worker to resume reconciliation and apply any outstanding results.
 
 Stop services with:
 

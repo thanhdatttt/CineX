@@ -7,6 +7,7 @@ import { PrismaService } from '../database/prisma.service';
 import { Prisma } from '../generated/prisma/client';
 import {
   InventoryStatus,
+  PaymentStatus,
   ReservationStatus,
   ShowtimeStatus,
 } from '../generated/prisma/enums';
@@ -29,6 +30,11 @@ const summaryFields = {
 
 const detailFields = {
   ...summaryFields,
+  payments: {
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: 1,
+    select: { id: true, status: true, reconciliation: true },
+  },
   voucherRedemption: { select: { amountMinor: true, ruleSnapshot: true } },
   items: {
     orderBy: { showtimeSeatId: 'asc' },
@@ -257,7 +263,12 @@ function bookingSummary({
   };
 }
 
-function bookingDetail({ items, voucherRedemption, ...row }: BookingDetail) {
+function bookingDetail({
+  items,
+  voucherRedemption,
+  payments: [payment],
+  ...row
+}: BookingDetail) {
   const summary = bookingSummary(row);
   const discountMinor = voucherRedemption
     ? Number(voucherRedemption.amountMinor)
@@ -276,6 +287,20 @@ function bookingDetail({ items, voucherRedemption, ...row }: BookingDetail) {
       ...item,
       seatId: showtimeSeat.seatId,
     })),
-    payment: null,
+    payment: payment
+      ? { ...payment, status: clientPaymentStatus(payment.status) }
+      : null,
   };
+}
+
+function clientPaymentStatus(status: PaymentStatus) {
+  switch (status) {
+    case PaymentStatus.TIMED_OUT:
+    case PaymentStatus.REQUIRES_RECONCILIATION:
+      return 'OUTCOME_UNKNOWN';
+    case PaymentStatus.CANCELLED:
+      return 'FAILED';
+    default:
+      return status;
+  }
 }

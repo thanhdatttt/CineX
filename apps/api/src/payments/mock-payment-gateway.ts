@@ -6,8 +6,16 @@ import type {
   PaymentGateway,
 } from './payment-gateway';
 
-export type MockPaymentScenario =
-  'SUCCESS' | 'FAILED' | 'TIMEOUT' | 'DELAYED' | 'DUPLICATE' | 'INVALID';
+export const mockPaymentScenarios = [
+  'SUCCESS',
+  'FAILED',
+  'TIMEOUT',
+  'DELAYED',
+  'DUPLICATE',
+  'INVALID',
+] as const;
+
+export type MockPaymentScenario = (typeof mockPaymentScenarios)[number];
 
 const initialStatus = {
   SUCCESS: 'SUCCEEDED',
@@ -38,7 +46,7 @@ export class MockPaymentGateway implements PaymentGateway {
     payment: GatewayPayment,
     providerReference: string,
   ): Promise<GatewayResult | null> {
-    if (providerReference !== mockReference(payment.attemptId))
+    if (providerReference !== mockPaymentReference(payment.attemptId))
       return Promise.resolve(null);
 
     const dueAt = this.dueAt(payment);
@@ -89,7 +97,7 @@ export class MockPaymentGateway implements PaymentGateway {
   ): GatewayResult {
     return {
       provider: 'mock',
-      providerReference: mockReference(payment.attemptId),
+      providerReference: mockPaymentReference(payment.attemptId),
       bookingId: payment.bookingId,
       amountMinor: payment.amountMinor,
       currency: payment.currency,
@@ -113,7 +121,7 @@ export function verifyMockPaymentSignature(
   return timingSafeEqual(expected, Buffer.from(signature, 'hex'));
 }
 
-function mockReference(attemptId: string) {
+export function mockPaymentReference(attemptId: string) {
   return `mock_${attemptId}`;
 }
 

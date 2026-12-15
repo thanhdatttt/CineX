@@ -73,7 +73,7 @@ export async function redeemVoucher(
   };
 }
 
-// The caller holds the showtime lock and has just transitioned these active holds.
+// The caller holds the showtime lock and has just released these holds.
 export async function restoreVoucherUses(
   tx: Prisma.TransactionClient,
   reservationIds: string[],

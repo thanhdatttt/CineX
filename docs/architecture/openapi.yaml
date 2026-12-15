@@ -733,6 +733,69 @@ paths:
         '403': *forbidden
         '404': *notFound
         '409': { $ref: '#/components/responses/ShowtimeConflict' }
+  /bookings/{id}:
+    get:
+      summary: Read a customer's booking and latest payment result
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Booking detail with the latest payment attempt, if any
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/BookingDetail' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
+  /webhooks/mock-payment:
+    post:
+      summary: Receive a signed mock gateway event
+      description: Returns an acknowledgement after durable receipt. Duplicate event IDs replay the acknowledgement.
+      parameters:
+        - name: X-Mock-Payment-Signature
+          in: header
+          required: true
+          description: HMAC-SHA256 over the exact request bytes using the mock webhook secret.
+          schema: { type: string, pattern: '^[A-Fa-f0-9]{64}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [provider, providerEventId, providerReference, bookingId, amountMinor, currency, status, occurredAt]
+              properties:
+                provider: { type: string, enum: [mock] }
+                providerEventId: { type: string, pattern: '^[A-Za-z0-9_-]{1,255}$' }
+                providerReference: { type: string, description: Mock provider reference derived from the payment attempt }
+                bookingId: { type: string, format: uuid }
+                amountMinor: { type: string, pattern: '^(0|[1-9][0-9]{0,18})$', description: Whole VND in the signed event }
+                currency: { type: string, pattern: '^[A-Z]{3}$' }
+                status: { type: string, enum: [SUCCEEDED, FAILED] }
+                occurredAt: { type: string, format: date-time, description: UTC timestamp in the format emitted by the mock }
+      responses:
+        '200':
+          description: Receipt committed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received]
+                properties:
+                  received: { type: boolean, enum: [true] }
+        '400': { description: Invalid input (VALIDATION_ERROR) or an invalid or mismatched signed event (WEBHOOK_PAYLOAD_INVALID or WEBHOOK_PAYMENT_MISMATCH) }
+        '401': { description: Missing or invalid webhook signature (WEBHOOK_SIGNATURE_INVALID) }
+        '413': *tooLarge
+        '415': *unsupported
+        '503': { description: Mock gateway configuration is unavailable (PAYMENT_GATEWAY_UNAVAILABLE) }
 components:
   securitySchemes:
     bearerAuth:
@@ -770,6 +833,45 @@ components:
       required: true
       schema: *id
   schemas:
+    BookingDetail:
+      type: object
+      required: [id, reservationId, showtimeId, status, createdAt, price, items, payment]
+      properties:
+        id: { type: string, format: uuid }
+        reservationId: { type: string, format: uuid }
+        showtimeId: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING_PAYMENT, PAYMENT_FAILED, CONFIRMED, CANCELLED, REFUNDED] }
+        createdAt: { type: string, format: date-time }
+        price:
+          type: object
+          required: [currency, subtotalMinor, totalMinor]
+          properties:
+            currency: { type: string, enum: [VND] }
+            subtotalMinor: { type: integer, format: int64, minimum: 0 }
+            discountMinor: { type: integer, format: int64, minimum: 0 }
+            totalMinor: { type: integer, format: int64, minimum: 0 }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, seatId, priceMinor, currency]
+            properties:
+              id: { type: string, format: uuid }
+              seatId: { type: string, format: uuid }
+              priceMinor: { type: integer, minimum: 0 }
+              currency: { type: string, enum: [VND] }
+        voucher:
+          type: object
+          properties:
+            rule: { type: object, nullable: true, additionalProperties: true }
+        payment:
+          type: object
+          nullable: true
+          required: [id, status, reconciliation]
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string, enum: [PENDING, OUTCOME_UNKNOWN, FAILED, SUCCEEDED] }
+            reconciliation: { type: string, nullable: true, enum: [MANUAL_REVIEW_REQUIRED, COMPENSATION_REQUIRED, null] }
     PublicShowtime:
       type: object
       description: A scheduled showtime before its start, for a published movie at an active cinema.

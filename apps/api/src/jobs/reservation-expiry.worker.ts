@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Queue, Worker } from 'bullmq';
 import { PrismaService } from '../database/prisma.service';
+import { reconcilePaymentBatch } from '../payments/payment-reconciliation';
 import { expireDueBatch } from '../reservations/reservation-expiry';
 
 // Only emit recognized diagnostic codes. Driver messages can contain SQL or credentials.
@@ -59,6 +60,15 @@ export async function startExpiryWorker(db: PrismaService, redisUrl: string) {
           await expireDueBatch(db);
         } catch (cause) {
           const reason = `Reservation expiry scan failed (${scanFailureCode(cause)}).`;
+          logger.warn(
+            `${reason} Job ${job.id}, attempt ${job.attemptsMade + 1}.`,
+          );
+          throw new Error(reason);
+        }
+        try {
+          await reconcilePaymentBatch(db);
+        } catch (cause) {
+          const reason = `Payment reconciliation scan failed (${scanFailureCode(cause)}).`;
           logger.warn(
             `${reason} Job ${job.id}, attempt ${job.attemptsMade + 1}.`,
           );

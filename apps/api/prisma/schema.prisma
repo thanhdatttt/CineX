@@ -54,17 +54,31 @@ enum ReservationStatus {
 
 enum BookingStatus {
   PENDING_PAYMENT
+  PAYMENT_FAILED
   CONFIRMED
   CANCELLED
   REFUNDED
 }
 
 enum PaymentStatus {
+  TIMED_OUT
   PENDING
   SUCCEEDED
   FAILED
   CANCELLED
   REQUIRES_RECONCILIATION
+}
+
+enum PaymentReconciliation {
+  MANUAL_REVIEW_REQUIRED
+  COMPENSATION_REQUIRED
+}
+
+enum PaymentStartStatus {
+  PENDING
+  OUTCOME_UNKNOWN
+  SUCCEEDED
+  FAILED
 }
 
 enum WebhookProcessingStatus {
@@ -335,28 +349,39 @@ model VoucherRedemption {
 }
 
 model Payment {
-  id                  String        @id @default(uuid()) @db.Uuid
-  bookingId           String        @map("booking_id") @db.Uuid
-  provider            String        @db.VarChar(50)
-  providerReference   String?       @map("provider_reference") @db.VarChar(255)
-  amountMinor         Int           @map("amount_minor")
-  currency            String        @default("VND") @db.Char(3)
-  status              PaymentStatus @default(PENDING)
-  idempotencyReference String?      @unique @map("idempotency_reference") @db.VarChar(255)
-  booking             Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  webhooks            PaymentWebhook[]
-  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                        String             @id @default(uuid()) @db.Uuid
+  bookingId                 String             @map("booking_id") @db.Uuid
+  provider                  String             @db.VarChar(50)
+  providerReference         String?            @map("provider_reference") @db.VarChar(255)
+  amountMinor               BigInt             @map("amount_minor")
+  currency                  String             @default("VND") @db.Char(3)
+  status                    PaymentStatus      @default(PENDING)
+  idempotencyReference      String?            @unique @map("idempotency_reference") @db.VarChar(255)
+  reconciliationDeadline    DateTime?          @map("reconciliation_deadline") @db.Timestamptz(3)
+  reconciliation            PaymentReconciliation?
+  nextReconciliationAt      DateTime?          @map("next_reconciliation_at") @db.Timestamptz(3)
+  resolvedAt                DateTime?          @map("resolved_at") @db.Timestamptz(3)
+  dispatchStartedAt         DateTime?          @map("dispatch_started_at") @db.Timestamptz(3)
+  startStatus               PaymentStartStatus? @map("start_status")
+  mockScenario              String?            @map("mock_scenario") @db.VarChar(16)
+  mockDelayMs               Int?               @map("mock_delay_ms")
+  mockTimeoutResolutionMs   Int?               @map("mock_timeout_resolution_ms")
+  booking                   Booking            @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  webhooks                  PaymentWebhook[]
+  createdAt                 DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                 DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([bookingId])
   @@index([provider, providerReference])
+  @@index([nextReconciliationAt, id])
   @@map("payments")
 }
 
 model PaymentWebhook {
   id                   String                  @id @default(uuid()) @db.Uuid
   provider             String                  @db.VarChar(50)
-  providerEventId      String                  @unique @map("provider_event_id") @db.VarChar(255)
+  providerEventId      String?                 @unique @map("provider_event_id") @db.VarChar(255)
+  quarantineKey        String?                 @unique @map("quarantine_key") @db.VarChar(100)
   paymentId            String?                 @map("payment_id") @db.Uuid
   signatureValid       Boolean                 @map("signature_valid")
   status               WebhookProcessingStatus @default(RECEIVED)
