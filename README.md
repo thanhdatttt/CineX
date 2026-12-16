@@ -1,6 +1,6 @@
 # CineX
 
-CineX is a movie ticket booking system designed to demonstrate transactional seat booking, idempotent payment handling, and recoverable background work. The API implements identity, catalogue browsing and scheduling, atomic seat holds, server-priced bookings, voucher redemption, and mock payment reconciliation. The web app is still a starter shell. Ticket issuance and staff admission are scheduled for M4. See the [Milestone 3 acceptance record](docs/planning/milestones.md#m3--booking-and-payment).
+CineX is a movie ticket booking system designed to demonstrate transactional seat booking, idempotent payment handling, and recoverable background work. The API implements identity, catalogue browsing and scheduling, atomic seat holds, server-priced bookings, voucher redemption, and mock payment reconciliation. The web app is still a starter shell. The payment worker issues tickets at confirmation. Assigned staff can admit tickets once at their cinema. See the [admission API](docs/architecture/api-design.md#staff-assignments-and-admission).
 
 ## Project layout
 
@@ -88,6 +88,31 @@ npm run db:migrate:deploy --prefix apps/api
 
 Select the target explicitly by setting that environment's `DATABASE_URL` before running the command. Do not run seeds against production unless the seed data is intended for production. To inspect migration state, run `npm run db:status --prefix apps/api`. Prisma Studio is available with `npm run db:studio --prefix apps/api`.
 
+### Upgrading from M3 to M4-T01
+
+Stop all M3 payment/expiry workers and let in-flight confirmations finish before
+applying migrations. Deploy the updated API and restart only the updated workers
+after migration. This prevents older workers from confirming sales without tickets
+after the backfill. PostgreSQL retains pending payment work while workers are stopped.
+
+The data migration `20261216090000_backfill_upcoming_tickets` fills missing tickets
+for confirmed bookings with every seat still booked to the same sale and showtime.
+It includes only scheduled shows starting after the migration statement begins.
+Existing credentials and ticket states are preserved. See the [ticket API](docs/architecture/api-design.md#booking-tickets).
+
+### Staff access for M4-T02
+
+Apply the committed migrations before starting the updated API. The new
+`staff_cinemas` table starts empty. An admin assigns an existing active
+`STAFF` account using `PUT /admin/cinemas/{id}/staff/{staffId}` for each
+cinema. Public registration creates customers only. Use `GET /admin/cinemas/{id}/staff`
+to inspect assignments and `DELETE /admin/cinemas/{id}/staff/{staffId}` to revoke one.
+
+Staff submit the selected cinema ID and scanned QR payload to `POST /tickets/validate`.
+Admission opens 30 minutes before showtime and closes exactly 15 minutes after
+the scheduled start. Only a successful first scan grants entry. A repeat
+returns `409 TICKET_ALREADY_USED`, including after a lost success response.
+
 ### Copy an existing PostgreSQL database to Neon
 
 Prisma Migrate transfers the schema, not existing rows. If you already have data in another PostgreSQL database, create the Neon database/branch, take a dump from the source, and restore it into the Neon target using PostgreSQL's `pg_dump` and `pg_restore` tools. Verify the target URL and backup before restoring; a restore can overwrite objects in the destination. For a schema-only setup with no existing data, use the Prisma migration commands above instead.
@@ -133,7 +158,7 @@ The containers are named `cinex-api` and `cinex-web`. The web app is available a
 docker compose -f infrastructure/docker/compose.yml ps
 ```
 
-To run automatic reservation expiry and payment reconciliation, start the Redis profile. It includes Redis and the BullMQ worker:
+To run automatic reservation expiry, payment reconciliation and simulated booking notifications, start the Redis profile. It includes Redis and the BullMQ worker:
 
 ```sh
 docker compose -f infrastructure/docker/compose.yml --profile redis up --build
@@ -148,6 +173,12 @@ to 100 due payment attempts per scan. With the worker paused, PostgreSQL
 keeps receipts and payment attempts for recovery. Booking detail reads
 the last saved outcome and payment-pending seats stay protected. Restart
 the worker to resume reconciliation and apply any outstanding results.
+
+A separate `cinex-outbox` queue in the same process handles one simulated
+notification per newly confirmed booking, including zero-VND orders.
+After building the API, use `npm run outbox --prefix apps/api -- status`
+to inspect pending work. See [worker operations](docs/operations.md) for
+upgrade steps, retry limits and replay of failed events.
 
 Stop services with:
 

@@ -20,6 +20,8 @@ Tasks: [M1-T01](tasks/M1-T01-domain-schema.md), [M1-T02](tasks/M1-T02-auth-and-a
 
 ## M2 — Safe reservations
 
+Handover: [M2 implementation and verification summary](m2-handover.md).
+
 Tasks: [M2-T01](tasks/M2-T01-reservation-state-and-data.md), [M2-T02](tasks/M2-T02-idempotency-foundation.md), [M2-T03](tasks/M2-T03-atomic-seat-reservation.md), [M2-T04](tasks/M2-T04-release-and-expiry.md), [M2-T05](tasks/M2-T05-reservation-correctness-evidence.md).
 
 **Exit:** reservation is all-or-nothing, owner-scoped, retry-safe, recoverable after restart, and proven against PostgreSQL contention (including 1,000 contenders for one seat).
@@ -29,6 +31,8 @@ Tasks: [M2-T01](tasks/M2-T01-reservation-state-and-data.md), [M2-T02](tasks/M2-T
 **Follow-up (2026-12-14), approved.** The expanded single-seat test produced one successful hold and 999 seat conflicts with Redis running and again with Redis stopped. See the [M2-T05 verification record](tasks/M2-T05-reservation-correctness-evidence.md).
 
 ## M3 — Booking and payment
+
+Handover: [M3 implementation and verification summary](m3-handover.md).
 
 Tasks: [M3-T01](tasks/M3-T01-booking-and-price-snapshots.md), [M3-T02](tasks/M3-T02-voucher-redemption.md), [M3-T03](tasks/M3-T03-mock-payment-adapter.md), [M3-T04](tasks/M3-T04-payment-start-and-protection.md), [M3-T05](tasks/M3-T05-webhook-receipt-and-verification.md), [M3-T06](tasks/M3-T06-payment-application-and-reconciliation.md).
 
@@ -50,6 +54,29 @@ lists the race cases, quality checks, and nine migrations applied. See the
 Tasks: [M4-T01](tasks/M4-T01-ticket-issuance.md), [M4-T02](tasks/M4-T02-ticket-admission.md), [M4-T03](tasks/M4-T03-outbox-and-workers.md), [M4-T04](tasks/M4-T04-cancellation-policy-and-flow.md).
 
 **Exit:** confirmed booking yields one opaque ticket per item; admission is single-use and scoped; async work survives retries/restarts. Cancellation ships only after its policy is approved and recorded.
+
+**Progress (2026-12-16).** The project owner approved [M4-T01](tasks/M4-T01-ticket-issuance.md)
+after independent verification. All 64 unit tests and 147 HTTP tests passed
+on disposable PostgreSQL 18 and Redis 7.
+
+**Progress (2026-12-16).** The project owner approved [M4-T02](tasks/M4-T02-ticket-admission.md).
+Two simultaneous scans produced one admission and one already-used response.
+The staff ID and admission time survived retries and assignment revocation.
+All 76 unit tests and 151 HTTP tests passed on disposable PostgreSQL 18 and
+Redis 7 after the lint fixes.
+
+**Progress (2026-12-16).** The project owner approved [M4-T03](tasks/M4-T03-outbox-and-workers.md)
+after independent verification. All 77 unit tests and 155 E2E tests passed
+without skips. The worker resumed pending notifications after restart and
+concurrent delivery produced one receipt per booking. The [operations CLI](../operations.md)
+reported failures and allowed replay only for failed, unpublished events.
+
+**Acceptance (2026-12-16).** The project owner approved [M4-T04](tasks/M4-T04-cancellation-policy-and-flow.md)
+following the approved [ADR-005](../architecture/decisions/ADR-005-cancellation-and-refunds.md).
+After the cutoff and lock-order fixes, the full retest passed 77 unit tests and
+161 E2E tests without skips. The regression tests verified the inclusive
+cutoff at microsecond precision and concurrent admission and showtime locking.
+All four M4 tasks have been accepted.
 
 ## M5 — System hardening
 

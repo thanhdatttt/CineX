@@ -1,16 +1,29 @@
-# ADR-005: Cancellation and Refund Policy
+# ADR-005 — Cancellation and Refund Policy
 
-- **Status:** Proposed — product cutoff and refund terms are not yet defined
-- **Date:** 2026-11-09
-
-## Context
-
-The requirements call for cancellation and refund behavior, but do not specify the cutoff, refund amount, or voucher/fee treatment. These are product rules and must not be guessed in code.
+**Status** — Accepted on 2026-12-16 by the project owner.
 
 ## Decision
 
-Keep cancellation disabled until a simple policy is chosen and documented. Once defined, enforce it in the booking service: reject cancellations outside the allowed window, prevent cancelled tickets from admission, and make repeated cancellation requests return the existing result. With the mock gateway, represent refund outcome as a simulated state; do not build a separate refund orchestration system.
+- Only the customer who owns the booking can cancel it. Cancellation applies
+  to the whole confirmed booking for a scheduled showtime. It is unavailable
+  if any ticket has been admitted.
+- Cancellation is allowed up to and including 60 minutes before the showtime
+  starts. Evaluate the cutoff using PostgreSQL time inside the transaction.
+- Refund 100% of the amount actually paid in VND after discounts. CineX currently
+  has no service fee and charges no cancellation fee. A zero-VND booking can
+  be cancelled and needs no refund.
+- Return one usage to the voucher quota if the booking used a voucher, including
+  zero-VND bookings. Keep the original redemption and discount snapshot.
+  Normal voucher eligibility rules still apply to future bookings.
+- In one transaction, record the simulated refund or zero-VND outcome, cancel
+  the booking, void its tickets and release its booked seats for sale. Record
+  the actor, reason, time and amount alongside the original payment reference.
 
 ## Consequences
 
-Before enabling cancellation, record the cutoff, refund amount, and when seats may become available again. Store the outcome with the booking so later policy changes do not alter past decisions. Policy versioning, multiple refund types, and manual-review workflows are deferred unless the product requires them.
+The mock flow records a completed simulated refund without calling a gateway.
+The original payment success and confirmed reservation remain historical
+records. Booking detail reports cancellation separately. Repeated requests
+return the recorded result without changing the refund, tickets, seats or
+voucher again. Real refunds and partial-booking cancellations are outside
+this decision.

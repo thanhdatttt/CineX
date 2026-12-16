@@ -25,8 +25,13 @@ and [idempotency decision](architecture/decisions/ADR-004-idempotency-and-webhoo
    or the saved internal result. It locks the showtime and then the attempt.
    It confirms the booking and books all its seats together only while the
    original protected reservation still owns them and the showtime remains
-   scheduled and before its start. Ticket issuance takes over from this
-   committed state in [M4-T01](planning/tasks/M4-T01-ticket-issuance.md).
+   scheduled and before its start. The same transaction issues a ticket for
+   every booking item, including zero-VND sales, and inserts a single
+   `booking.confirmed.v1` event. A ticket or event write failure
+   rolls back confirmation so the worker can retry. Unfulfillable successes
+   never enter this issuance path. See the [ticket API](architecture/api-design.md#booking-tickets).
+4. The [outbox worker](operations.md) records one simulated notification per
+   confirmed booking. Notification retries preserve the original sale and tickets.
 
 ## Request and event replay
 
@@ -63,7 +68,8 @@ sequenceDiagram
     DB-->>API: Commit complete
     API-->>Simulator: 200 received
     Worker->>DB: Lock showtime then payment and recheck protected seats
-    Worker->>DB: Confirm booking and seats and mark receipt PROCESSED in one transaction
+    Worker->>DB: Confirm sale, book seats, issue tickets, insert outbox event and mark receipt PROCESSED atomically
+    Worker->>DB: Later, record simulated notification and mark event published atomically
 ```
 
 ### Timeout followed by delayed success
@@ -110,7 +116,7 @@ sequenceDiagram
 
 | Persisted outcome | Effect |
 | --- | --- |
-| Verified success while every protected seat is still owned and the showtime is open | Set the attempt to `SUCCEEDED`, confirm the reservation and booking, and move all seats to `BOOKED` in one transaction. Keep voucher usage. |
+| Verified success while every protected seat is still owned and the showtime is open | Set the attempt to `SUCCEEDED`, confirm the reservation and booking, move all seats to `BOOKED` and issue one ticket per item in one transaction. Keep voucher usage. |
 | Definitive failure for a protected booking | Mark the booking `PAYMENT_FAILED`, expire the hold, release its still-owned seats, and restore voucher usage once. A late failure leaves an accepted success intact. |
 | Unknown result at the deadline | Record `MANUAL_REVIEW_REQUIRED`, keep protected seats and voucher usage, and continue scheduled lookup. The deadline defaults to 30 minutes. |
 | Verified success after ownership is lost or the showtime closes | Record `COMPENSATION_REQUIRED` for a paid attempt or `MANUAL_REVIEW_REQUIRED` for an internal no-charge attempt. Preserve current seat ownership. These markers record the need for review. Automatic compensation and operator actions are outside M3 scope. |
@@ -128,3 +134,13 @@ The [M3 acceptance record](planning/milestones.md#m3--booking-and-payment)
 links each task and its verification. The final evidence covers duplicate
 application, amount mismatches, definitive failure, zero-VND confirmation,
 unfulfillable late success, and worker recovery.
+
+## Customer cancellation
+
+Under [ADR-005](architecture/decisions/ADR-005-cancellation-and-refunds.md),
+cancellation records a simulated refund of the original successful payment
+in the same transaction that cancels the booking, voids tickets, releases
+its seats and restores voucher usage. A zero-VND outcome records no refund
+required. The original payment stays successful, so a late success or
+failure cannot reissue tickets or reverse the cancellation. The
+cancellation record preserves the outcome after the idempotency key expires.

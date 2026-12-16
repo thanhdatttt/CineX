@@ -16,6 +16,10 @@ import {
   redeemVoucher,
 } from '../vouchers/voucher-redemption';
 import { normalizeVoucherCode } from '../vouchers/voucher-code';
+import {
+  cancelConfirmedBooking,
+  cancellationResult,
+} from './booking-cancellation';
 import type { CreateBookingDto } from './create-booking.dto';
 
 const summaryFields = {
@@ -30,6 +34,7 @@ const summaryFields = {
 
 const detailFields = {
   ...summaryFields,
+  cancellation: true,
   payments: {
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: 1,
@@ -43,6 +48,7 @@ const detailFields = {
       priceMinor: true,
       currency: true,
       showtimeSeat: { select: { seatId: true } },
+      ticket: { select: { id: true, bookingItemId: true, status: true } },
     },
   },
 } satisfies Prisma.BookingSelect;
@@ -85,6 +91,19 @@ export class BookingsService {
     );
   }
 
+  cancel(userId: string, bookingId: string, key: string, reason: string) {
+    const requestHash = createHash('sha256')
+      .update(JSON.stringify({ bookingId, reason }))
+      .digest('hex');
+    return runIdempotently(
+      this.db,
+      { principal: userId, operation: 'booking.cancel', key },
+      requestHash,
+      (tx) => cancelConfirmedBooking(tx, userId, bookingId, reason),
+      { RESOURCE_NOT_FOUND: 404, CANCELLATION_NOT_ALLOWED: 409 },
+    );
+  }
+
   async list(userId: string, { page, limit }: PaginationQueryDto) {
     const where = { userId };
     const [rows, total] = await this.db.$transaction(
@@ -107,10 +126,15 @@ export class BookingsService {
   }
 
   async detail(userId: string, id: string) {
-    const row = await this.db.booking.findUnique({
-      where: { id, userId },
-      select: detailFields,
-    });
+    // Read payment, booking and ticket references from one snapshot.
+    const row = await this.db.$transaction(
+      (tx) =>
+        tx.booking.findUnique({
+          where: { id, userId },
+          select: detailFields,
+        }),
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
     if (!row)
       throw new ApiError(404, 'RESOURCE_NOT_FOUND', 'Booking not found.');
     return { data: bookingDetail(row) };
@@ -264,6 +288,7 @@ function bookingSummary({
 }
 
 function bookingDetail({
+  cancellation,
   items,
   voucherRedemption,
   payments: [payment],
@@ -283,8 +308,12 @@ function bookingDetail({
     ...(voucherRedemption && {
       voucher: { rule: voucherRedemption.ruleSnapshot },
     }),
-    items: items.map(({ showtimeSeat, ...item }) => ({
-      ...item,
+    ...(cancellation && { cancellation: cancellationResult(cancellation) }),
+    tickets: items.flatMap(({ ticket }) => (ticket ? [ticket] : [])),
+    items: items.map(({ id, priceMinor, currency, showtimeSeat }) => ({
+      id,
+      priceMinor,
+      currency,
       seatId: showtimeSeat.seatId,
     })),
     payment: payment

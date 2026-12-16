@@ -3,6 +3,7 @@ import { Queue, QueueEvents } from 'bullmq';
 import { startExpiryWorker } from '../src/jobs/reservation-expiry.worker';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -12,15 +13,25 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { AUTH_SETTINGS } from '../src/auth/auth.settings';
 import { ApiError } from '../src/common/api-error';
+import { readCancellationClock } from '../src/bookings/booking-cancellation';
 import { runIdempotently } from '../src/common/idempotency';
 import { configureHttp } from '../src/common/configure-http';
 import { loadMockPaymentConfig, reservationHoldMinutes } from '../src/config';
 import { PrismaService } from '../src/database/prisma.service';
+import { Prisma } from '../src/generated/prisma/client';
 import {
   expireActiveReservations,
   expireDueBatch,
 } from '../src/reservations/reservation-expiry';
 import { reconcilePaymentBatch } from '../src/payments/payment-reconciliation';
+import * as confirmation from '../src/outbox/booking-confirmation';
+import {
+  deliverEvent,
+  outboxStatus,
+  pendingEvents,
+  replayFailedEvent,
+} from '../src/outbox/outbox';
+import * as issuance from '../src/tickets/ticket-issuance';
 import { SeatType, UserRole } from '../src/generated/prisma/enums';
 import {
   MockPaymentGateway,
@@ -3326,6 +3337,694 @@ suite('Room layouts against isolated PostgreSQL', () => {
           .set('Authorization', token);
       }
 
+      function issuedTickets(bookingId: string) {
+        return db.ticket.findMany({
+          where: { bookingItem: { bookingId } },
+          orderBy: { bookingItem: { showtimeSeatId: 'asc' } },
+        });
+      }
+
+      describe('booking cancellation', () => {
+        const reason = 'Change of plans';
+
+        it('uses PostgreSQL precision on both sides of the inclusive 60-minute cutoff', async () => {
+          const startsAt = new Date('2026-12-16T10:00:00.000Z');
+          const readings = [
+            ['2026-12-16T08:59:59.999999Z', true],
+            ['2026-12-16T09:00:00.000000Z', true],
+            ['2026-12-16T09:00:00.000001Z', false],
+            ['2026-12-16T09:00:00.000500Z', false],
+          ] as const;
+          for (const [timestamp, allowed] of readings) {
+            const clock = await readCancellationClock(
+              db,
+              startsAt,
+              Prisma.sql`${timestamp}::timestamptz`,
+            );
+            expect(clock.withinCutoff).toBe(allowed);
+          }
+        });
+
+        function cancel(
+          bookingId: string,
+          key: string = randomUUID(),
+          token = customerToken,
+        ) {
+          return request(app.getHttpServer())
+            .post(`/bookings/${bookingId}/cancel`)
+            .set('Authorization', token)
+            .set('Idempotency-Key', key);
+        }
+
+        it('records a full net refund once under concurrent retries and makes the seats bookable again', async () => {
+          const { payment, voucher, seats, showtime } = await paidAttempt(
+            'TIMEOUT',
+            'PARTIAL',
+          );
+          const { bookingId } = payment;
+          await deliver(payment, 'SUCCEEDED', randomUUID()).expect(200);
+          await reconcilePaymentBatch(db);
+          const tickets = await issuedTickets(bookingId);
+          expect(tickets).toHaveLength(2);
+          const key = randomUUID();
+          const results = await Promise.all(
+            [key, key, randomUUID()].map((requestKey) =>
+              cancel(bookingId, requestKey).send({ reason }).expect(200),
+            ),
+          );
+          for (const response of results)
+            expect(response.body).toEqual(results[0].body);
+          expect(results[0].body).toMatchObject({
+            data: {
+              bookingId,
+              status: 'CANCELLED',
+              reason,
+              refund: {
+                amountMinor: 105_000,
+                currency: 'VND',
+                status: 'SIMULATED_REFUNDED',
+              },
+            },
+          });
+          await cancel(bookingId, key)
+            .send({ reason: 'Different' })
+            .expect(409)
+            .expect(({ body }) => {
+              expect(body).toMatchObject({
+                error: { code: 'IDEMPOTENCY_KEY_REUSED' },
+              });
+            });
+          expect(
+            (
+              await cancel(bookingId)
+                .send({ reason: 'Later request' })
+                .expect(200)
+            ).body,
+          ).toEqual(results[0].body);
+          expect(
+            await db.bookingCancellation.findMany({ where: { bookingId } }),
+          ).toMatchObject([
+            {
+              actorId: customerId,
+              reason,
+              paymentId: payment.id,
+              refundAmountMinor: 105_000n,
+            },
+          ]);
+          expect(
+            await db.voucher.findUniqueOrThrow({ where: { id: voucher!.id } }),
+          ).toMatchObject({ usageCount: 0 });
+          const redemption = await db.voucherRedemption.findUniqueOrThrow({
+            where: { bookingId },
+          });
+          expect(redemption.amountMinor).toBe(25_000n);
+          expect(redemption.releasedAt).toBeInstanceOf(Date);
+
+          const other = await createTestUser(UserRole.CUSTOMER);
+          const newHold = await reserve(
+            showtime.id,
+            seats.map(({ seatId }) => seatId),
+            randomUUID(),
+            other.token,
+          ).expect(201);
+          await deliver(payment, 'SUCCEEDED', randomUUID()).expect(200);
+          await deliver(payment, 'FAILED', randomUUID()).expect(200);
+          await reconcilePaymentBatch(db);
+          const newReservationId = (newHold.body as { data: { id: string } })
+            .data.id;
+          expect(
+            await db.showtimeSeat.count({
+              where: {
+                showtimeId: showtime.id,
+                reservationId: newReservationId,
+                status: 'HELD',
+              },
+            }),
+          ).toBe(2);
+          const detail = await bookingDetail(bookingId).expect(200);
+          expect(detail.body).toMatchObject({
+            data: {
+              status: 'CANCELLED',
+              payment: { status: 'SUCCEEDED' },
+              tickets: [{ status: 'VOID' }, { status: 'VOID' }],
+            },
+          });
+          expect(detail.body).toMatchObject({
+            data: { cancellation: (results[0].body as { data: object }).data },
+          });
+          expect(
+            (
+              await request(app.getHttpServer())
+                .get(`/tickets/${tickets[0].id}`)
+                .set('Authorization', customerToken)
+                .expect(200)
+            ).body,
+          ).toMatchObject({ data: { status: 'VOID', qrPayload: null } });
+          const staff = await createTestUser(UserRole.STAFF);
+          await db.staffCinema.create({
+            data: { cinemaId, staffId: staff.user.id },
+          });
+          await db.showtime.update({
+            where: { id: showtime.id },
+            data: { startsAt: new Date(Date.now() + 5 * 60_000) },
+          });
+          await request(app.getHttpServer())
+            .post('/tickets/validate')
+            .set('Authorization', staff.token)
+            .send({ cinemaId, qrPayload: tickets[0].code })
+            .expect(409)
+            .expect(({ body }) => {
+              expect(body).toMatchObject({ error: { code: 'TICKET_INVALID' } });
+            });
+        });
+
+        it('cancels a zero-VND order without a refund and restores its voucher use', async () => {
+          const { payment, voucher } = await paidAttempt('SUCCESS', 'ZERO');
+          await reconcilePaymentBatch(db);
+          const { bookingId } = payment;
+          const other = await createTestUser(UserRole.CUSTOMER);
+          await cancel(bookingId, randomUUID(), other.token)
+            .send({ reason })
+            .expect(404);
+          await cancel(bookingId, randomUUID(), staffToken)
+            .send({ reason })
+            .expect(403);
+          await request(app.getHttpServer())
+            .post(`/bookings/${bookingId}/cancel`)
+            .set('Authorization', customerToken)
+            .send({ reason })
+            .expect(400);
+          await cancel(bookingId).send({ reason: ' ' }).expect(400);
+          await cancel(bookingId)
+            .send({ reason, refundAmountMinor: 1 })
+            .expect(400);
+
+          const response = await cancel(bookingId)
+            .send({ reason: `  ${reason}  ` })
+            .expect(200);
+          expect(response.body).toMatchObject({
+            data: {
+              reason,
+              refund: { amountMinor: 0, status: 'NOT_REQUIRED' },
+            },
+          });
+          expect(
+            await db.voucher.findUniqueOrThrow({ where: { id: voucher!.id } }),
+          ).toMatchObject({ usageCount: 0 });
+        });
+
+        it('rejects pending orders, closed windows, non-scheduled showtimes and admitted tickets', async () => {
+          const { payment, showtime } = await paidAttempt('TIMEOUT');
+          const { bookingId } = payment;
+          await cancel(bookingId).send({ reason }).expect(409);
+          await deliver(payment, 'SUCCEEDED', randomUUID()).expect(200);
+          await reconcilePaymentBatch(db);
+          await db.showtime.update({
+            where: { id: showtime.id },
+            data: { startsAt: new Date(Date.now() + 59 * 60_000) },
+          });
+          await cancel(bookingId).send({ reason }).expect(409);
+          await db.showtime.update({
+            where: { id: showtime.id },
+            data: { startsAt: showtime.startsAt, status: 'CANCELLED' },
+          });
+          await cancel(bookingId).send({ reason }).expect(409);
+          await db.showtime.update({
+            where: { id: showtime.id },
+            data: { status: 'SCHEDULED' },
+          });
+          const staff = await createTestUser(UserRole.STAFF);
+          const [ticket] = await issuedTickets(bookingId);
+          await db.ticket.update({
+            where: { id: ticket.id },
+            data: {
+              status: 'ADMITTED',
+              admittedAt: new Date(),
+              validatedById: staff.user.id,
+            },
+          });
+          await cancel(bookingId).send({ reason }).expect(409);
+          expect(
+            await db.bookingCancellation.count({ where: { bookingId } }),
+          ).toBe(0);
+          expect(
+            await db.showtimeSeat.count({
+              where: { bookingId, status: 'BOOKED' },
+            }),
+          ).toBe(2);
+        });
+
+        it('rolls back the receipt and any partial seat release when a seat is no longer owned', async () => {
+          const { payment, showtime, seats, voucher } = await paidAttempt(
+            'SUCCESS',
+            'ZERO',
+          );
+          await reconcilePaymentBatch(db);
+          const { bookingId } = payment;
+          await db.showtimeSeat.update({
+            where: { id: seats[0].id },
+            data: { status: 'AVAILABLE', bookingId: null },
+          });
+          await cancel(bookingId).send({ reason }).expect(409);
+          expect(
+            await db.bookingCancellation.count({ where: { bookingId } }),
+          ).toBe(0);
+          expect(
+            await db.showtimeSeat.count({
+              where: { showtimeId: showtime.id, bookingId, status: 'BOOKED' },
+            }),
+          ).toBe(1);
+          expect(await issuedTickets(bookingId)).toMatchObject([
+            { status: 'VALID' },
+            { status: 'VALID' },
+          ]);
+          expect(
+            await db.voucher.findUniqueOrThrow({ where: { id: voucher!.id } }),
+          ).toMatchObject({ usageCount: 1 });
+          expect(
+            (await bookingDetail(bookingId).expect(200)).body,
+          ).toMatchObject({ data: { status: 'CONFIRMED' } });
+        });
+      });
+
+      describe('staff ticket admission', () => {
+        const staffPath = (cinema: string) => `/admin/cinemas/${cinema}/staff`;
+        const server = () => request(app.getHttpServer());
+
+        function assign(staffId: string, cinema = cinemaId) {
+          return server()
+            .put(`${staffPath(cinema)}/${staffId}`)
+            .set('Authorization', adminToken)
+            .expect(204);
+        }
+
+        function scan(token: string, qrPayload: string, cinema = cinemaId) {
+          return server()
+            .post('/tickets/validate')
+            .set('Authorization', token)
+            .send({ cinemaId: cinema, qrPayload });
+        }
+
+        async function admissionFixture() {
+          const { payment, showtime } = await paidAttempt('SUCCESS', 'ZERO');
+          await reconcilePaymentBatch(db);
+          const [ticket] = await issuedTickets(payment.bookingId);
+          await db.showtime.update({
+            where: { id: showtime.id },
+            data: { startsAt: new Date(Date.now() + 5 * 60_000) },
+          });
+          return {
+            ticket,
+            showtimeId: showtime.id,
+            bookingId: payment.bookingId,
+          };
+        }
+
+        it('limits assignment management to admins and enforces revocation at the selected cinema', async () => {
+          const { ticket } = await admissionFixture();
+          const staff = await createTestUser(UserRole.STAFF);
+          const other = await db.cinema.create({
+            data: {
+              name: 'Other gate',
+              address: 'Other address',
+              timezone: 'UTC',
+            },
+          });
+          const path = staffPath(other.id);
+          const member = `${path}/${staff.user.id}`;
+          for (const token of [customerToken, staff.token]) {
+            await server().get(path).set('Authorization', token).expect(403);
+            await server().put(member).set('Authorization', token).expect(403);
+            await server()
+              .delete(member)
+              .set('Authorization', token)
+              .expect(403);
+          }
+          await server()
+            .put(`${path}/${customerId}`)
+            .set('Authorization', adminToken)
+            .expect(404);
+          await server()
+            .put(`${path}/invalid`)
+            .set('Authorization', adminToken)
+            .expect(400);
+          await server()
+            .put(member)
+            .set('Authorization', adminToken)
+            .send({ role: 'ADMIN' })
+            .expect(400);
+          await assign(staff.user.id, other.id);
+          await assign(staff.user.id, other.id);
+          const list = await server()
+            .get(path)
+            .set('Authorization', adminToken)
+            .expect(200);
+          expect(list.body).toMatchObject({
+            data: [{ staffId: staff.user.id }],
+            meta: { total: 1 },
+          });
+          await scan(staff.token, ticket.code).expect(403);
+          await assign(staff.user.id);
+          await scan(staff.token, ticket.code, other.id).expect(403);
+          const current = `${staffPath(cinemaId)}/${staff.user.id}`;
+          await server()
+            .delete(current)
+            .set('Authorization', adminToken)
+            .expect(204);
+          await server()
+            .delete(current)
+            .set('Authorization', adminToken)
+            .expect(204);
+          await scan(staff.token, ticket.code).expect(403);
+          expect(
+            await db.staffCinema.count({ where: { staffId: staff.user.id } }),
+          ).toBe(1);
+          expect(
+            await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } }),
+          ).toEqual(ticket);
+        });
+
+        it('rejects missing authentication, other roles, malformed input and unknown codes', async () => {
+          const path = '/tickets/validate';
+          const code = 'f'.repeat(64);
+          await server()
+            .post(path)
+            .send({ cinemaId, qrPayload: code })
+            .expect(401);
+          for (const token of [customerToken, adminToken])
+            await scan(token, code).expect(403);
+          const staff = await createTestUser(UserRole.STAFF);
+          await assign(staff.user.id);
+          for (const body of [
+            { cinemaId },
+            { qrPayload: code },
+            { cinemaId: 'bad', qrPayload: code },
+            { cinemaId, qrPayload: randomUUID() },
+            { cinemaId, qrPayload: 'g'.repeat(64) },
+            { cinemaId, qrPayload: code, staffId: staff.user.id },
+          ])
+            await server()
+              .post(path)
+              .set('Authorization', staff.token)
+              .send(body)
+              .expect(400);
+          await scan(staff.token, code).expect(404);
+        });
+
+        it('admits once across two staff devices and keeps the winning audit after retry and revocation', async () => {
+          const { ticket } = await admissionFixture();
+          const first = await createTestUser(UserRole.STAFF);
+          const second = await createTestUser(UserRole.STAFF);
+          await assign(first.user.id);
+          await assign(second.user.id);
+          const results = await Promise.all([
+            scan(first.token, ticket.code),
+            scan(second.token, ticket.code),
+          ]);
+          expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+          const index = results.findIndex((r) => r.status === 200);
+          const winner = [first, second][index];
+          expect(results[1 - index].body).toMatchObject({
+            error: { code: 'TICKET_ALREADY_USED' },
+          });
+          const saved = await db.ticket.findUniqueOrThrow({
+            where: { id: ticket.id },
+          });
+          expect(saved).toMatchObject({
+            status: 'ADMITTED',
+            validatedById: winner.user.id,
+          });
+          expect(saved.admittedAt).toBeInstanceOf(Date);
+          expect(results[index].body).toEqual({
+            data: {
+              id: ticket.id,
+              status: 'ADMITTED',
+              admittedAt: saved.admittedAt!.toISOString(),
+            },
+          });
+          await scan(winner.token, ticket.code).expect(409);
+          await server()
+            .delete(`${staffPath(cinemaId)}/${winner.user.id}`)
+            .set('Authorization', adminToken)
+            .expect(204);
+          await scan(winner.token, ticket.code).expect(403);
+          expect(
+            await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } }),
+          ).toEqual(saved);
+          const detail = await server()
+            .get(`/tickets/${ticket.id}`)
+            .set('Authorization', customerToken)
+            .expect(200);
+          expect(detail.body).toMatchObject({
+            data: { status: 'ADMITTED', qrPayload: null },
+          });
+        });
+
+        it('waits for the room before locking the showtime during admission', async () => {
+          const { ticket, showtimeId } = await admissionFixture();
+          const staff = await createTestUser(UserRole.STAFF);
+          await assign(staff.user.id);
+          const { roomId } = await db.showtime.findUniqueOrThrow({
+            where: { id: showtimeId },
+            select: { roomId: true },
+          });
+          let pending: Promise<request.Response> | undefined;
+          try {
+            await db.$transaction(async (admin) => {
+              // Take the same room lock as an admin showtime change.
+              await admin.$queryRaw`
+                SELECT id FROM cinema_rooms WHERE id = ${roomId}::uuid
+                FOR NO KEY UPDATE
+              `;
+              pending = scan(staff.token, ticket.code).then((result) => result);
+              for (let attempt = 0; ; attempt++) {
+                const [activity] = await db.$queryRaw<{ waiting: boolean }[]>`
+                  SELECT EXISTS (
+                    SELECT 1 FROM pg_stat_activity
+                    WHERE datname = current_database()
+                      AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()
+                      AND query LIKE '%FROM tickets t%'
+                  ) AS waiting
+                `;
+                if (activity.waiting) break;
+                if (attempt === 75)
+                  throw new Error('Admission did not wait on the room lock.');
+                await new Promise((resolve) => setTimeout(resolve, 20));
+              }
+              // This times out if admission already holds the showtime lock.
+              await admin.$executeRaw`SET LOCAL lock_timeout = '500ms'`;
+              await admin.$queryRaw`
+                SELECT id FROM showtimes WHERE id = ${showtimeId}::uuid FOR UPDATE
+              `;
+            });
+          } finally {
+            expect((await pending)?.status).toBe(200);
+          }
+        });
+
+        it('rejects closed windows, cancelled shows and ineligible bookings without consuming the ticket', async () => {
+          const { ticket, showtimeId, bookingId } = await admissionFixture();
+          const staff = await createTestUser(UserRole.STAFF);
+          await assign(staff.user.id);
+          for (const minutes of [31, -16]) {
+            await db.showtime.update({
+              where: { id: showtimeId },
+              data: { startsAt: new Date(Date.now() + minutes * 60_000) },
+            });
+            const response = await scan(staff.token, ticket.code).expect(409);
+            expect(response.body).toMatchObject({
+              error: { code: 'ADMISSION_WINDOW_CLOSED' },
+            });
+          }
+          await db.showtime.update({
+            where: { id: showtimeId },
+            data: { startsAt: new Date(), status: 'CANCELLED' },
+          });
+          await scan(staff.token, ticket.code).expect(409);
+          await db.showtime.update({
+            where: { id: showtimeId },
+            data: { status: 'SCHEDULED' },
+          });
+          for (const status of [
+            'PAYMENT_FAILED',
+            'CANCELLED',
+            'PENDING_PAYMENT',
+          ] as const) {
+            await db.booking.update({
+              where: { id: bookingId },
+              data: { status },
+            });
+            const response = await scan(staff.token, ticket.code).expect(409);
+            expect(response.body).toMatchObject({
+              error: { code: 'TICKET_INVALID' },
+            });
+          }
+          expect(
+            await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } }),
+          ).toEqual(ticket);
+        });
+      });
+
+      it('rolls back a failed ticket write and retries the same receipt', async () => {
+        const { payment, reservationId } = await paidAttempt('TIMEOUT');
+        const providerEventId = randomUUID();
+        await deliver(payment, 'SUCCEEDED', providerEventId).expect(200);
+        const issue = issuance.issueTickets;
+        jest
+          .spyOn(issuance, 'issueTickets')
+          .mockImplementationOnce(async (tx, items) => {
+            await issue(tx, items.slice(0, 1));
+            throw new Error('Injected ticket failure');
+          });
+        await expect(reconcilePaymentBatch(db)).rejects.toThrow(
+          'Injected ticket failure',
+        );
+        expect(await issuedTickets(payment.bookingId)).toHaveLength(0);
+        expect(
+          await db.paymentWebhook.findUniqueOrThrow({
+            where: { providerEventId },
+          }),
+        ).toMatchObject({ status: 'RECEIVED' });
+        expect(
+          await db.reservation.findUniqueOrThrow({
+            where: { id: reservationId },
+            include: { inventory: true },
+          }),
+        ).toMatchObject({
+          status: 'PAYMENT_PENDING',
+          inventory: [{ status: 'HELD' }, { status: 'HELD' }],
+        });
+        expect(
+          (await bookingDetail(payment.bookingId).expect(200)).body,
+        ).toMatchObject({
+          data: { status: 'PENDING_PAYMENT', tickets: [] },
+        });
+        await reconcilePaymentBatch(db);
+        expect(await issuedTickets(payment.bookingId)).toHaveLength(2);
+      });
+
+      it('restricts QR credentials to the owner of a valid confirmed ticket', async () => {
+        const { payment } = await paidAttempt('SUCCESS', 'ZERO');
+        await reconcilePaymentBatch(db);
+        const [ticket] = await issuedTickets(payment.bookingId);
+        const path = `/tickets/${ticket.id}`;
+        const server = request(app.getHttpServer());
+        const read = () => server.get(path).set('Authorization', customerToken);
+        const response = await read()
+          .expect(200)
+          .expect('Cache-Control', /no-store/);
+        expect(response.body).toEqual({
+          data: {
+            id: ticket.id,
+            bookingItemId: ticket.bookingItemId,
+            status: 'VALID',
+            qrPayload: ticket.code,
+          },
+        });
+        await server.get(path).expect(401);
+        for (const token of [staffToken, adminToken])
+          await server.get(path).set('Authorization', token).expect(403);
+        await read().query({ extra: 1 }).expect(400);
+        await server
+          .get('/tickets/bad-id')
+          .set('Authorization', customerToken)
+          .expect(400);
+        const other = await createTestUser(UserRole.CUSTOMER);
+        for (const url of [path, `/tickets/${randomUUID()}`]) {
+          const hidden = await server
+            .get(url)
+            .set('Authorization', other.token)
+            .expect(404);
+          expect(hidden.body).toMatchObject({
+            error: { code: 'RESOURCE_NOT_FOUND', message: 'Ticket not found.' },
+          });
+        }
+
+        await db.booking.update({
+          where: { id: payment.bookingId },
+          data: { status: 'CANCELLED' },
+        });
+        expect((await read().expect(200)).body).toMatchObject({
+          data: { qrPayload: null },
+        });
+      });
+
+      it('withholds credentials for admitted and void tickets', async () => {
+        const { payment } = await paidAttempt('SUCCESS', 'ZERO');
+        await reconcilePaymentBatch(db);
+        const tickets = await issuedTickets(payment.bookingId);
+        for (const [index, status] of (
+          ['ADMITTED', 'VOID'] as const
+        ).entries()) {
+          const id = tickets[index].id;
+          await db.ticket.update({ where: { id }, data: { status } });
+          const response = await request(app.getHttpServer())
+            .get(`/tickets/${id}`)
+            .set('Authorization', customerToken)
+            .expect(200);
+          expect(response.body).toEqual({
+            data: {
+              id,
+              bookingItemId: tickets[index].bookingItemId,
+              status,
+              qrPayload: null,
+            },
+          });
+        }
+      });
+
+      it('backfills only intact upcoming sales and preserves existing credentials on rerun', async () => {
+        const sale = await paidAttempt('SUCCESS', 'ZERO');
+        const past = await paidAttempt('SUCCESS', 'ZERO');
+        const lost = await paidAttempt('SUCCESS', 'ZERO');
+        const cancelled = await paidAttempt('SUCCESS', 'ZERO');
+        await reconcilePaymentBatch(db);
+        const migration = Prisma.raw(
+          readFileSync(
+            resolve(
+              __dirname,
+              '../prisma/migrations/20261216090000_backfill_upcoming_tickets/migration.sql',
+            ),
+            'utf8',
+          ),
+        );
+        const fixtures = [sale, past, lost, cancelled];
+        const bookingIds = fixtures.map(({ payment }) => payment.bookingId);
+        const where = { bookingItem: { bookingId: { in: bookingIds } } };
+        const rollback = new Error('Roll back migration fixtures');
+        await expect(
+          db.$transaction(async (tx) => {
+            expect(await tx.ticket.count({ where })).toBe(8);
+            await tx.ticket.deleteMany({ where });
+            await tx.showtime.update({
+              where: { id: past.showtime.id },
+              data: { startsAt: new Date(0), endsAt: new Date(7_200_000) },
+            });
+            await tx.showtime.update({
+              where: { id: cancelled.showtime.id },
+              data: { status: 'CANCELLED' },
+            });
+            await tx.showtimeSeat.update({
+              where: { id: lost.seats[0].id },
+              data: { status: 'AVAILABLE', bookingId: null },
+            });
+            await tx.$executeRaw(migration);
+            const read = () =>
+              tx.ticket.findMany({ where, orderBy: { id: 'asc' } });
+            const issued = await read();
+            expect(issued).toHaveLength(2);
+            expect(
+              await tx.ticket.count({
+                where: { bookingItem: { bookingId: sale.payment.bookingId } },
+              }),
+            ).toBe(2);
+            await tx.$executeRaw(migration);
+            expect(await read()).toEqual(issued);
+            throw rollback;
+          }),
+        ).rejects.toBe(rollback);
+      });
+
       it('applies a duplicate success exactly once after the original hold deadline', async () => {
         const { payment, reservationId, showtime } =
           await paidAttempt('TIMEOUT');
@@ -3340,6 +4039,7 @@ suite('Room layouts against isolated PostgreSQL', () => {
         ).toMatchObject({
           data: {
             status: 'PENDING_PAYMENT',
+            tickets: [],
             payment: {
               id: payment.id,
               status: 'OUTCOME_UNKNOWN',
@@ -3407,10 +4107,65 @@ suite('Room layouts against isolated PostgreSQL', () => {
             },
           },
         });
+        const tickets = await issuedTickets(payment.bookingId);
+        const items = await db.bookingItem.findMany({
+          where: { bookingId: payment.bookingId },
+          orderBy: { showtimeSeatId: 'asc' },
+        });
+        expect(tickets.map((ticket) => ticket.bookingItemId)).toEqual(
+          items.map((item) => item.id),
+        );
+        expect(new Set(tickets.map((ticket) => ticket.code)).size).toBe(2);
+        for (const ticket of tickets)
+          expect(ticket.code).toMatch(/^[a-f0-9]{64}$/);
+        const detail = await bookingDetail(payment.bookingId).expect(200);
+        expect(
+          (detail.body as { data: { tickets: unknown[] } }).data.tickets,
+        ).toEqual(
+          tickets.map(({ id, bookingItemId }) => ({
+            id,
+            bookingItemId,
+            status: 'VALID',
+          })),
+        );
+        for (const ticket of tickets)
+          expect(detail.text).not.toContain(ticket.code);
         const other = await createTestUser(UserRole.CUSTOMER);
         await bookingDetail(payment.bookingId, other.token).expect(404);
+        await deliver(payment, 'SUCCEEDED', randomUUID()).expect(200);
         await deliver(payment, 'FAILED', randomUUID()).expect(200);
         await reconcilePaymentBatch(db);
+        expect(await issuedTickets(payment.bookingId)).toEqual(tickets);
+        const events = await db.outboxEvent.findMany({
+          where: { aggregateId: payment.bookingId },
+        });
+        expect(events).toHaveLength(1);
+        expect(events[0]).toMatchObject({
+          aggregate: 'booking',
+          eventType: 'booking.confirmed.v1',
+          payload: { bookingId: payment.bookingId },
+        });
+        await Promise.all([
+          deliverEvent(db, events[0].id),
+          deliverEvent(db, events[0].id),
+        ]);
+        const receiptAfterDelivery =
+          await db.bookingNotification.findUniqueOrThrow({
+            where: { bookingId: payment.bookingId },
+          });
+        expect(receiptAfterDelivery.eventId).toBe(events[0].id);
+        await deliverEvent(db, events[0].id);
+        expect(
+          await db.bookingNotification.findUniqueOrThrow({
+            where: { bookingId: payment.bookingId },
+          }),
+        ).toEqual(receiptAfterDelivery);
+        expect(
+          await db.outboxEvent.findUniqueOrThrow({
+            where: { id: events[0].id },
+          }),
+        ).toMatchObject({ attempts: 1, lastError: null, failedAt: null });
+        expect(await replayFailedEvent(db, events[0].id)).toBe(false);
         expect(
           await db.showtimeSeat.findMany({
             where: { showtimeId: showtime.id },
@@ -3461,6 +4216,7 @@ suite('Room layouts against isolated PostgreSQL', () => {
         ).toMatchObject({
           data: {
             status: 'PAYMENT_FAILED',
+            tickets: [],
             payment: { id: payment.id, status: 'FAILED', reconciliation: null },
           },
         });
@@ -3483,6 +4239,11 @@ suite('Room layouts against isolated PostgreSQL', () => {
         await deliver(payment, 'SUCCEEDED', randomUUID()).expect(200);
         await reconcilePaymentBatch(db);
         expect(
+          await db.outboxEvent.count({
+            where: { aggregateId: payment.bookingId },
+          }),
+        ).toBe(0);
+        expect(
           await db.showtimeSeat.findUnique({ where: { id: seats[0].id } }),
         ).toMatchObject({
           status: 'HELD',
@@ -3494,6 +4255,7 @@ suite('Room layouts against isolated PostgreSQL', () => {
         ).toMatchObject({
           data: {
             status: 'PAYMENT_FAILED',
+            tickets: [],
             payment: {
               status: 'SUCCEEDED',
               reconciliation: 'COMPENSATION_REQUIRED',
@@ -3666,6 +4428,7 @@ suite('Room layouts against isolated PostgreSQL', () => {
         expect(
           await db.paymentWebhook.count({ where: { paymentId: payment.id } }),
         ).toBe(0);
+        expect(await issuedTickets(payment.bookingId)).toHaveLength(2);
         expect(
           (await bookingDetail(payment.bookingId).expect(200)).body,
         ).toMatchObject({
@@ -3679,7 +4442,200 @@ suite('Room layouts against isolated PostgreSQL', () => {
         ).toMatchObject({ usageCount: 1 });
       });
 
+      async function pendingConfirmation() {
+        const { payment } = await paidAttempt('SUCCESS', 'ZERO');
+        await reconcilePaymentBatch(db);
+        return db.outboxEvent.findFirstOrThrow({
+          where: { aggregateId: payment.bookingId, publishedAt: null },
+        });
+      }
+
+      it('rolls back confirmation, inventory, tickets and event together on outbox failure', async () => {
+        const { payment, reservationId } = await paidAttempt('SUCCESS', 'ZERO');
+        const record = confirmation.recordBookingConfirmation;
+        jest
+          .spyOn(confirmation, 'recordBookingConfirmation')
+          .mockImplementationOnce(async (tx, id) => {
+            await record(tx, id);
+            throw new Error('Injected event failure');
+          });
+        await expect(reconcilePaymentBatch(db)).rejects.toThrow(
+          'Injected event failure',
+        );
+        expect(
+          await db.outboxEvent.count({
+            where: { aggregateId: payment.bookingId },
+          }),
+        ).toBe(0);
+        expect(await issuedTickets(payment.bookingId)).toHaveLength(0);
+        expect(
+          await db.showtimeSeat.count({
+            where: { reservationId, status: 'HELD' },
+          }),
+        ).toBe(2);
+        expect(
+          await db.booking.findUniqueOrThrow({
+            where: { id: payment.bookingId },
+          }),
+        ).toMatchObject({ status: 'PENDING_PAYMENT' });
+        await reconcilePaymentBatch(db);
+        expect(
+          await db.outboxEvent.count({
+            where: { aggregateId: payment.bookingId },
+          }),
+        ).toBe(1);
+      });
+
+      it('defers transient failures, stops after three attempts and replays only once', async () => {
+        const event = await pendingConfirmation();
+        const where = { id: event.id };
+        const simulate = confirmation.simulateConfirmation;
+        const fail = jest
+          .spyOn(confirmation, 'simulateConfirmation')
+          .mockImplementation(async (tx, row) => {
+            await simulate(tx, row);
+            throw Object.assign(new Error('private test detail'), {
+              code: 'P2034',
+            });
+          });
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          await deliverEvent(db, event.id);
+          const saved = await db.outboxEvent.findUniqueOrThrow({ where });
+          expect(saved).toMatchObject({
+            attempts: attempt,
+            lastError: 'P2034',
+            publishedAt: null,
+          });
+          expect(
+            await db.bookingNotification.count({
+              where: { eventId: event.id },
+            }),
+          ).toBe(0);
+          await deliverEvent(db, event.id);
+          expect(fail).toHaveBeenCalledTimes(attempt);
+          if (attempt < 3) {
+            expect(saved.failedAt).toBeNull();
+            expect(saved.nextAttemptAt.getTime()).toBeGreaterThan(
+              event.createdAt.getTime(),
+            );
+            expect(await replayFailedEvent(db, event.id)).toBe(false);
+            await db.outboxEvent.update({
+              where,
+              data: { nextAttemptAt: new Date(0) },
+            });
+          } else expect(saved.failedAt).toBeInstanceOf(Date);
+        }
+        fail.mockRestore();
+        expect((await outboxStatus(db)).failed).toBeGreaterThan(0);
+        expect((await pendingEvents(db)).map((row) => row.id)).not.toContain(
+          event.id,
+        );
+        expect(await replayFailedEvent(db, event.id)).toBe(true);
+        expect(await replayFailedEvent(db, event.id)).toBe(false);
+        await deliverEvent(db, event.id);
+        const published = await db.outboxEvent.findUniqueOrThrow({ where });
+        expect(published.publishedAt).toBeInstanceOf(Date);
+        expect(published).toMatchObject({
+          attempts: 1,
+          failedAt: null,
+          lastError: null,
+        });
+        expect(
+          await db.bookingNotification.count({ where: { eventId: event.id } }),
+        ).toBe(1);
+      });
+
+      it('rereads booking eligibility and quarantines invalid events immediately', async () => {
+        const stale = await pendingConfirmation();
+        await db.booking.update({
+          where: { id: stale.aggregateId },
+          data: { status: 'CANCELLED' },
+        });
+        const invalid = await pendingConfirmation();
+        await db.outboxEvent.update({
+          where: { id: invalid.id },
+          data: { payload: { bookingId: stale.aggregateId } },
+        });
+        for (const [event, code] of [
+          [stale, 'BOOKING_NOT_CONFIRMED'],
+          [invalid, 'INVALID_EVENT'],
+        ] as const) {
+          await deliverEvent(db, event.id);
+          const saved = await db.outboxEvent.findUniqueOrThrow({
+            where: { id: event.id },
+          });
+          expect(saved).toMatchObject({
+            lastError: code,
+            attempts: 1,
+            publishedAt: null,
+          });
+          expect(saved.failedAt).toBeInstanceOf(Date);
+          expect(
+            await db.bookingNotification.count({
+              where: { eventId: event.id },
+            }),
+          ).toBe(0);
+        }
+      });
+
       const redisUrl = process.env.CINEX_EXPIRY_TEST_REDIS_URL;
+      (redisUrl ? it : it.skip)(
+        'recovers pending zero-VND notifications after a forced worker restart',
+        async () => {
+          const target = new URL(redisUrl!);
+          if (
+            target.protocol !== 'redis:' ||
+            !['localhost', '127.0.0.1'].includes(target.hostname)
+          )
+            throw new Error('Use a disposable loopback Redis test instance.');
+          const first = await pendingConfirmation();
+          for (const signal of ['SIGKILL', 'SIGTERM'] as const) {
+            const event =
+              signal === 'SIGKILL' ? first : await pendingConfirmation();
+            const child = spawn(
+              process.execPath,
+              [resolve(__dirname, '../dist/expiry-worker.js')],
+              {
+                env: {
+                  ...process.env,
+                  DATABASE_URL: databaseUrl,
+                  REDIS_URL: redisUrl,
+                },
+                stdio: 'ignore',
+              },
+            );
+            const exited = once(child, 'exit');
+            try {
+              const deadline = Date.now() + 20000;
+              while (
+                !(
+                  await db.outboxEvent.findUniqueOrThrow({
+                    where: { id: event.id },
+                  })
+                ).publishedAt
+              ) {
+                if (child.exitCode !== null || Date.now() > deadline)
+                  throw new Error('Notification was not recovered.');
+                await new Promise((resolve) => setTimeout(resolve, 100));
+              }
+              expect(
+                await db.bookingNotification.count({
+                  where: { eventId: event.id },
+                }),
+              ).toBe(1);
+              expect(
+                await db.bookingNotification.count({
+                  where: { eventId: first.id },
+                }),
+              ).toBe(1);
+            } finally {
+              child.kill(signal);
+              await exited;
+            }
+          }
+        },
+        50000,
+      );
       (redisUrl ? it : it.skip)(
         'applies a delayed attempt through the scheduled worker',
         async () => {

@@ -10,8 +10,10 @@ Use versioned REST conventions if the existing app has none, DTO validation at e
 | Catalogue | `GET /movies`, `GET /movies/:id`, `GET /cinemas`, `GET /cinemas/:id/showtimes`, `GET /showtimes/:id`, `GET /showtimes/:id/seats` | Public; only published/appropriate data |
 | Reservation | `POST /reservations`, `GET /reservations/:id`, `POST /reservations/:id/release` | Customer; owner checked |
 | Booking/payment | `POST /bookings`, `GET /bookings`, `GET /bookings/:id`, `POST /bookings/:id/payment` | Customer, scoped to owner |
-| Booking cancellation (disabled, M4-T04) | `POST /bookings/:id/cancel` | Customer, scoped to owner |
-| Tickets | `GET /tickets/:id`, `POST /tickets/validate` | Ticket owner or authorized staff scoped to cinema |
+| Booking cancellation | `POST /bookings/:id/cancel` | Customer, scoped to owner |
+| Tickets | `GET /tickets/:id` | Customer, scoped to booking owner |
+| Cinema staff | `GET /admin/cinemas/:id/staff`, `PUT` and `DELETE /admin/cinemas/:id/staff/:staffId` | Admin |
+| Admission | `POST /tickets/validate` | Staff scoped to cinema |
 | Admin | CRUD/publish/archive movies; manage cinemas, rooms/layouts, showtimes/pricing, vouchers | Admin-only |
 | Optional TMDB support | `GET /admin/tmdb/movies?query=...`, `GET /admin/tmdb/movies/:tmdbId`, `POST /admin/movies/import-tmdb` | Admin-only; backend calls TMDB; import persists a CineX-owned movie |
 | Payment webhook | `POST /webhooks/mock-payment` | Mock provider signature and 100 KiB body limit. Shared rate limits are planned in M5-T02. |
@@ -127,10 +129,40 @@ Keep TMDB credentials and outbound calls in the backend integration adapter. Sea
 - Definitive failure for a protected booking sets it to `PAYMENT_FAILED`, expires the reservation, releases its still-held seats, and restores the voucher use once. A late failure leaves an accepted success intact.
 - The reconciliation deadline escalates unresolved outcomes to `MANUAL_REVIEW_REQUIRED` and preserves the seats and voucher quota held by the payment. Verified results can still resolve these attempts. Booking detail returns the persisted status and is read-only.
 
-### Booking tickets (planned, M4-T01)
+### Booking cancellation
 
-- Extend owner-scoped `GET /bookings/:id` with a `tickets` array of issued references containing `id`, `bookingItemId`, and `status`. Return an empty array before issuance. A confirmed booking with no issued tickets yet can be refreshed.
-- `GET /tickets/:id` returns ticket detail to the booking owner, including ticket status and the opaque `qrPayload` for a `VALID` ticket on a confirmed booking. Return `qrPayload: null` for other ticket states or ineligible bookings. The QR payload contains no personal data. Absent tickets and tickets belonging to other customers use the same `404 RESOURCE_NOT_FOUND` response. Staff continue to use the scoped admission endpoint.
+- Customers call `POST /bookings/:id/cancel` with `Idempotency-Key` and a JSON
+  body containing `reason` (1–500 characters after trimming). Non-owned and
+  missing bookings both return `404 RESOURCE_NOT_FOUND`. Only the customer
+  role can call the endpoint.
+- The booking must be confirmed, the showtime must be scheduled, and no ticket
+  may have been admitted. Cancellation is allowed through exactly 60 minutes
+  before the showtime starts. Ineligible requests return
+  `409 CANCELLATION_NOT_ALLOWED`. See [ADR-005](decisions/ADR-005-cancellation-and-refunds.md).
+- Success returns HTTP 200 with `data` containing `bookingId`, `status`
+  (`CANCELLED`), `cancelledAt`, the stored `reason`, and `refund`
+  (`amountMinor`, `currency`, `status`). Paid orders have status
+  `SIMULATED_REFUNDED` for the full amount actually paid. Zero-VND orders
+  have status `NOT_REQUIRED`. The same record appears as `cancellation`
+  on owner-scoped booking detail. The payment still reports its original
+  verified outcome.
+- The same key and normalized request replay the result. Reusing the key
+  for a different booking or reason returns `409 IDEMPOTENCY_KEY_REUSED`.
+  A new key for an already cancelled booking returns its original result.
+  Seats, tickets and voucher usage change only once.
+
+### Booking tickets
+
+- Owner-scoped `GET /bookings/:id` returns a `tickets` array of issued references containing `id`, `bookingItemId`, and `status`. Before issuance the array is empty. New booking creation responses include `tickets: []`. Replays preserve the original response, which can omit this field for pre-M4 requests. Only ticket detail exposes the QR credential.
+- `GET /tickets/:id` returns ticket detail to the booking owner, with `id`, `bookingItemId`, `status` and the opaque `qrPayload` for a `VALID` ticket on a confirmed booking. Return `qrPayload: null` for other ticket states or ineligible bookings. The QR payload contains no personal data. Absent tickets and tickets belonging to other customers use the same `404 RESOURCE_NOT_FOUND` response. Ticket detail uses `Cache-Control: private, no-store`.
+
+### Staff assignments and admission
+
+- Admins list assignments with `GET /admin/cinemas/:id/staff`. The response contains `data: [{ staffId }]` ordered by staff UUID and the usual pagination `meta`.
+- Admins use `PUT /admin/cinemas/:id/staff/:staffId` to assign an existing active staff member, and `DELETE` on the same path to revoke that assignment. Both accept no body and return 204 on success, including repeats. Missing cinemas and ineligible PUT targets return 404. Each assignment is independent of the user's other cinemas.
+- Only staff can call `POST /tickets/validate`. The JSON body requires `cinemaId` (UUID) and `qrPayload` (the exact 64 lowercase hexadecimal characters from ticket detail). The server derives staff identity from authentication. Invalid fields return 400. Missing authentication returns 401. Wrong roles, missing assignments and tickets from a different cinema return 403, even when the employee works at both cinemas. A well-formed unknown credential at an assigned cinema returns 404.
+- A successful scan returns HTTP 200 with `{ data: { id, status: "ADMITTED", admittedAt } }` using the ticket ID and UTC timestamp. Only a `VALID` ticket on a `CONFIRMED` booking for a `SCHEDULED` showtime qualifies. The admission interval is `[startsAt − 30 minutes, startsAt + 15 minutes)` by PostgreSQL time.
+- In-scope scans of admitted tickets return `409 TICKET_ALREADY_USED`. Other ineligible states return `409 TICKET_INVALID`. An otherwise eligible ticket outside the interval returns `409 ADMISSION_WINDOW_CLOSED`. Rejected scans leave the original audit intact. See the [OpenAPI contract](openapi.yaml).
 
 ## Idempotency and errors
 
