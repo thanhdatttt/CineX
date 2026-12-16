@@ -158,7 +158,7 @@ The containers are named `cinex-api` and `cinex-web`. The web app is available a
 docker compose -f infrastructure/docker/compose.yml ps
 ```
 
-To run automatic reservation expiry and payment reconciliation, start the Redis profile. It includes Redis and the BullMQ worker:
+To run automatic reservation expiry, payment reconciliation and simulated booking notifications, start the Redis profile. It includes Redis and the BullMQ worker:
 
 ```sh
 docker compose -f infrastructure/docker/compose.yml --profile redis up --build
@@ -173,6 +173,12 @@ to 100 due payment attempts per scan. With the worker paused, PostgreSQL
 keeps receipts and payment attempts for recovery. Booking detail reads
 the last saved outcome and payment-pending seats stay protected. Restart
 the worker to resume reconciliation and apply any outstanding results.
+
+A separate `cinex-outbox` queue in the same process handles one simulated
+notification per newly confirmed booking, including zero-VND orders.
+After building the API, use `npm run outbox --prefix apps/api -- status`
+to inspect pending work. See [worker operations](docs/operations.md) for
+upgrade steps, retry limits and replay of failed events.
 
 Stop services with:
 

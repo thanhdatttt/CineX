@@ -43,6 +43,17 @@ The first inventory insert sets `cinema_rooms.layout_locked` in the same transac
 5. **Expiry/release/cancel:** conditionally change state and free only inventory still referencing that reservation. Expiry requires `ACTIVE` and due according to database time. `PAYMENT_PENDING` remains protected while the result is unknown. At the reconciliation deadline, unresolved attempts require manual review per ADR-003. Cancellation applies cutoff/refund policy atomically and cannot make a seat available before policy permits.
 6. **Ticket admission:** `staff_cinemas` has a composite primary key on cinema and staff IDs. A scan locks the selected assignment and active staff account for share before looking up the ticket by unique code. It holds shared locks on the showtime, room, booking and item and an exclusive row lock on the ticket. After any wait it reads PostgreSQL time, checks the cinema, states and admission window, then conditionally changes an unused `VALID` ticket to `ADMITTED`. The same update records `admitted_at` and `validated_by_id`. The latter references the user independently of the assignment, preserving the audit after revocation. A competing scanner sees the committed status. Revocation and admission serialize on the assignment row.
 
+**Booking notification.** The confirmation transaction inserts a
+`booking.confirmed.v1` outbox event. A partial unique index limits this event
+to one per booking. The dispatcher reads due event IDs without holding a
+transaction across Redis calls. A consumer locks an eligible event with
+`FOR UPDATE SKIP LOCKED`, rechecks the booking under a shared lock and
+commits the simulated `booking_notifications` receipt and publication time
+together. The receipt uses the event ID as its primary key and a unique
+booking ID. A savepoint allows the worker to discard a partial delivery
+while retaining the event lock to record retry or failure state. See
+[worker operations](../operations.md) for the retry and replay procedure.
+
 **Ticket issuance.** After claiming all seats and confirming the booking, the
 payment worker inserts one ticket per item before committing the payment result.
 The showtime and payment locks serialize repeated deliveries. An applied success

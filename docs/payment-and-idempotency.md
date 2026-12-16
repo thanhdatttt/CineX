@@ -26,9 +26,12 @@ and [idempotency decision](architecture/decisions/ADR-004-idempotency-and-webhoo
    It confirms the booking and books all its seats together only while the
    original protected reservation still owns them and the showtime remains
    scheduled and before its start. The same transaction issues a ticket for
-   every booking item, including zero-VND sales. A ticket write failure
+   every booking item, including zero-VND sales, and inserts a single
+   `booking.confirmed.v1` event. A ticket or event write failure
    rolls back confirmation so the worker can retry. Unfulfillable successes
    never enter this issuance path. See the [ticket API](architecture/api-design.md#booking-tickets).
+4. The [outbox worker](operations.md) records one simulated notification per
+   confirmed booking. Notification retries preserve the original sale and tickets.
 
 ## Request and event replay
 
@@ -65,7 +68,8 @@ sequenceDiagram
     DB-->>API: Commit complete
     API-->>Simulator: 200 received
     Worker->>DB: Lock showtime then payment and recheck protected seats
-    Worker->>DB: Confirm booking, book seats, issue tickets and mark receipt PROCESSED in one transaction
+    Worker->>DB: Confirm sale, book seats, issue tickets, insert outbox event and mark receipt PROCESSED atomically
+    Worker->>DB: Later, record simulated notification and mark event published atomically
 ```
 
 ### Timeout followed by delayed success

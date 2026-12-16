@@ -10,6 +10,7 @@ import {
 import { releaseHeldResources } from '../reservations/reservation-expiry';
 import { nextReservationStatus } from '../reservations/reservation-state';
 import { issueTickets } from '../tickets/ticket-issuance';
+import { recordBookingConfirmation } from '../outbox/booking-confirmation';
 
 export async function lockPaymentForApplication(
   tx: Prisma.TransactionClient,
@@ -172,6 +173,7 @@ export async function applyPaymentResult(
     data: { status: BookingStatus.CONFIRMED },
   });
   await issueTickets(tx, items);
+  await recordBookingConfirmation(tx, booking.id);
   await recordResult(tx, payment.id, PaymentStatus.SUCCEEDED, null, now);
 }
 

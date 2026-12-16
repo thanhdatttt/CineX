@@ -63,8 +63,14 @@ on disposable PostgreSQL 18 and Redis 7.
 Two simultaneous scans produced one admission and one already-used response.
 The staff ID and admission time survived retries and assignment revocation.
 All 76 unit tests and 151 HTTP tests passed on disposable PostgreSQL 18 and
-Redis 7 after the lint fixes. [M4-T03](tasks/M4-T03-outbox-and-workers.md)
-covers outbox processing. Cancellation awaits the policy decision in [ADR-005](../architecture/decisions/ADR-005-cancellation-and-refunds.md).
+Redis 7 after the lint fixes.
+
+**Progress (2026-12-16).** The project owner approved [M4-T03](tasks/M4-T03-outbox-and-workers.md)
+after independent verification. All 77 unit tests and 155 E2E tests passed
+without skips. The worker resumed pending notifications after restart and
+concurrent delivery produced one receipt per booking. The [operations CLI](../operations.md)
+reported failures and allowed replay only for failed, unpublished events.
+Cancellation remains disabled pending approval of [ADR-005](../architecture/decisions/ADR-005-cancellation-and-refunds.md).
 
 ## M5 — System hardening
 

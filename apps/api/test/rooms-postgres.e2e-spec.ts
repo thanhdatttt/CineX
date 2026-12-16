@@ -23,6 +23,13 @@ import {
   expireDueBatch,
 } from '../src/reservations/reservation-expiry';
 import { reconcilePaymentBatch } from '../src/payments/payment-reconciliation';
+import * as confirmation from '../src/outbox/booking-confirmation';
+import {
+  deliverEvent,
+  outboxStatus,
+  pendingEvents,
+  replayFailedEvent,
+} from '../src/outbox/outbox';
 import * as issuance from '../src/tickets/ticket-issuance';
 import { SeatType, UserRole } from '../src/generated/prisma/enums';
 import {
@@ -3823,6 +3830,36 @@ suite('Room layouts against isolated PostgreSQL', () => {
         await deliver(payment, 'FAILED', randomUUID()).expect(200);
         await reconcilePaymentBatch(db);
         expect(await issuedTickets(payment.bookingId)).toEqual(tickets);
+        const events = await db.outboxEvent.findMany({
+          where: { aggregateId: payment.bookingId },
+        });
+        expect(events).toHaveLength(1);
+        expect(events[0]).toMatchObject({
+          aggregate: 'booking',
+          eventType: 'booking.confirmed.v1',
+          payload: { bookingId: payment.bookingId },
+        });
+        await Promise.all([
+          deliverEvent(db, events[0].id),
+          deliverEvent(db, events[0].id),
+        ]);
+        const receiptAfterDelivery =
+          await db.bookingNotification.findUniqueOrThrow({
+            where: { bookingId: payment.bookingId },
+          });
+        expect(receiptAfterDelivery.eventId).toBe(events[0].id);
+        await deliverEvent(db, events[0].id);
+        expect(
+          await db.bookingNotification.findUniqueOrThrow({
+            where: { bookingId: payment.bookingId },
+          }),
+        ).toEqual(receiptAfterDelivery);
+        expect(
+          await db.outboxEvent.findUniqueOrThrow({
+            where: { id: events[0].id },
+          }),
+        ).toMatchObject({ attempts: 1, lastError: null, failedAt: null });
+        expect(await replayFailedEvent(db, events[0].id)).toBe(false);
         expect(
           await db.showtimeSeat.findMany({
             where: { showtimeId: showtime.id },
@@ -3895,6 +3932,11 @@ suite('Room layouts against isolated PostgreSQL', () => {
 
         await deliver(payment, 'SUCCEEDED', randomUUID()).expect(200);
         await reconcilePaymentBatch(db);
+        expect(
+          await db.outboxEvent.count({
+            where: { aggregateId: payment.bookingId },
+          }),
+        ).toBe(0);
         expect(
           await db.showtimeSeat.findUnique({ where: { id: seats[0].id } }),
         ).toMatchObject({
@@ -4094,7 +4136,200 @@ suite('Room layouts against isolated PostgreSQL', () => {
         ).toMatchObject({ usageCount: 1 });
       });
 
+      async function pendingConfirmation() {
+        const { payment } = await paidAttempt('SUCCESS', 'ZERO');
+        await reconcilePaymentBatch(db);
+        return db.outboxEvent.findFirstOrThrow({
+          where: { aggregateId: payment.bookingId, publishedAt: null },
+        });
+      }
+
+      it('rolls back confirmation, inventory, tickets and event together on outbox failure', async () => {
+        const { payment, reservationId } = await paidAttempt('SUCCESS', 'ZERO');
+        const record = confirmation.recordBookingConfirmation;
+        jest
+          .spyOn(confirmation, 'recordBookingConfirmation')
+          .mockImplementationOnce(async (tx, id) => {
+            await record(tx, id);
+            throw new Error('Injected event failure');
+          });
+        await expect(reconcilePaymentBatch(db)).rejects.toThrow(
+          'Injected event failure',
+        );
+        expect(
+          await db.outboxEvent.count({
+            where: { aggregateId: payment.bookingId },
+          }),
+        ).toBe(0);
+        expect(await issuedTickets(payment.bookingId)).toHaveLength(0);
+        expect(
+          await db.showtimeSeat.count({
+            where: { reservationId, status: 'HELD' },
+          }),
+        ).toBe(2);
+        expect(
+          await db.booking.findUniqueOrThrow({
+            where: { id: payment.bookingId },
+          }),
+        ).toMatchObject({ status: 'PENDING_PAYMENT' });
+        await reconcilePaymentBatch(db);
+        expect(
+          await db.outboxEvent.count({
+            where: { aggregateId: payment.bookingId },
+          }),
+        ).toBe(1);
+      });
+
+      it('defers transient failures, stops after three attempts and replays only once', async () => {
+        const event = await pendingConfirmation();
+        const where = { id: event.id };
+        const simulate = confirmation.simulateConfirmation;
+        const fail = jest
+          .spyOn(confirmation, 'simulateConfirmation')
+          .mockImplementation(async (tx, row) => {
+            await simulate(tx, row);
+            throw Object.assign(new Error('private test detail'), {
+              code: 'P2034',
+            });
+          });
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          await deliverEvent(db, event.id);
+          const saved = await db.outboxEvent.findUniqueOrThrow({ where });
+          expect(saved).toMatchObject({
+            attempts: attempt,
+            lastError: 'P2034',
+            publishedAt: null,
+          });
+          expect(
+            await db.bookingNotification.count({
+              where: { eventId: event.id },
+            }),
+          ).toBe(0);
+          await deliverEvent(db, event.id);
+          expect(fail).toHaveBeenCalledTimes(attempt);
+          if (attempt < 3) {
+            expect(saved.failedAt).toBeNull();
+            expect(saved.nextAttemptAt.getTime()).toBeGreaterThan(
+              event.createdAt.getTime(),
+            );
+            expect(await replayFailedEvent(db, event.id)).toBe(false);
+            await db.outboxEvent.update({
+              where,
+              data: { nextAttemptAt: new Date(0) },
+            });
+          } else expect(saved.failedAt).toBeInstanceOf(Date);
+        }
+        fail.mockRestore();
+        expect((await outboxStatus(db)).failed).toBeGreaterThan(0);
+        expect((await pendingEvents(db)).map((row) => row.id)).not.toContain(
+          event.id,
+        );
+        expect(await replayFailedEvent(db, event.id)).toBe(true);
+        expect(await replayFailedEvent(db, event.id)).toBe(false);
+        await deliverEvent(db, event.id);
+        const published = await db.outboxEvent.findUniqueOrThrow({ where });
+        expect(published.publishedAt).toBeInstanceOf(Date);
+        expect(published).toMatchObject({
+          attempts: 1,
+          failedAt: null,
+          lastError: null,
+        });
+        expect(
+          await db.bookingNotification.count({ where: { eventId: event.id } }),
+        ).toBe(1);
+      });
+
+      it('rereads booking eligibility and quarantines invalid events immediately', async () => {
+        const stale = await pendingConfirmation();
+        await db.booking.update({
+          where: { id: stale.aggregateId },
+          data: { status: 'CANCELLED' },
+        });
+        const invalid = await pendingConfirmation();
+        await db.outboxEvent.update({
+          where: { id: invalid.id },
+          data: { payload: { bookingId: stale.aggregateId } },
+        });
+        for (const [event, code] of [
+          [stale, 'BOOKING_NOT_CONFIRMED'],
+          [invalid, 'INVALID_EVENT'],
+        ] as const) {
+          await deliverEvent(db, event.id);
+          const saved = await db.outboxEvent.findUniqueOrThrow({
+            where: { id: event.id },
+          });
+          expect(saved).toMatchObject({
+            lastError: code,
+            attempts: 1,
+            publishedAt: null,
+          });
+          expect(saved.failedAt).toBeInstanceOf(Date);
+          expect(
+            await db.bookingNotification.count({
+              where: { eventId: event.id },
+            }),
+          ).toBe(0);
+        }
+      });
+
       const redisUrl = process.env.CINEX_EXPIRY_TEST_REDIS_URL;
+      (redisUrl ? it : it.skip)(
+        'recovers pending zero-VND notifications after a forced worker restart',
+        async () => {
+          const target = new URL(redisUrl!);
+          if (
+            target.protocol !== 'redis:' ||
+            !['localhost', '127.0.0.1'].includes(target.hostname)
+          )
+            throw new Error('Use a disposable loopback Redis test instance.');
+          const first = await pendingConfirmation();
+          for (const signal of ['SIGKILL', 'SIGTERM'] as const) {
+            const event =
+              signal === 'SIGKILL' ? first : await pendingConfirmation();
+            const child = spawn(
+              process.execPath,
+              [resolve(__dirname, '../dist/expiry-worker.js')],
+              {
+                env: {
+                  ...process.env,
+                  DATABASE_URL: databaseUrl,
+                  REDIS_URL: redisUrl,
+                },
+                stdio: 'ignore',
+              },
+            );
+            const exited = once(child, 'exit');
+            try {
+              const deadline = Date.now() + 20000;
+              while (
+                !(
+                  await db.outboxEvent.findUniqueOrThrow({
+                    where: { id: event.id },
+                  })
+                ).publishedAt
+              ) {
+                if (child.exitCode !== null || Date.now() > deadline)
+                  throw new Error('Notification was not recovered.');
+                await new Promise((resolve) => setTimeout(resolve, 100));
+              }
+              expect(
+                await db.bookingNotification.count({
+                  where: { eventId: event.id },
+                }),
+              ).toBe(1);
+              expect(
+                await db.bookingNotification.count({
+                  where: { eventId: first.id },
+                }),
+              ).toBe(1);
+            } finally {
+              child.kill(signal);
+              await exited;
+            }
+          }
+        },
+        50000,
+      );
       (redisUrl ? it : it.skip)(
         'applies a delayed attempt through the scheduled worker',
         async () => {
