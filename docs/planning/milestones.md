@@ -20,6 +20,8 @@ Tasks: [M1-T01](tasks/M1-T01-domain-schema.md), [M1-T02](tasks/M1-T02-auth-and-a
 
 ## M2 — Safe reservations
 
+Handover: [M2 implementation and verification summary](m2-handover.md).
+
 Tasks: [M2-T01](tasks/M2-T01-reservation-state-and-data.md), [M2-T02](tasks/M2-T02-idempotency-foundation.md), [M2-T03](tasks/M2-T03-atomic-seat-reservation.md), [M2-T04](tasks/M2-T04-release-and-expiry.md), [M2-T05](tasks/M2-T05-reservation-correctness-evidence.md).
 
 **Exit:** reservation is all-or-nothing, owner-scoped, retry-safe, recoverable after restart, and proven against PostgreSQL contention (including 1,000 contenders for one seat).
@@ -29,6 +31,8 @@ Tasks: [M2-T01](tasks/M2-T01-reservation-state-and-data.md), [M2-T02](tasks/M2-T
 **Follow-up (2026-12-14), approved.** The expanded single-seat test produced one successful hold and 999 seat conflicts with Redis running and again with Redis stopped. See the [M2-T05 verification record](tasks/M2-T05-reservation-correctness-evidence.md).
 
 ## M3 — Booking and payment
+
+Handover: [M3 implementation and verification summary](m3-handover.md).
 
 Tasks: [M3-T01](tasks/M3-T01-booking-and-price-snapshots.md), [M3-T02](tasks/M3-T02-voucher-redemption.md), [M3-T03](tasks/M3-T03-mock-payment-adapter.md), [M3-T04](tasks/M3-T04-payment-start-and-protection.md), [M3-T05](tasks/M3-T05-webhook-receipt-and-verification.md), [M3-T06](tasks/M3-T06-payment-application-and-reconciliation.md).
 
