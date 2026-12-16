@@ -16,6 +16,10 @@
 
 **Decisions.** Vouchers apply to any customer and showtime under a global limit. Codes are trimmed and compared case-insensitively. Percentage discounts round down in VND, and the configured cap applies to both discount types. The final total may be zero. Creating a booking consumes one use. A pre-payment release or processed expiry restores the use once and leaves the historical discount intact.
 
+**Payment follow-up.** [M3-T06](M3-T06-payment-application-and-reconciliation.md)
+also restores the use on definitive payment failure when it releases the
+protected hold. Unknown outcomes preserve the use.
+
 **Evidence.** The PostgreSQL HTTP tests under `transactional voucher redemption` cover admin authorization and edits, normalized code uniqueness, server-only discount calculation, historical rules, integer rounding, both discount caps, zero totals, invalid voucher errors, and replay. Independent customers on different showtimes competed for the final voucher use. Exactly one booking, one redemption and one increment were persisted. Separate tests cover hold expiry while waiting for the voucher lock, duplicate release, background expiry, seat reclaim and protection of payment-pending uses.
 
 - `npm test` passed all 47 unit tests.

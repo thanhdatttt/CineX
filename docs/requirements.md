@@ -475,14 +475,17 @@ success.
 The system must not blindly free the seats at step 4. Implement a
 defined protection/reconciliation policy:
 
--   Starting payment atomically changes reservation/booking to a
-    payment-pending state while checking that the reservation is still
-    valid.
+-   Starting payment atomically checks the live hold, sets the reservation
+    to `PAYMENT_PENDING`, and records the payment attempt. The booking
+    remains `PENDING_PAYMENT` until the result is applied.
 -   Expiry processing must atomically inspect reservation state and
     expiry time.
 -   A payment-pending reservation is not released solely due to the
     original hold TTL.
 -   Payment attempts have a bounded processing/reconciliation deadline.
+    M3 defaults to 30 minutes. At the deadline, an unresolved attempt
+    records `MANUAL_REVIEW_REQUIRED` while preserving held seats and
+    voucher quota. A later verified outcome can still resolve the attempt.
 -   If payment is definitively failed, release the seats safely.
 -   If payment succeeds while the reservation is still protected and
     owns the seats, confirm the booking.
@@ -1292,6 +1295,9 @@ integration tests pass, including 1,000 concurrent attempts for one seat.
 invalid webhook scenarios pass without duplicate charges/effects or
 overselling.
 
+**Delivery record.** See the [M3 acceptance and test evidence](planning/milestones.md#m3--booking-and-payment)
+and the [implemented payment lifecycle](payment-and-idempotency.md).
+
 ### Phase 4 --- Tickets and asynchronous processing
 
 -   Ticket issuance and validation.
@@ -1341,7 +1347,7 @@ The repository must include or update:
 4.  `docs/reservation-and-concurrency.md` --- state machine, locking
     strategy, transaction boundaries, race scenarios, and benchmark
     comparison.
-5.  `docs/payment-and-idempotency.md` --- payment lifecycle, webhook
+5.  [Payment and idempotency](payment-and-idempotency.md) --- payment lifecycle, webhook
     verification, idempotency scope, duplicate handling, and
     reconciliation.
 6.  `docs/operations.md` --- jobs, retries, outbox, cache invalidation,

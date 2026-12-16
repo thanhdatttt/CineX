@@ -2,7 +2,7 @@
 
 **Objective.** Let customers turn a valid reservation into a booking, apply a voucher, and follow the server-reported payment result.
 
-**Requirements references.** [Frontend requirements](../../requirements.md#13-frontend-requirements), [booking detail and payment status API](../../architecture/api-design.md#booking-detail-and-payment-status-planned-m3-t01-and-m3-t06), and [checkout reference](../../UI_reference/checkout_payment_aura_cinemas/).
+**Requirements references.** [Frontend requirements](../../requirements.md#13-frontend-requirements), [booking detail and payment status API](../../architecture/api-design.md#booking-detail-and-payment-status), and [checkout reference](../../UI_reference/checkout_payment_aura_cinemas/).
 
 **Dependencies.** M6-T03, M3-T01, M3-T02, M3-T03, M3-T04, M3-T06.
 

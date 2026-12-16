@@ -17,8 +17,8 @@
 ID, booking ID, amount, currency, and original submission timestamp.
 The mock derives a stable provider reference from the attempt ID. The
 same attempt, scenario, and configuration reconstruct the same outcome
-and signed event after restart. A future caller must retain that simulation
-context while an attempt is pending.
+and signed event after restart. Payment initiation persists the scenario and
+timing settings for worker lookup after restart.
 
 | Scenario | Start | Authoritative lookup and mock events |
 | --- | --- | --- |
@@ -35,7 +35,9 @@ the exact UTF-8 JSON bytes with HMAC-SHA256 and encodes the signature as
 The event carries `provider`, `providerReference`, `providerEventId`,
 `bookingId`, `amountMinor` (a decimal string for exact integer VND),
 `currency`, `status`, and `occurredAt`. Receipt persistence, matching
-against the payment attempt, and application belong to M3-T05 and M3-T06.
+against the payment attempt, and application are documented in
+[M3-T05](M3-T05-webhook-receipt-and-verification.md) and
+[M3-T06](M3-T06-payment-application-and-reconciliation.md).
 
 **Status.** Implemented, verified, and approved on 2026-12-15.
 

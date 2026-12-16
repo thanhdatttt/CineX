@@ -19,8 +19,9 @@ bytes, validates an allowlisted event schema, and matches the reference,
 booking, amount, and currency to the stored attempt. It acknowledges after
 PostgreSQL commits one `RECEIVED` record per provider event ID. Quarantine
 stores only the rejection reason and body digest under a separate unique
-key. A rejected delivery cannot occupy an authentic event ID. Payment
-application belongs to M3-T06.
+key. A rejected delivery cannot occupy an authentic event ID. The
+[M3-T06 worker](M3-T06-payment-application-and-reconciliation.md) applies
+accepted receipts after they are stored.
 
 **Verification.** `npm test` passed all 57 unit tests.
 `NODE_OPTIONS=--experimental-vm-modules npm run test:e2e` passed all

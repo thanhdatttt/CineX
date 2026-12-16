@@ -25,6 +25,9 @@ cannot be fulfilled is recorded for compensation. A zero-amount booking
 uses its trusted internal result. Booking detail exposes the latest
 payment state and reconciliation marker to its owner.
 
+The [payment lifecycle and recovery guide](../../payment-and-idempotency.md)
+records the webhook, timeout and duplicate-delivery flows.
+
 **Status.** Implemented, verified, and approved on 2026-12-15.
 
 **Verification.** `npm test` passed all 57 unit tests.

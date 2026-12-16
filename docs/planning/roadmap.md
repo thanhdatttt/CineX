@@ -2,11 +2,19 @@
 
 ## Current baseline
 
-As of 2026-12-13, M2 is complete following project owner approval of all five reservation tasks. [Milestone acceptance records](milestones.md#m2--safe-reservations).
+As of 2026-12-15, the project owner has accepted M3-T01 through M3-T06.
+The backend now supports server-priced bookings, voucher redemption,
+mock payments and durable reconciliation. Confirmed bookings and booked
+seats are ready for [M4-T01 ticket issuance](tasks/M4-T01-ticket-issuance.md).
+See the [Milestone 3 acceptance record](milestones.md#m3--booking-and-payment).
 
 ### Foundation baseline (2026-11-11)
 
-As of 2026-11-11, M0 is complete. The repository has a runnable React/TypeScript/Tailwind/Vite client and NestJS modular-monolith API scaffold, root quality/development commands, Prisma configured for environment-provided Neon PostgreSQL, and Docker Compose for the API/web plus optional Redis (never PostgreSQL). API startup validates required configuration; local/test/production targets are documented separately. Docker images built from clean lockfile installs; API and web health checks passed, optional Redis reached healthy, unit and e2e tests passed, and build/lint/typecheck/Prisma validation passed. These are foundation checks only: CineX product flows and domain persistence are not implemented yet.
+M0 established the runnable React/TypeScript/Tailwind/Vite client and NestJS
+API scaffold, root development and quality commands, Prisma with
+environment-provided Neon PostgreSQL, and Compose for the API, web and
+optional Redis. API startup validates required configuration. See the M0
+acceptance evidence below for the checks recorded at the time.
 
 ## Delivery order
 
@@ -39,6 +47,7 @@ Cancellation/refund cutoff, refund amount, fee/voucher handling, and when seats 
 - [API design](../architecture/api-design.md)
 - [Database design](../architecture/database-design.md)
 - [Security design](../architecture/security-design.md)
+- [Payment lifecycle, idempotency and recovery](../payment-and-idempotency.md)
 - [Architecture decisions](../architecture/decisions/)
 - [Neon PostgreSQL hosting decision](../architecture/decisions/ADR-008-neon-postgres-hosting.md)
 - [Optional TMDB and VietQR support integrations](../architecture/decisions/ADR-009-optional-tmdb-vietqr.md)

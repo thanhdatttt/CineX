@@ -1,6 +1,11 @@
 # Database Design
 
-Neon-hosted PostgreSQL is the database for all environments and the authority for inventory and transaction state. Prisma connects using a connection string supplied through environment variables and manages schema/migrations; use migrations for constraints/indexes Prisma cannot express. Use isolated Neon targets for development and integration tests; never run destructive tests or development seeds against production. Docker does not run PostgreSQL. Persist UTC timestamps and exact money (integer minor units for VND or exact decimal), never floating point.
+PostgreSQL is the authority for inventory and transaction state. CineX uses
+Neon for hosted databases and can run integration tests on a disposable
+local PostgreSQL instance. Prisma connects through environment configuration
+and manages migrations, including SQL constraints Prisma cannot express.
+The [test setup](../../README.md#quality-commands) documents isolated targets.
+Money uses integer VND minor units and timestamps use UTC.
 
 ## Entities and ownership
 
@@ -14,7 +19,7 @@ Historical rows use `ON DELETE RESTRICT`: movies and rooms referenced by showtim
 | Catalogue | `Movie`; `Cinema(timezone)`; `CinemaRoom -> Cinema`; `Seat -> CinemaRoom` with row/number/type. A physical seat has no availability state. |
 | Schedule | `Showtime -> Movie, CinemaRoom` with start/end/status; `ShowtimeSeat -> Showtime, Seat` with current state, owner reference, version and price. Generate one inventory row per eligible seat. |
 | Hold/sale | `Reservation -> User, Showtime`; `ReservationItem -> Reservation, ShowtimeSeat` with price snapshot; `Booking -> User, Reservation`; `BookingItem -> Booking, ShowtimeSeat` with charged price snapshot. |
-| Money | `Voucher` and redemption/usage; `Payment -> Booking` with provider reference, amount, currency, status, idempotency reference; `PaymentWebhook` with provider event ID, signature/processing state and safely retained payload. |
+| Money | `VoucherRedemption -> Voucher, Booking, User` with an exact amount, rule snapshot and release timestamp. `Payment -> Booking` with provider reference, integer `BIGINT` amount, current status, separate start status, dispatch claim and next reconciliation time. `PaymentWebhook` links verified receipts to the attempt and stores a globally unique provider event ID. Quarantined deliveries use a separate unique digest-based key. |
 | Admission/reliability | `Ticket -> BookingItem` with opaque unique code, status and validation fields; `IdempotencyKey` with scope/key/fingerprint/status/resource response; `OutboxEvent` with aggregate, event type, payload, publish status and timestamps. |
 
 The first inventory insert sets `cinema_rooms.layout_locked` in the same transaction. The migration also locks layouts with existing inventory. PostgreSQL triggers reject changes to structural room/seat fields and deletion after the lock is set. Inventory seats must belong to the showtime room, and a showtime cannot change rooms while it has inventory. Room status and seat eligibility affect future scheduling only. Room layout writes take a room row lock before reading or editing seats. M1-T05 inventory generation must acquire the same room lock (`FOR NO KEY UPDATE`) before reading eligible seats, then generate inventory in that transaction. Scheduling must enforce cinema context and prevent overlapping room schedules (including configured turnover buffer).
@@ -38,11 +43,15 @@ The first inventory insert sets `cinema_rooms.layout_locked` in the same transac
 5. **Expiry/release/cancel:** conditionally change state and free only inventory still referencing that reservation. Expiry requires `ACTIVE` and due according to database time. `PAYMENT_PENDING` remains protected while the result is unknown. At the reconciliation deadline, unresolved attempts require manual review per ADR-003. Cancellation applies cutoff/refund policy atomically and cannot make a seat available before policy permits.
 6. **Ticket admission:** single conditional update from valid/unused to admitted, checking showtime and booking; persist validating staff and timestamp in the same transaction.
 
-Every asynchronous effect's outbox row is committed with its domain transition. Redis is never evidence of ownership or payment. See [ADR-002](decisions/ADR-002-database.md) for the selected locking approach and trade-off.
+The M3 worker resumes from committed payment and receipt rows in PostgreSQL.
+Ticket issuance and other downstream effects follow the
+[outbox decision](decisions/ADR-004-idempotency-and-webhook-processing.md)
+when they are introduced. See [ADR-002](decisions/ADR-002-database.md) for
+the locking approach.
 
 Pre-payment release and expiry restore quota in the inventory transaction. Only redemptions with an unset `released_at` can restore a use. Batch restoration locks affected voucher definitions in voucher ID order. Admin edits lock the same voucher row and validate the resulting limit against current usage. The redemption row retains the applied discount and rule after release.
 
-The voucher migration normalizes existing codes. If two existing codes normalize to the same value, PostgreSQL rolls back the migration under the unique constraint. Resolve the duplicate definitions before retrying. Legacy redemption rows retain their amounts and have an empty rule snapshot when the original rule was never recorded.
+The voucher migration normalizes existing codes. If two existing codes normalize to the same value, PostgreSQL rolls back the migration under the unique constraint. Resolve the duplicate definitions before retrying. Legacy redemptions retain their amounts and can have a null rule snapshot.
 
 The scheduled payment scan reads a bounded set of durable receipts and
 due attempts from PostgreSQL. Each attempt records its next scan time and

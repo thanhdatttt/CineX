@@ -14,8 +14,9 @@
 
 **Decision.** A booking with no amount due uses an internal no-charge
 result. The start transaction validates its booking and hold using the
-same rules as a paid booking. M3-T06 will apply the internal result to
-the booking using the shared confirmation rules.
+same rules as a paid booking. The
+[M3-T06 worker](M3-T06-payment-application-and-reconciliation.md) applies
+the internal result using the shared confirmation rules.
 
 **Implementation.** Creation of the protected attempt and its idempotency
 reference share a PostgreSQL transaction. The adapter is called afterward

@@ -6,11 +6,12 @@ info:
     Contract for the routes currently implemented. Query parameters are single
     values. Unknown fields and unexpected query parameters return 400.
     Numeric path and query parameters use decimal digits only. JSON body
-    integers must be numbers. Movie and cinema text fields reject NUL characters.
+    integers use numbers except where a field is explicitly defined as a string.
+    Movie and cinema text fields reject NUL characters.
     Bodies use application/json and are limited to
     100 KiB. Operations without a request body accept no fields in the body.
-    Reservation creation requires Idempotency-Key. Future payment contracts
-    will declare the header on the operations that require it.
+    Reservation creation, booking creation, and payment initiation each
+    require Idempotency-Key.
 paths:
   /:
     get:
@@ -546,11 +547,7 @@ paths:
         Changing the payload of a recorded request returns 409 IDEMPOTENCY_KEY_REUSED.
       security: *bearer
       parameters:
-        - name: Idempotency-Key
-          in: header
-          required: true
-          description: One value with visible ASCII characters, excluding commas.
-          schema: { type: string, minLength: 1, maxLength: 255 }
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -733,17 +730,136 @@ paths:
         '403': *forbidden
         '404': *notFound
         '409': { $ref: '#/components/responses/ShowtimeConflict' }
-  /bookings/{id}:
+  /admin/vouchers:
     get:
-      summary: Read a customer's booking and latest payment result
-      security:
-        - bearerAuth: []
+      summary: List vouchers (admin)
+      description: Sorts by creation time descending, then by ID descending.
+      security: *bearer
       parameters:
-        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: Booking detail with the latest payment attempt, if any
+          description: Paginated voucher definitions
           content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Voucher' }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+    post:
+      summary: Create a voucher (admin)
+      security: *bearer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateVoucher' }
+      responses:
+        '201': { $ref: '#/components/responses/VoucherResult' }
+        '400': &voucherValidation
+          description: VALIDATION_ERROR, INVALID_VOUCHER_WINDOW, or INVALID_VOUCHER_DISCOUNT
+          content: &milestone3Error
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': *unauthenticated
+        '403': *forbidden
+        '409':
+          description: VOUCHER_CODE_EXISTS
+          content: *milestone3Error
+        '413': *tooLarge
+        '415': *unsupported
+  /admin/vouchers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Read a voucher (admin)
+      security: *bearer
+      responses:
+        '200': { $ref: '#/components/responses/VoucherResult' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
+    patch:
+      summary: Edit a voucher (admin)
+      description: Use null to remove the cap or usage limit. Set isActive to false to disable the voucher.
+      security: *bearer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateVoucher' }
+      responses:
+        '200': { $ref: '#/components/responses/VoucherResult' }
+        '400': *voucherValidation
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
+        '409':
+          description: VOUCHER_CODE_EXISTS or VOUCHER_LIMIT_BELOW_USAGE
+          content: *milestone3Error
+        '413': *tooLarge
+        '415': *unsupported
+  /bookings:
+    get:
+      summary: List the authenticated customer's bookings
+      description: Sorts by creation time descending, then by ID descending.
+      security: *bearer
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated booking summaries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/BookingSummary' }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+    post:
+      summary: Create a booking from the customer's active hold
+      description: >-
+        The server snapshots held-seat prices and applies any voucher.
+        For seven days the same customer, key and normalized request replay
+        the original result. Creation leaves the hold active under its original expiry.
+      security: *bearer
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reservationId]
+              properties:
+                reservationId: *id
+                voucherCode: &voucherCode
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                  description: Length applies after trimming. Code matching is case-insensitive.
+      responses:
+        '201':
+          description: Booking detail in PENDING_PAYMENT with payment set to null
+          content: &bookingDetailResult
             application/json:
               schema:
                 type: object
@@ -753,11 +869,87 @@ paths:
         '400': *badRequest
         '401': *unauthenticated
         '403': *forbidden
+        '404':
+          description: RESOURCE_NOT_FOUND for a missing or foreign reservation, or VOUCHER_NOT_FOUND
+          content: *milestone3Error
+        '409':
+          description: >-
+            RESERVATION_EXPIRED, CONFLICT, SHOWTIME_CLOSED, SEAT_UNAVAILABLE,
+            BOOKING_ALREADY_EXISTS, VOUCHER_INACTIVE, VOUCHER_MINIMUM_SPEND,
+            VOUCHER_EXHAUSTED, IDEMPOTENCY_KEY_REUSED, or IDEMPOTENCY_IN_PROGRESS
+          content: *milestone3Error
+        '413': *tooLarge
+        '415': *unsupported
+  /bookings/{id}:
+    get:
+      summary: Read a customer's booking and latest payment result
+      security: *bearer
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Booking detail with the latest payment attempt, if any
+          content: *bookingDetailResult
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
         '404': *notFound
+  /bookings/{id}/payment:
+    post:
+      summary: Start payment for the customer's booking
+      description: >-
+        Protects the reservation and records one payment attempt for the eligible
+        booking. The start result is replayable for seven days. Read booking detail
+        for the latest applied result. Zero-VND bookings use provider internal.
+      security: *bearer
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                scenario:
+                  type: string
+                  enum: [SUCCESS, FAILED, TIMEOUT, DELAYED, DUPLICATE, INVALID]
+                  default: SUCCESS
+                  description: Mock scenario for development and test. Send an empty object for the default.
+      responses:
+        '201':
+          description: Saved payment initiation result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/PaymentStart' }
+        '400':
+          description: VALIDATION_ERROR or MOCK_SCENARIO_NOT_APPLICABLE
+          content: *milestone3Error
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
+        '409':
+          description: >-
+            RESERVATION_EXPIRED, PAYMENT_NOT_STARTABLE, SHOWTIME_CLOSED, SEAT_UNAVAILABLE,
+            PAYMENT_TOTAL_INVALID, IDEMPOTENCY_KEY_REUSED, or IDEMPOTENCY_IN_PROGRESS
+          content: *milestone3Error
+        '413': *tooLarge
+        '415': *unsupported
+        '503':
+          description: PAYMENT_GATEWAY_UNAVAILABLE
+          content: *milestone3Error
   /webhooks/mock-payment:
     post:
       summary: Receive a signed mock gateway event
-      description: Returns an acknowledgement after durable receipt. Duplicate event IDs replay the acknowledgement.
+      description: >-
+        Accepts uncompressed UTF-8 JSON with development or test mock signing configuration.
+        Returns an acknowledgement after durable receipt. Duplicate event IDs replay the acknowledgement.
       parameters:
         - name: X-Mock-Payment-Signature
           in: header
@@ -775,12 +967,18 @@ paths:
               properties:
                 provider: { type: string, enum: [mock] }
                 providerEventId: { type: string, pattern: '^[A-Za-z0-9_-]{1,255}$' }
-                providerReference: { type: string, description: Mock provider reference derived from the payment attempt }
+                providerReference: { type: string, description: The prefix mock_ followed by the payment attempt UUID }
                 bookingId: { type: string, format: uuid }
-                amountMinor: { type: string, pattern: '^(0|[1-9][0-9]{0,18})$', description: Whole VND in the signed event }
+                amountMinor:
+                  type: string
+                  pattern: '^(0|[1-9][0-9]{0,18})$'
+                  description: Whole VND in the signed event, up to 9223372036854775807.
                 currency: { type: string, pattern: '^[A-Z]{3}$' }
                 status: { type: string, enum: [SUCCEEDED, FAILED] }
-                occurredAt: { type: string, format: date-time, description: UTC timestamp in the format emitted by the mock }
+                occurredAt:
+                  type: string
+                  format: date-time
+                  description: Canonical UTC timestamp from Date.toISOString(), with milliseconds and a trailing Z.
       responses:
         '200':
           description: Receipt committed
@@ -791,11 +989,17 @@ paths:
                 required: [received]
                 properties:
                   received: { type: boolean, enum: [true] }
-        '400': { description: Invalid input (VALIDATION_ERROR) or an invalid or mismatched signed event (WEBHOOK_PAYLOAD_INVALID or WEBHOOK_PAYMENT_MISMATCH) }
-        '401': { description: Missing or invalid webhook signature (WEBHOOK_SIGNATURE_INVALID) }
+        '400':
+          description: VALIDATION_ERROR, WEBHOOK_PAYLOAD_INVALID, or WEBHOOK_PAYMENT_MISMATCH
+          content: *milestone3Error
+        '401':
+          description: Missing or invalid webhook signature (WEBHOOK_SIGNATURE_INVALID)
+          content: *milestone3Error
         '413': *tooLarge
         '415': *unsupported
-        '503': { description: Mock gateway configuration is unavailable (PAYMENT_GATEWAY_UNAVAILABLE) }
+        '503':
+          description: Mock gateway configuration is unavailable (PAYMENT_GATEWAY_UNAVAILABLE)
+          content: *milestone3Error
 components:
   securitySchemes:
     bearerAuth:
@@ -804,6 +1008,12 @@ components:
       bearerFormat: JWT
       description: Send one Authorization header with a CineX access token.
   parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: One value with visible ASCII characters, excluding commas.
+      schema: { type: string, minLength: 1, maxLength: 255 }
     Id:
       name: id
       in: path
@@ -833,6 +1043,81 @@ components:
       required: true
       schema: *id
   schemas:
+    PageMeta:
+      type: object
+      required: [page, limit, total, totalPages]
+      properties:
+        page: { type: integer, minimum: 1 }
+        limit: { type: integer, minimum: 1 }
+        total: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    CreateVoucher:
+      type: object
+      additionalProperties: false
+      required: [code, discountType, discountValue, startsAt, endsAt]
+      properties: &voucherFields
+        code: *voucherCode
+        discountType: { type: string, enum: [FIXED_AMOUNT, PERCENTAGE] }
+        discountValue:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          description: Whole VND for FIXED_AMOUNT. An integer from 1 to 100 for PERCENTAGE.
+        maxDiscountMinor: { type: integer, nullable: true, minimum: 0, maximum: 2147483647 }
+        minimumSpendMinor: { type: integer, minimum: 0, maximum: 2147483647 }
+        usageLimit: { type: integer, nullable: true, minimum: 1, maximum: 2147483647 }
+        startsAt: &voucherInstant
+          type: string
+          format: date-time
+          description: ISO timestamp with a UTC offset, including Z for UTC.
+        endsAt: *voucherInstant
+        isActive: { type: boolean }
+    UpdateVoucher:
+      type: object
+      additionalProperties: false
+      properties: *voucherFields
+    Voucher:
+      allOf:
+        - type: object
+          required: [code, discountType, discountValue, maxDiscountMinor, minimumSpendMinor, usageLimit, startsAt, endsAt, isActive]
+          properties: *voucherFields
+        - type: object
+          required: [id, usageCount, createdAt, updatedAt]
+          properties:
+            id: *id
+            usageCount: { type: integer, minimum: 0 }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    BookingSummary:
+      type: object
+      required: [id, reservationId, showtimeId, status, createdAt, price]
+      properties:
+        id: *id
+        reservationId: *id
+        showtimeId: *id
+        status: &bookingStatus { type: string, enum: [PENDING_PAYMENT, PAYMENT_FAILED, CONFIRMED, CANCELLED, REFUNDED] }
+        createdAt: { type: string, format: date-time }
+        price:
+          type: object
+          required: [currency, totalMinor]
+          properties:
+            currency: { type: string, enum: [VND] }
+            totalMinor: { type: integer, format: int64, minimum: 0 }
+    PaymentStart:
+      type: object
+      required: [id, bookingId, provider, providerReference, status, amountMinor, currency, reconciliationDeadline]
+      properties:
+        id: *id
+        bookingId: *id
+        provider: { type: string, enum: [mock, internal] }
+        providerReference: { type: string }
+        status:
+          type: string
+          enum: [PENDING, OUTCOME_UNKNOWN, FAILED, SUCCEEDED]
+          description: Replayable initiation result. The booking detail reports the current applied status.
+        amountMinor: { type: integer, format: int64, minimum: 0 }
+        currency: { type: string, enum: [VND] }
+        reconciliationDeadline: { type: string, format: date-time }
     BookingDetail:
       type: object
       required: [id, reservationId, showtimeId, status, createdAt, price, items, payment]
@@ -840,7 +1125,7 @@ components:
         id: { type: string, format: uuid }
         reservationId: { type: string, format: uuid }
         showtimeId: { type: string, format: uuid }
-        status: { type: string, enum: [PENDING_PAYMENT, PAYMENT_FAILED, CONFIRMED, CANCELLED, REFUNDED] }
+        status: *bookingStatus
         createdAt: { type: string, format: date-time }
         price:
           type: object
@@ -1049,6 +1334,15 @@ components:
             message: { type: string }
             requestId: { type: string, format: uuid }
   responses:
+    VoucherResult:
+      description: Voucher definition
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/Voucher' }
     Validation:
       description: Malformed JSON or invalid request fields (VALIDATION_ERROR)
       headers: &requestIdHeader
