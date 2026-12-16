@@ -1,6 +1,6 @@
 # CineX
 
-CineX is a movie ticket booking system designed to demonstrate transactional seat booking, idempotent payment handling, and recoverable background work. The repository is at the runnable foundation stage; customer and staff product flows are planned but not implemented yet.
+CineX is a movie ticket booking system designed to demonstrate transactional seat booking, idempotent payment handling, and recoverable background work. The API implements identity, catalogue browsing and scheduling, atomic seat holds, server-priced bookings, voucher redemption, and mock payment reconciliation. The web app is still a starter shell. Ticket issuance and staff admission are scheduled for M4. See the [Milestone 3 acceptance record](docs/planning/milestones.md#m3--booking-and-payment).
 
 ## Project layout
 
@@ -92,6 +92,33 @@ Select the target explicitly by setting that environment's `DATABASE_URL` before
 
 Prisma Migrate transfers the schema, not existing rows. If you already have data in another PostgreSQL database, create the Neon database/branch, take a dump from the source, and restore it into the Neon target using PostgreSQL's `pg_dump` and `pg_restore` tools. Verify the target URL and backup before restoring; a restore can overwrite objects in the destination. For a schema-only setup with no existing data, use the Prisma migration commands above instead.
 
+## Internal mock payment adapter
+
+The mock adapter is available for backend development and tests with
+`NODE_ENV=development` or `NODE_ENV=test`. Set a separate
+`MOCK_PAYMENT_WEBHOOK_SECRET` of at least 32 bytes using a random value
+from `openssl rand -base64 48`. Start the [background worker](#docker-compose)
+to apply results. Using a customer access token, hold seats with
+`POST /reservations`, create a booking with `POST /bookings` and its
+`reservationId`, then send `{}` to `POST /bookings/:id/payment`. Use a
+separate `Idempotency-Key` for each new operation and reuse that key if you
+retry the request. Send an optional `voucherCode` when creating the booking
+or an optional mock `scenario` when starting a positive-amount payment.
+
+Read `GET /bookings/:id` for the saved booking and payment status.
+`CONFIRMED` on the booking indicates confirmation. Zero-VND bookings use
+an internal no-charge result. The worker reconciles mock payments by
+looking them up and also applies signed receipts posted to
+`/webhooks/mock-payment` by a simulator or test. See the
+[payment lifecycle and recovery guide](docs/payment-and-idempotency.md)
+and the [HTTP contract](docs/architecture/api-design.md#start-booking-payment).
+
+`MOCK_PAYMENT_DELAY_MS` defaults to 5000. A blank
+`MOCK_PAYMENT_TIMEOUT_RESOLUTION_MS` uses that same delay. Set it to
+`never` to keep a timeout outcome unresolved, or use a positive delay
+in milliseconds to simulate a later success. Both delays accept up to
+2147483647 milliseconds.
+
 ## Docker Compose
 
 After creating `apps/api/.env` and setting its development Neon connection string as described above, build and run the API and web containers:
@@ -106,15 +133,21 @@ The containers are named `cinex-api` and `cinex-web`. The web app is available a
 docker compose -f infrastructure/docker/compose.yml ps
 ```
 
-To run automatic reservation expiry, start the Redis profile. It includes Redis and the BullMQ worker:
+To run automatic reservation expiry and payment reconciliation, start the Redis profile. It includes Redis and the BullMQ worker:
 
 ```sh
 docker compose -f infrastructure/docker/compose.yml --profile redis up --build
 ```
 
-For a host-run worker set `REDIS_URL` (for example `redis://127.0.0.1:6379`) and the same development `DATABASE_URL` as the API, then run `npm run start:expiry --prefix apps/api`. Use a dedicated Redis instance or logical database per CineX environment.
+For a host-run worker set `REDIS_URL` (for example `redis://127.0.0.1:6379`) and the same development `DATABASE_URL` and mock environment settings as the API, then run `npm run start:expiry --prefix apps/api`. Use a dedicated Redis instance or logical database per CineX environment.
 
 BullMQ schedules a scan every five seconds in the `cinex-reservation-expiry` queue. Each scan reads up to 100 due active holds from PostgreSQL. Overdue work survives worker downtime in PostgreSQL. Detail reads report effective expiry even while processing is paused. A failed scan gets up to three attempts with exponential backoff and jitter. The queue retains the last 100 failed scans. The failed reason includes a sanitized diagnostic code (for example `P2010/40001` for a raw-query serialization failure). Worker logs correlate this code with the job ID and attempt. Unrecognized errors use `UNKNOWN`. For repeated failures inspect worker logs and service connectivity, correct the cause, then restart the worker. Startup registers the schedule and subsequent scans recover remaining holds.
+
+The same worker applies up to 100 payment webhook receipts and checks up
+to 100 due payment attempts per scan. With the worker paused, PostgreSQL
+keeps receipts and payment attempts for recovery. Booking detail reads
+the last saved outcome and payment-pending seats stay protected. Restart
+the worker to resume reconciliation and apply any outstanding results.
 
 Stop services with:
 
@@ -142,7 +175,7 @@ npm run build
 
 `npm run test:e2e` runs the HTTP tests. Set `CINEX_NEON_TEST_DATABASE_URL` to run the PostgreSQL integration suite (`rooms-postgres.e2e-spec.ts`) on an isolated Neon test branch. Use a direct URL with `sslmode=require`. For a local run, set `CINEX_ROOM_TEST_DATABASE_URL` to a disposable PostgreSQL database named `cinex_room_test` on loopback. Set only one of these variables. Confirm the selected database is disposable before applying the migrations with the same URL as `DATABASE_URL`. Run `NODE_OPTIONS=--experimental-vm-modules npm run test:e2e` to let Jest load Prisma's query engine. The PostgreSQL suite inserts fixtures, so discard the test database afterwards.
 
-To include the BullMQ restart and failure-diagnostics tests, build the API with `npm run build --prefix apps/api` and set `CINEX_EXPIRY_TEST_REDIS_URL` to a disposable loopback Redis instance in addition to the selected PostgreSQL test target before running the E2E suite.
+To include worker restart, failure diagnostics, and scheduled payment reconciliation in E2E, build the API with `npm run build --prefix apps/api` and set `CINEX_EXPIRY_TEST_REDIS_URL` to a disposable loopback Redis instance in addition to the selected PostgreSQL test target.
 
 To run only the 1,000-request single-seat contention test against the selected PostgreSQL test database, run:
 

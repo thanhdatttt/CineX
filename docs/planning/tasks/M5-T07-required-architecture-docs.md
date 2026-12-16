@@ -11,3 +11,7 @@
 **Implementation steps.** Document modules, schema, constraints, locking, transaction boundaries, consistency, payment/reconciliation, job recovery, cache/rate policy and run commands; add required reservation/expiry/payment/duplicate-webhook sequence diagrams.
 
 **Acceptance criteria.** All §16 artifacts exist or point to equivalent existing paths; diagrams match code; no unmeasured benchmark claim is made; operational recovery steps are actionable.
+
+**Existing documentation.** The [M3 payment guide](../../payment-and-idempotency.md)
+covers the current payment lifecycle, idempotency, worker recovery and the
+three payment sequence diagrams.

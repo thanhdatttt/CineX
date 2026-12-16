@@ -12,4 +12,10 @@
 
 **Acceptance criteria.** OpenAPI describes supported endpoints, constraints and errors; malformed requests are rejected before business services run; unauthenticated/forbidden/invalid/conflict/throttled cases map correctly; security tests prove ownership and scope checks; no stack/secret leakage.
 
-**Current evidence.** The implemented auth, users, catalogue, and TMDB endpoints use strict DTO validation, a JSON body limit, and a common error envelope. See the [OpenAPI contract](../../architecture/openapi.yaml) and the HTTP boundary tests in `apps/api/test/request-validation.e2e-spec.ts`. Completion still depends on the planned idempotent operations, webhook, cinema-scoped staff operations, and rate limiting needed to verify the remaining criteria.
+**Current evidence.** The [OpenAPI contract](../../architecture/openapi.yaml)
+includes the implemented reservation, booking, voucher and payment routes,
+including the signed webhook. See the HTTP boundary tests in
+`apps/api/test/request-validation.e2e-spec.ts` and the
+[M3 acceptance record](../milestones.md#m3--booking-and-payment) for
+idempotency, resource ownership and webhook verification. Cinema-scoped staff
+operations and shared rate limiting remain dependencies for the broader audit.

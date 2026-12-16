@@ -24,7 +24,7 @@ import type { ValidationOptions } from 'class-validator';
 import type { Request } from 'express';
 import { hasJsonBody } from './configure-http';
 
-type RequestInput = 'body' | 'query';
+type RequestInput = 'body' | 'query' | 'rawBody';
 
 // Routes opt in to the parts of the request for which they have DTOs.
 const acceptedInput = Reflector.createDecorator<RequestInput[]>();
@@ -46,7 +46,13 @@ export class RequestInputInterceptor implements NestInterceptor {
     if (!input.includes('query') && Object.keys(request.query).length > 0) {
       throw new BadRequestException();
     }
-    if (!input.includes('body')) {
+    if (input.includes('rawBody')) {
+      if (!hasBody) throw new BadRequestException();
+      if (!request.is('application/json'))
+        throw new UnsupportedMediaTypeException();
+      if (!Buffer.isBuffer(body) || body.length === 0)
+        throw new BadRequestException();
+    } else if (!input.includes('body')) {
       if (body !== undefined && !isEmptyObject(body)) {
         throw new BadRequestException();
       }

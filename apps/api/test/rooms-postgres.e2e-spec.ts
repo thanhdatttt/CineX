@@ -4,7 +4,7 @@ import { startExpiryWorker } from '../src/jobs/reservation-expiry.worker';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { resolve } from 'node:path';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { sign } from 'jsonwebtoken';
@@ -14,13 +14,18 @@ import { AUTH_SETTINGS } from '../src/auth/auth.settings';
 import { ApiError } from '../src/common/api-error';
 import { runIdempotently } from '../src/common/idempotency';
 import { configureHttp } from '../src/common/configure-http';
-import { reservationHoldMinutes } from '../src/config';
+import { loadMockPaymentConfig, reservationHoldMinutes } from '../src/config';
 import { PrismaService } from '../src/database/prisma.service';
 import {
   expireActiveReservations,
   expireDueBatch,
 } from '../src/reservations/reservation-expiry';
+import { reconcilePaymentBatch } from '../src/payments/payment-reconciliation';
 import { SeatType, UserRole } from '../src/generated/prisma/enums';
+import {
+  MockPaymentGateway,
+  mockPaymentReference,
+} from '../src/payments/mock-payment-gateway';
 
 const localDatabaseUrl = process.env.CINEX_ROOM_TEST_DATABASE_URL;
 const neonDatabaseUrl = process.env.CINEX_NEON_TEST_DATABASE_URL;
@@ -1638,6 +1643,2077 @@ suite('Room layouts against isolated PostgreSQL', () => {
           }
         },
         40000,
+      );
+    });
+
+    describe('booking creation and price snapshots', () => {
+      async function holdSeats(maxPrices = false) {
+        const { showtime, seats } = await reservationLayout();
+        if (maxPrices) {
+          await db.showtimeSeat.updateMany({
+            where: { showtimeId: showtime.id },
+            data: { priceMinor: 2_147_483_647 },
+          });
+        }
+        const response = await reserve(
+          showtime.id,
+          seats.map(({ seatId }) => seatId),
+        ).expect(201);
+        const { id } = (response.body as { data: { id: string } }).data;
+        return { reservationId: id, showtime, seats };
+      }
+
+      function createBooking(
+        reservationId: string,
+        key = randomUUID() as string,
+        token = customerToken,
+      ) {
+        return request(app.getHttpServer())
+          .post('/bookings')
+          .set('Authorization', token)
+          .set('Idempotency-Key', key)
+          .send({ reservationId });
+      }
+
+      it('validates booking access, price fields, UUIDs, idempotency headers and pagination', async () => {
+        const server = request(app.getHttpServer());
+        const { reservationId } = await holdSeats();
+        const body = { reservationId };
+        await server.post('/bookings').send(body).expect(401);
+        await server.get('/bookings').expect(401);
+        await server.get(`/bookings/${reservationId}`).expect(401);
+        for (const token of [staffToken, adminToken]) {
+          await createBooking(reservationId, randomUUID(), token).expect(403);
+          await server.get('/bookings').set('Authorization', token).expect(403);
+          await server
+            .get(`/bookings/${reservationId}`)
+            .set('Authorization', token)
+            .expect(403);
+        }
+
+        const post = () =>
+          server.post('/bookings').set('Authorization', customerToken);
+        await post().send(body).expect(400);
+        await post()
+          .set('Idempotency-Key', ['one', 'two'] as unknown as string)
+          .send(body)
+          .expect(400);
+        await createBooking(reservationId, 'invalid,key').expect(400);
+        await createBooking('invalid').expect(400);
+        const key = randomUUID();
+        const manipulated = await post()
+          .set('Idempotency-Key', key)
+          .send({ ...body, totalMinor: 1, discountMinor: 129_999 })
+          .expect(400);
+        expect(manipulated.body).toMatchObject({
+          error: { code: 'VALIDATION_ERROR' },
+        });
+        expect(await db.booking.count({ where: { reservationId } })).toBe(0);
+        expect(
+          await db.idempotencyKey.count({
+            where: { key, operation: 'booking.create' },
+          }),
+        ).toBe(0);
+        await createBooking(reservationId.toUpperCase(), key).expect(201);
+        for (const path of [
+          '/bookings/invalid',
+          '/bookings?limit=0',
+          '/bookings?page=1&page=2',
+          '/bookings?userId=other',
+        ]) {
+          await server
+            .get(path)
+            .set('Authorization', customerToken)
+            .expect(400);
+        }
+      });
+
+      it('uses reservation snapshots and keeps booking history and detail owner-scoped', async () => {
+        const { reservationId, showtime, seats } = await holdSeats();
+        const other = await createTestUser(UserRole.CUSTOMER);
+        const server = request(app.getHttpServer());
+        await db.showtimeSeat.updateMany({
+          where: { showtimeId: showtime.id },
+          data: { priceMinor: 1 },
+        });
+        const response = await createBooking(reservationId).expect(201);
+        const body = response.body as {
+          data: { id: string; items: unknown[] };
+        };
+        expect(body).toMatchObject({
+          data: {
+            reservationId,
+            showtimeId: showtime.id,
+            status: 'PENDING_PAYMENT',
+            price: {
+              subtotalMinor: 130_000,
+              totalMinor: 130_000,
+              currency: 'VND',
+            },
+            payment: null,
+          },
+        });
+        expect(body.data.items).toHaveLength(2);
+        for (const { seatId, priceMinor } of seats) {
+          expect(body.data.items).toContainEqual(
+            expect.objectContaining({ seatId, priceMinor, currency: 'VND' }),
+          );
+        }
+        expect(
+          await db.reservation.findUnique({ where: { id: reservationId } }),
+        ).toMatchObject({ status: 'ACTIVE' });
+        expect(
+          await db.showtimeSeat.count({
+            where: {
+              showtimeId: showtime.id,
+              reservationId,
+              status: 'HELD',
+              bookingId: null,
+            },
+          }),
+        ).toBe(2);
+
+        await db.showtimeSeat.updateMany({
+          where: { showtimeId: showtime.id },
+          data: { priceMinor: 999_000 },
+        });
+        await db.reservationItem.updateMany({
+          where: { reservationId },
+          data: { priceMinor: 222_000 },
+        });
+        const detailPath = `/bookings/${body.data.id}`;
+        const detail = await server
+          .get(detailPath)
+          .set('Authorization', customerToken)
+          .expect(200);
+        expect(detail.body).toEqual(body);
+        for (const path of [detailPath, `/bookings/${randomUUID()}`]) {
+          const hidden = await server
+            .get(path)
+            .set('Authorization', other.token)
+            .expect(404);
+          expect(hidden.body).toMatchObject({
+            error: {
+              code: 'RESOURCE_NOT_FOUND',
+              message: 'Booking not found.',
+            },
+          });
+        }
+
+        const newest = await holdSeats();
+        const latest = await createBooking(newest.reservationId).expect(201);
+        const history = await server
+          .get('/bookings?limit=1')
+          .set('Authorization', customerToken)
+          .expect(200);
+        expect(history.body).toMatchObject({
+          data: [{ reservationId: newest.reservationId }],
+          meta: { page: 1, limit: 1 },
+        });
+        const older = await server
+          .get('/bookings?page=2&limit=1')
+          .set('Authorization', customerToken)
+          .expect(200);
+        expect(older.body).toMatchObject({
+          data: [
+            {
+              id: body.data.id,
+              price: { totalMinor: 130_000, currency: 'VND' },
+            },
+          ],
+        });
+        expect((history.body as { data: unknown[] }).data).toHaveLength(1);
+        expect(latest.body).toMatchObject({
+          data: { reservationId: newest.reservationId },
+        });
+        const otherHistory = await server
+          .get('/bookings')
+          .set('Authorization', other.token)
+          .expect(200);
+        expect(otherHistory.body).toEqual({
+          data: [],
+          meta: { page: 1, limit: 20, total: 0, totalPages: 0 },
+        });
+      });
+
+      it('stores and returns exact totals above the seat price INTEGER limit', async () => {
+        const { reservationId } = await holdSeats(true);
+        const response = await createBooking(reservationId).expect(201);
+        expect(response.body).toMatchObject({
+          data: {
+            price: {
+              subtotalMinor: 4_294_967_294,
+              totalMinor: 4_294_967_294,
+              currency: 'VND',
+            },
+          },
+        });
+        expect(
+          await db.booking.findUnique({ where: { reservationId } }),
+        ).toMatchObject({ totalMinor: 4_294_967_294n });
+      });
+
+      it('rejects other owners, missing, released, expired, non-active and lost holds', async () => {
+        const server = request(app.getHttpServer());
+        const other = await createTestUser(UserRole.CUSTOMER);
+        const released = await holdSeats();
+        const expired = await holdSeats();
+        const processed = await holdSeats();
+        const pending = await holdSeats();
+        const lost = await holdSeats();
+        const closed = await holdSeats();
+        const releasePath = `/reservations/${released.reservationId}/release`;
+        await server
+          .post(releasePath)
+          .set('Authorization', customerToken)
+          .expect(200);
+        await db.$executeRaw`
+          UPDATE reservations SET expires_at = clock_timestamp()
+          WHERE id = ${expired.reservationId}::uuid
+        `;
+        await db.reservation.update({
+          where: { id: processed.reservationId },
+          data: { status: 'EXPIRED' },
+        });
+        await db.reservation.update({
+          where: { id: pending.reservationId },
+          data: { status: 'PAYMENT_PENDING' },
+        });
+        await db.showtimeSeat.update({
+          where: { id: lost.seats[0].id },
+          data: { reservationId: null, status: 'AVAILABLE' },
+        });
+        await db.showtime.update({
+          where: { id: closed.showtime.id },
+          data: { status: 'CANCELLED' },
+        });
+
+        for (const id of [released.reservationId, randomUUID()]) {
+          const hidden = await createBooking(
+            id,
+            randomUUID(),
+            other.token,
+          ).expect(404);
+          expect(hidden.body).toMatchObject({
+            error: {
+              code: 'RESOURCE_NOT_FOUND',
+              message: 'Reservation not found.',
+            },
+          });
+        }
+        for (const [reservationId, code] of [
+          [released.reservationId, 'CONFLICT'],
+          [expired.reservationId, 'RESERVATION_EXPIRED'],
+          [processed.reservationId, 'RESERVATION_EXPIRED'],
+          [pending.reservationId, 'CONFLICT'],
+          [lost.reservationId, 'SEAT_UNAVAILABLE'],
+          [closed.reservationId, 'SHOWTIME_CLOSED'],
+        ]) {
+          const key = randomUUID();
+          const response = await createBooking(reservationId, key).expect(409);
+          expect(response.body).toMatchObject({ error: { code } });
+          const retry = await createBooking(reservationId, key).expect(409);
+          expect(retry.body).toMatchObject({ error: { code } });
+          expect(await db.booking.count({ where: { reservationId } })).toBe(0);
+        }
+      });
+
+      it('converges concurrent identical requests and replays the original result after release', async () => {
+        const { reservationId } = await holdSeats();
+        const second = await holdSeats();
+        const key = randomUUID();
+        const results = await Promise.all(
+          Array.from({ length: 12 }, () =>
+            createBooking(reservationId, key).expect(201),
+          ),
+        );
+        for (const response of results)
+          expect(response.body).toEqual(results[0].body);
+        expect(await db.booking.count({ where: { reservationId } })).toBe(1);
+        expect(
+          await db.bookingItem.count({ where: { booking: { reservationId } } }),
+        ).toBe(2);
+        expect(
+          await db.idempotencyKey.count({
+            where: {
+              principal: customerId,
+              operation: 'booking.create',
+              key,
+              status: 'COMPLETED',
+            },
+          }),
+        ).toBe(1);
+        const server = request(app.getHttpServer());
+        await server
+          .post(`/reservations/${reservationId}/release`)
+          .set('Authorization', customerToken)
+          .expect(200);
+        const replay = await createBooking(reservationId, key).expect(201);
+        expect(replay.body).toEqual(results[0].body);
+        const conflict = await createBooking(second.reservationId, key).expect(
+          409,
+        );
+        expect(conflict.body).toMatchObject({
+          error: { code: 'IDEMPOTENCY_KEY_REUSED' },
+        });
+        expect(
+          await db.booking.count({
+            where: { reservationId: second.reservationId },
+          }),
+        ).toBe(0);
+
+        const other = await createTestUser(UserRole.CUSTOMER);
+        await createBooking(reservationId, key, other.token).expect(404);
+        const third = await reservationLayout();
+        await reserve(third.showtime.id, [third.seats[0].seatId], key).expect(
+          201,
+        );
+      });
+
+      it('permits a single booking even when concurrent requests use different keys', async () => {
+        const { reservationId } = await holdSeats();
+        const results = await Promise.all(
+          Array.from({ length: 12 }, () => createBooking(reservationId)),
+        );
+        expect(results.filter(({ status }) => status === 201)).toHaveLength(1);
+        for (const result of results.filter(({ status }) => status !== 201)) {
+          expect(result.status).toBe(409);
+          expect(result.body).toMatchObject({
+            error: { code: 'BOOKING_ALREADY_EXISTS' },
+          });
+        }
+        expect(await db.booking.count({ where: { reservationId } })).toBe(1);
+        expect(
+          await db.bookingItem.count({ where: { booking: { reservationId } } }),
+        ).toBe(2);
+      });
+
+      it('waits for a competing release to commit before validating the hold', async () => {
+        const { reservationId, showtime } = await holdSeats();
+        const locked = deferred();
+        const finish = deferred();
+        const releasing = db.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM showtimes WHERE id = ${showtime.id}::uuid FOR UPDATE`;
+          await tx.reservation.update({
+            where: { id: reservationId },
+            data: { status: 'CANCELLED' },
+          });
+          await tx.showtimeSeat.updateMany({
+            where: { reservationId },
+            data: { reservationId: null, status: 'AVAILABLE' },
+          });
+          locked.resolve();
+          await finish.promise;
+        });
+        let pending: Promise<request.Response> | undefined;
+        try {
+          await Promise.race([locked.promise, releasing]);
+          pending = createBooking(reservationId).then((response) => response);
+          for (let attempt = 0; ; attempt++) {
+            const [row] = await db.$queryRaw<{ waiting: boolean }[]>`
+              SELECT EXISTS (
+                SELECT 1 FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                  AND query LIKE '%JOIN reservations r%' AND query LIKE '%FOR UPDATE OF s%'
+              ) AS waiting
+            `;
+            if (row.waiting) break;
+            if (attempt === 75)
+              throw new Error('Booking did not wait for the release.');
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+        } finally {
+          finish.resolve();
+          await releasing;
+        }
+        const result = await pending;
+        expect(result).toMatchObject({
+          status: 409,
+          body: { error: { code: 'CONFLICT' } },
+        });
+        expect(await db.booking.count({ where: { reservationId } })).toBe(0);
+      });
+    });
+
+    describe('transactional voucher redemption', () => {
+      function definition() {
+        return {
+          code: `V-${randomUUID()}`.toUpperCase(),
+          discountType: 'FIXED_AMOUNT' as const,
+          discountValue: 20_000,
+          startsAt: new Date(Date.now() - 3_600_000).toISOString(),
+          endsAt: new Date(Date.now() + 3_600_000).toISOString(),
+          usageLimit: 1,
+        };
+      }
+
+      async function bookableHold(token = customerToken, large = false) {
+        const { showtime, seats } = await reservationLayout();
+        if (large) {
+          await db.showtimeSeat.updateMany({
+            where: { showtimeId: showtime.id },
+            data: { priceMinor: 2_147_483_647 },
+          });
+        }
+        const response = await reserve(
+          showtime.id,
+          seats.map(({ seatId }) => seatId),
+          randomUUID(),
+          token,
+        ).expect(201);
+        const { id } = (response.body as { data: { id: string } }).data;
+        return { id, showtime, seats };
+      }
+
+      function applyVoucher(
+        reservationId: string,
+        voucherCode: string,
+        key = randomUUID() as string,
+        token = customerToken,
+      ) {
+        return request(app.getHttpServer())
+          .post('/bookings')
+          .set('Authorization', token)
+          .set('Idempotency-Key', key)
+          .send({ reservationId, voucherCode });
+      }
+
+      it('limits management to admins and validates edits and normalized code uniqueness', async () => {
+        const server = request(app.getHttpServer());
+        const url = '/admin/vouchers';
+        const input = {
+          ...definition(),
+          code: `ƯU ĐÃI ${randomUUID()}`.toUpperCase(),
+        };
+        await server.post(url).send(input).expect(401);
+        for (const token of [customerToken, staffToken]) {
+          await server
+            .post(url)
+            .set('Authorization', token)
+            .send(input)
+            .expect(403);
+          await server.get(url).set('Authorization', token).expect(403);
+          await server
+            .get(`${url}/${randomUUID()}`)
+            .set('Authorization', token)
+            .expect(403);
+          await server
+            .patch(`${url}/${randomUUID()}`)
+            .set('Authorization', token)
+            .send({ isActive: false })
+            .expect(403);
+        }
+        const create = () => server.post(url).set('Authorization', adminToken);
+        const created = await create()
+          .send({ ...input, code: ` ${input.code.toLowerCase()} ` })
+          .expect(201);
+        expect(created.body).toMatchObject({
+          data: { code: input.code, usageCount: 0, isActive: true },
+        });
+        const path = `${url}/${(created.body as { data: { id: string } }).data.id}`;
+        const patch = () => server.patch(path).set('Authorization', adminToken);
+        const duplicate = await create().send(input).expect(409);
+        expect(duplicate.body).toMatchObject({
+          error: { code: 'VOUCHER_CODE_EXISTS' },
+        });
+        await create()
+          .send({ ...input, code: '   ' })
+          .expect(400);
+        await create()
+          .send({ ...input, usageCount: 123 })
+          .expect(400);
+        await create()
+          .send({ ...input, startsAt: '2026-12-14T00:00:00' })
+          .expect(400);
+        const badWindow = await patch()
+          .send({ endsAt: input.startsAt })
+          .expect(400);
+        expect(badWindow.body).toMatchObject({
+          error: { code: 'INVALID_VOUCHER_WINDOW' },
+        });
+        const badPercentage = await patch()
+          .send({ discountType: 'PERCENTAGE', discountValue: 101 })
+          .expect(400);
+        expect(badPercentage.body).toMatchObject({
+          error: { code: 'INVALID_VOUCHER_DISCOUNT' },
+        });
+        await patch()
+          .send({ isActive: false, usageLimit: null, maxDiscountMinor: null })
+          .expect(200);
+        const detail = await server
+          .get(path)
+          .set('Authorization', adminToken)
+          .expect(200);
+        expect(detail.body).toMatchObject({
+          data: { code: input.code, isActive: false, usageLimit: null },
+        });
+        const list = await server
+          .get(`${url}?limit=1`)
+          .set('Authorization', adminToken)
+          .expect(200);
+        expect(list.body).toMatchObject({
+          data: [{ code: input.code }],
+          meta: { page: 1, limit: 1 },
+        });
+      });
+
+      it('computes capped percentage pricing and snapshots the rule despite edits, while replaying a normalized code', async () => {
+        const hold = await bookableHold();
+        const voucher = await db.voucher.create({
+          data: {
+            ...definition(),
+            discountType: 'PERCENTAGE',
+            discountValue: 15,
+            maxDiscountMinor: 10_000,
+            minimumSpendMinor: 130_000,
+          },
+        });
+        const server = request(app.getHttpServer());
+        const key = randomUUID();
+        await server
+          .post('/bookings')
+          .set('Authorization', customerToken)
+          .set('Idempotency-Key', key)
+          .send({
+            reservationId: hold.id,
+            voucherCode: voucher.code,
+            discountMinor: 1,
+          })
+          .expect(400);
+        const created = await applyVoucher(
+          hold.id,
+          ` ${voucher.code.toLowerCase()} `,
+          key,
+        ).expect(201);
+        expect(created.body).toMatchObject({
+          data: {
+            price: {
+              subtotalMinor: 130_000,
+              discountMinor: 10_000,
+              totalMinor: 120_000,
+              currency: 'VND',
+            },
+            voucher: {
+              rule: {
+                code: voucher.code,
+                discountType: 'PERCENTAGE',
+                discountValue: 15,
+                maxDiscountMinor: 10_000,
+                minimumSpendMinor: 130_000,
+              },
+            },
+          },
+        });
+        const id = (created.body as { data: { id: string } }).data.id;
+        const changed = await server
+          .patch(`/admin/vouchers/${voucher.id}`)
+          .set('Authorization', adminToken)
+          .send({
+            code: definition().code,
+            maxDiscountMinor: 1,
+            isActive: false,
+          })
+          .expect(200);
+        expect(changed.body).toMatchObject({ data: { usageCount: 1 } });
+        const detail = await server
+          .get(`/bookings/${id}`)
+          .set('Authorization', customerToken)
+          .expect(200);
+        expect(detail.body).toEqual(created.body);
+        const replay = await applyVoucher(hold.id, voucher.code, key).expect(
+          201,
+        );
+        expect(replay.body).toEqual(created.body);
+        const conflict = await applyVoucher(
+          hold.id,
+          definition().code,
+          key,
+        ).expect(409);
+        expect(conflict.body).toMatchObject({
+          error: { code: 'IDEMPOTENCY_KEY_REUSED' },
+        });
+        expect(
+          await db.voucherRedemption.count({
+            where: { voucherId: voucher.id },
+          }),
+        ).toBe(1);
+      });
+
+      it('rounds percentage discounts down in VND and supports exact totals of zero and large discounts', async () => {
+        const rounded = await db.voucher.create({
+          data: {
+            ...definition(),
+            discountType: 'PERCENTAGE',
+            discountValue: 25,
+          },
+        });
+        const layout = await reservationLayout();
+        await db.showtimeSeat.update({
+          where: { id: layout.seats[0].id },
+          data: { priceMinor: 101 },
+        });
+        const hold = await reserve(layout.showtime.id, [
+          layout.seats[0].seatId,
+        ]).expect(201);
+        const result = await applyVoucher(
+          (hold.body as { data: { id: string } }).data.id,
+          rounded.code,
+        ).expect(201);
+        expect(result.body).toMatchObject({
+          data: {
+            price: { subtotalMinor: 101, discountMinor: 25, totalMinor: 76 },
+          },
+        });
+
+        const zero = await db.voucher.create({
+          data: {
+            ...definition(),
+            discountType: 'PERCENTAGE',
+            discountValue: 100,
+          },
+        });
+        const large = await bookableHold(customerToken, true);
+        const free = await applyVoucher(large.id, zero.code).expect(201);
+        expect(free.body).toMatchObject({
+          data: {
+            status: 'PENDING_PAYMENT',
+            price: {
+              subtotalMinor: 4_294_967_294,
+              discountMinor: 4_294_967_294,
+              totalMinor: 0,
+            },
+          },
+        });
+        expect(
+          await db.voucherRedemption.findFirst({
+            where: { voucherId: zero.id },
+          }),
+        ).toMatchObject({ amountMinor: 4_294_967_294n });
+
+        const cappedFixed = await db.voucher.create({
+          data: {
+            ...definition(),
+            discountValue: 200_000,
+            maxDiscountMinor: 50_000,
+          },
+        });
+        const cappedHold = await bookableHold();
+        const capped = await applyVoucher(
+          cappedHold.id,
+          cappedFixed.code,
+        ).expect(201);
+        expect(capped.body).toMatchObject({
+          data: { price: { discountMinor: 50_000, totalMinor: 80_000 } },
+        });
+        const oversized = await db.voucher.create({
+          data: { ...definition(), discountValue: 200_000 },
+        });
+        const fixedHold = await bookableHold();
+        const fixed = await applyVoucher(fixedHold.id, oversized.code).expect(
+          201,
+        );
+        expect(fixed.body).toMatchObject({
+          data: { price: { discountMinor: 130_000, totalMinor: 0 } },
+        });
+      });
+
+      it('documents distinct invalid voucher outcomes and leaves the hold and quota unchanged', async () => {
+        const hold = await bookableHold();
+        const input = definition();
+        const inactive = await db.voucher.create({
+          data: { ...input, isActive: false },
+        });
+        const future = await db.voucher.create({
+          data: {
+            ...definition(),
+            startsAt: new Date(Date.now() + 60_000),
+            endsAt: new Date(Date.now() + 120_000),
+          },
+        });
+        const expired = await db.voucher.create({
+          data: {
+            ...definition(),
+            startsAt: new Date(Date.now() - 120_000),
+            endsAt: new Date(Date.now() - 60_000),
+          },
+        });
+        const minimum = await db.voucher.create({
+          data: { ...definition(), minimumSpendMinor: 130_001 },
+        });
+        const missing = await applyVoucher(hold.id, definition().code).expect(
+          404,
+        );
+        expect(missing.body).toMatchObject({
+          error: { code: 'VOUCHER_NOT_FOUND' },
+        });
+        for (const voucher of [inactive, future, expired, minimum]) {
+          const result = await applyVoucher(hold.id, voucher.code).expect(409);
+          expect(result.body).toMatchObject({
+            error: {
+              code:
+                voucher === minimum
+                  ? 'VOUCHER_MINIMUM_SPEND'
+                  : 'VOUCHER_INACTIVE',
+            },
+          });
+          expect(
+            await db.voucher.findUnique({ where: { id: voucher.id } }),
+          ).toMatchObject({ usageCount: 0 });
+        }
+        expect(
+          await db.booking.count({ where: { reservationId: hold.id } }),
+        ).toBe(0);
+        expect(
+          await db.showtimeSeat.count({
+            where: { reservationId: hold.id, status: 'HELD' },
+          }),
+        ).toBe(2);
+      });
+
+      it('allows exactly one final use across different showtimes and customers', async () => {
+        const other = await createTestUser(UserRole.CUSTOMER);
+        const [first, second, voucher] = await Promise.all([
+          bookableHold(),
+          bookableHold(other.token),
+          db.voucher.create({ data: definition() }),
+        ]);
+        const results = await Promise.all([
+          applyVoucher(first.id, voucher.code),
+          applyVoucher(second.id, voucher.code, randomUUID(), other.token),
+        ]);
+        expect(results.map(({ status }) => status).sort()).toEqual([201, 409]);
+        const loser = results.find(({ status }) => status === 409);
+        expect(loser?.body).toMatchObject({
+          error: { code: 'VOUCHER_EXHAUSTED' },
+        });
+        expect(
+          await db.voucher.findUnique({ where: { id: voucher.id } }),
+        ).toMatchObject({ usageCount: 1 });
+        expect(
+          await db.voucherRedemption.count({
+            where: { voucherId: voucher.id },
+          }),
+        ).toBe(1);
+        expect(
+          await db.booking.count({
+            where: { reservationId: { in: [first.id, second.id] } },
+          }),
+        ).toBe(1);
+      });
+
+      it('checks hold expiry after waiting for the voucher lock', async () => {
+        const hold = await bookableHold();
+        const voucher = await db.voucher.create({ data: definition() });
+        const locked = deferred();
+        const unlock = deferred();
+        const blocker = db.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM vouchers WHERE id = ${voucher.id}::uuid FOR UPDATE`;
+          locked.resolve();
+          await unlock.promise;
+        });
+        let pending: Promise<request.Response> | undefined;
+        try {
+          await Promise.race([locked.promise, blocker]);
+          await db.$executeRaw`
+            UPDATE reservations SET expires_at = clock_timestamp() + interval '1 second'
+            WHERE id = ${hold.id}::uuid
+          `;
+          pending = applyVoucher(hold.id, voucher.code).then(
+            (response) => response,
+          );
+          for (let attempt = 0; ; attempt++) {
+            const [row] = await db.$queryRaw<{ waiting: boolean }[]>`
+              SELECT EXISTS (
+                SELECT 1 FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                  AND query LIKE '%SELECT id FROM vouchers WHERE code =%'
+              ) AS waiting
+            `;
+            if (row.waiting) break;
+            if (attempt === 75)
+              throw new Error('Booking did not wait for the voucher lock.');
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          await db.$queryRaw`
+            SELECT pg_sleep(greatest(extract(epoch FROM (expires_at - clock_timestamp())), 0))::text
+            FROM reservations WHERE id = ${hold.id}::uuid
+          `;
+        } finally {
+          unlock.resolve();
+          await blocker;
+        }
+        expect(await pending).toMatchObject({
+          status: 409,
+          body: { error: { code: 'RESERVATION_EXPIRED' } },
+        });
+        expect(
+          await db.booking.count({ where: { reservationId: hold.id } }),
+        ).toBe(0);
+        expect(
+          await db.voucher.findUnique({ where: { id: voucher.id } }),
+        ).toMatchObject({ usageCount: 0 });
+      });
+
+      it('returns the quota only once on release and preserves the historical booking discount', async () => {
+        const voucher = await db.voucher.create({
+          data: { ...definition(), usageLimit: 2 },
+        });
+        const [first, second, replacement] = await Promise.all([
+          bookableHold(),
+          bookableHold(),
+          bookableHold(),
+        ]);
+        const oldBooking = await applyVoucher(first.id, voucher.code).expect(
+          201,
+        );
+        await applyVoucher(second.id, voucher.code).expect(201);
+        const server = request(app.getHttpServer());
+        const quotaEdit = await server
+          .patch(`/admin/vouchers/${voucher.id}`)
+          .set('Authorization', adminToken)
+          .send({ usageLimit: 1 })
+          .expect(409);
+        expect(quotaEdit.body).toMatchObject({
+          error: { code: 'VOUCHER_LIMIT_BELOW_USAGE' },
+        });
+        const release = () =>
+          server
+            .post(`/reservations/${first.id}/release`)
+            .set('Authorization', customerToken);
+        await Promise.all([release().expect(200), release().expect(200)]);
+        expect(
+          await db.voucher.findUnique({ where: { id: voucher.id } }),
+        ).toMatchObject({ usageCount: 1 });
+        expect(
+          await db.voucherRedemption.count({
+            where: { voucherId: voucher.id, releasedAt: { not: null } },
+          }),
+        ).toBe(1);
+        await applyVoucher(replacement.id, voucher.code).expect(201);
+        const { id } = (oldBooking.body as { data: { id: string } }).data;
+        const detail = await server
+          .get(`/bookings/${id}`)
+          .set('Authorization', customerToken)
+          .expect(200);
+        expect(detail.body).toEqual(oldBooking.body);
+        await release().expect(200);
+        expect(
+          await db.voucher.findUnique({ where: { id: voucher.id } }),
+        ).toMatchObject({ usageCount: 2 });
+      });
+
+      it('restores overdue active holds during worker scans without restoring payment-pending uses', async () => {
+        const voucher = await db.voucher.create({
+          data: { ...definition(), usageLimit: 2 },
+        });
+        const [due, protectedHold] = await Promise.all([
+          bookableHold(),
+          bookableHold(),
+        ]);
+        await applyVoucher(due.id, voucher.code).expect(201);
+        await applyVoucher(protectedHold.id, voucher.code).expect(201);
+        await db.reservation.update({
+          where: { id: protectedHold.id },
+          data: { status: 'PAYMENT_PENDING' },
+        });
+        await db.reservation.updateMany({
+          where: { id: { in: [due.id, protectedHold.id] } },
+          data: { expiresAt: new Date(0) },
+        });
+        await Promise.all([expireDueBatch(db), expireDueBatch(db)]);
+        const redemptions = await db.voucherRedemption.findMany({
+          where: { voucherId: voucher.id },
+          select: {
+            booking: { select: { reservationId: true } },
+            releasedAt: true,
+          },
+        });
+        expect(redemptions).toHaveLength(2);
+        expect(
+          redemptions.find(({ booking }) => booking.reservationId === due.id)
+            ?.releasedAt,
+        ).toBeInstanceOf(Date);
+        expect(
+          redemptions.find(
+            ({ booking }) => booking.reservationId === protectedHold.id,
+          )?.releasedAt,
+        ).toBeNull();
+        expect(
+          await db.voucher.findUnique({ where: { id: voucher.id } }),
+        ).toMatchObject({ usageCount: 1 });
+      });
+
+      it('restores quota when a reservation request reclaims expired inventory', async () => {
+        const voucher = await db.voucher.create({ data: definition() });
+        const hold = await bookableHold();
+        await applyVoucher(hold.id, voucher.code).expect(201);
+        await db.reservation.update({
+          where: { id: hold.id },
+          data: { expiresAt: new Date(0) },
+        });
+        const replacement = await reserve(hold.showtime.id, [
+          hold.seats[0].seatId,
+        ]).expect(201);
+        expect(
+          await db.voucher.findUnique({ where: { id: voucher.id } }),
+        ).toMatchObject({ usageCount: 0 });
+        await applyVoucher(
+          (replacement.body as { data: { id: string } }).data.id,
+          voucher.code,
+        ).expect(201);
+        expect(
+          await db.voucherRedemption.count({
+            where: { voucherId: voucher.id, releasedAt: null },
+          }),
+        ).toBe(1);
+      });
+    });
+
+    describe('payment start and hold protection', () => {
+      beforeEach(() => {
+        jest.replaceProperty(process, 'env', {
+          ...process.env,
+          NODE_ENV: 'test',
+          MOCK_PAYMENT_WEBHOOK_SECRET:
+            'payment-start-e2e-fixture-secret-more-than-32-bytes',
+          PAYMENT_RECONCILIATION_TIMEOUT_MINUTES: '30',
+        });
+      });
+
+      afterEach(() => jest.restoreAllMocks());
+
+      async function createPayableBooking({
+        zero = false,
+        large = false,
+      } = {}) {
+        const { showtime, seats } = await reservationLayout();
+        if (large) {
+          await db.showtimeSeat.updateMany({
+            where: { showtimeId: showtime.id },
+            data: { priceMinor: 2_147_483_647 },
+          });
+        }
+        const hold = await reserve(
+          showtime.id,
+          seats.map(({ seatId }) => seatId),
+        ).expect(201);
+        const reservationId = (hold.body as { data: { id: string } }).data.id;
+        const voucher = zero
+          ? await db.voucher.create({
+              data: {
+                code: `ZERO-${randomUUID()}`.toUpperCase(),
+                discountType: 'PERCENTAGE',
+                discountValue: 100,
+                startsAt: new Date(Date.now() - 60_000),
+                endsAt: new Date(Date.now() + 600_000),
+              },
+            })
+          : undefined;
+        const response = await request(app.getHttpServer())
+          .post('/bookings')
+          .set('Authorization', customerToken)
+          .set('Idempotency-Key', randomUUID())
+          .send({ reservationId, voucherCode: voucher?.code })
+          .expect(201);
+        return {
+          bookingId: (response.body as { data: { id: string } }).data.id,
+          reservationId,
+          showtime,
+        };
+      }
+
+      function startPayment(
+        bookingId: string,
+        body: object = {},
+        key = randomUUID() as string,
+        token = customerToken,
+      ) {
+        return request(app.getHttpServer())
+          .post(`/bookings/${bookingId}/payment`)
+          .set('Authorization', token)
+          .set('Idempotency-Key', key)
+          .send(body);
+      }
+
+      it('validates the request and blocks foreign, expired, and released bookings', async () => {
+        const first = await createPayableBooking();
+        const second = await createPayableBooking();
+        const other = await createTestUser(UserRole.CUSTOMER);
+        const server = request(app.getHttpServer());
+        await server
+          .post(`/bookings/${first.bookingId}/payment`)
+          .send({})
+          .expect(401);
+        await server
+          .post(`/bookings/${first.bookingId}/payment`)
+          .set('Authorization', customerToken)
+          .send({})
+          .expect(400);
+        await startPayment(
+          first.bookingId,
+          {},
+          randomUUID(),
+          staffToken,
+        ).expect(403);
+        await startPayment('invalid').expect(400);
+        await startPayment(first.bookingId, { amountMinor: 0 }).expect(400);
+        await startPayment(first.bookingId, { scenario: 'WRONG' }).expect(400);
+        for (const id of [first.bookingId, randomUUID()]) {
+          const hidden = await startPayment(
+            id,
+            {},
+            randomUUID(),
+            other.token,
+          ).expect(404);
+          expect(hidden.body).toMatchObject({
+            error: { code: 'RESOURCE_NOT_FOUND' },
+          });
+        }
+        await db.reservation.update({
+          where: { id: first.reservationId },
+          data: { expiresAt: new Date(0) },
+        });
+        await server
+          .post(`/reservations/${second.reservationId}/release`)
+          .set('Authorization', customerToken)
+          .expect(200);
+        expect(
+          (await startPayment(first.bookingId).expect(409)).body,
+        ).toMatchObject({ error: { code: 'RESERVATION_EXPIRED' } });
+        expect(
+          (await startPayment(second.bookingId).expect(409)).body,
+        ).toMatchObject({ error: { code: 'PAYMENT_NOT_STARTABLE' } });
+        expect(
+          await db.payment.count({
+            where: { bookingId: { in: [first.bookingId, second.bookingId] } },
+          }),
+        ).toBe(0);
+      });
+
+      it('protects and commits the hold before gateway submission, preserving exact large totals', async () => {
+        const hold = await createPayableBooking({ large: true });
+        const seen = deferred();
+        const finish = deferred();
+        const stub = jest
+          .spyOn(MockPaymentGateway.prototype, 'start')
+          .mockImplementationOnce(async (payment) => {
+            seen.resolve();
+            await finish.promise;
+            return {
+              provider: 'mock',
+              providerReference: mockPaymentReference(payment.attemptId),
+              bookingId: payment.bookingId,
+              amountMinor: payment.amountMinor,
+              currency: payment.currency,
+              status: 'OUTCOME_UNKNOWN',
+            };
+          });
+        const key = randomUUID();
+        const pending = startPayment(
+          hold.bookingId,
+          { scenario: 'TIMEOUT' },
+          key,
+        ).then((response) => response);
+        try {
+          await Promise.race([seen.promise, pending]);
+          expect(stub).toHaveBeenCalledTimes(1);
+          expect(stub.mock.calls[0][0].amountMinor).toBe(4_294_967_294n);
+          await db.$queryRaw`SELECT id FROM showtimes WHERE id = ${hold.showtime.id}::uuid FOR UPDATE NOWAIT`;
+          const attempt = await db.payment.findFirstOrThrow({
+            where: { bookingId: hold.bookingId },
+          });
+          expect(attempt.amountMinor).toBe(4_294_967_294n);
+          expect(
+            attempt.reconciliationDeadline!.getTime() -
+              attempt.createdAt.getTime(),
+          ).toBe(30 * 60_000);
+          expect(
+            await db.reservation.findUnique({
+              where: { id: hold.reservationId },
+            }),
+          ).toMatchObject({ status: 'PAYMENT_PENDING' });
+
+          await db.reservation.update({
+            where: { id: hold.reservationId },
+            data: { expiresAt: new Date(0) },
+          });
+          await expireDueBatch(db);
+          const released = await request(app.getHttpServer())
+            .post(`/reservations/${hold.reservationId}/release`)
+            .set('Authorization', customerToken)
+            .expect(409);
+          expect(released.body).toMatchObject({ error: { code: 'CONFLICT' } });
+          expect(
+            await db.showtimeSeat.count({
+              where: { reservationId: hold.reservationId, status: 'HELD' },
+            }),
+          ).toBe(2);
+
+          const concurrent = await startPayment(
+            hold.bookingId,
+            { scenario: 'TIMEOUT' },
+            key,
+          ).expect(409);
+          expect(concurrent.body).toMatchObject({
+            error: { code: 'IDEMPOTENCY_IN_PROGRESS' },
+          });
+        } finally {
+          finish.resolve();
+        }
+        const response = await pending;
+        expect(response.status).toBe(201);
+        expect(response.body).toMatchObject({
+          data: {
+            status: 'OUTCOME_UNKNOWN',
+            amountMinor: 4_294_967_294,
+            provider: 'mock',
+          },
+        });
+        const replay = await startPayment(
+          hold.bookingId,
+          { scenario: 'TIMEOUT' },
+          key,
+        ).expect(201);
+        expect(replay.body).toEqual(response.body);
+        expect(
+          (await startPayment(hold.bookingId, {}, key).expect(409)).body,
+        ).toMatchObject({
+          error: { code: 'IDEMPOTENCY_KEY_REUSED' },
+        });
+        await startPayment(hold.bookingId).expect(409);
+        expect(
+          await db.payment.count({ where: { bookingId: hold.bookingId } }),
+        ).toBe(1);
+        expect(
+          await db.payment.findFirst({ where: { bookingId: hold.bookingId } }),
+        ).toMatchObject({ status: 'TIMED_OUT' });
+        expect(stub).toHaveBeenCalledTimes(1);
+      });
+
+      it('records an internal zero-VND result once and preserves seats for final confirmation', async () => {
+        const hold = await createPayableBooking({ zero: true });
+        delete process.env.MOCK_PAYMENT_WEBHOOK_SECRET;
+        const gateway = jest.spyOn(MockPaymentGateway.prototype, 'start');
+        const key = randomUUID();
+        const response = await startPayment(hold.bookingId, {}, key).expect(
+          201,
+        );
+        expect(response.body).toMatchObject({
+          data: { provider: 'internal', amountMinor: 0, status: 'SUCCEEDED' },
+        });
+        const replay = await startPayment(
+          hold.bookingId,
+          { scenario: 'SUCCESS' },
+          key,
+        ).expect(201);
+        expect(replay.body).toEqual(response.body);
+        expect(gateway).not.toHaveBeenCalled();
+        expect(
+          await db.payment.count({ where: { bookingId: hold.bookingId } }),
+        ).toBe(1);
+        expect(
+          await db.payment.findFirst({ where: { bookingId: hold.bookingId } }),
+        ).toMatchObject({
+          amountMinor: 0n,
+          dispatchStartedAt: null,
+          startStatus: 'SUCCEEDED',
+          mockScenario: null,
+        });
+        expect(
+          await db.booking.findUnique({ where: { id: hold.bookingId } }),
+        ).toMatchObject({ status: 'PENDING_PAYMENT' });
+        expect(
+          await db.reservation.findUnique({
+            where: { id: hold.reservationId },
+          }),
+        ).toMatchObject({ status: 'PAYMENT_PENDING' });
+      });
+
+      it('retains a verified gateway result without applying it to the booking', async () => {
+        const hold = await createPayableBooking();
+        const response = await startPayment(hold.bookingId, {
+          scenario: 'FAILED',
+        }).expect(201);
+        expect(response.body).toMatchObject({
+          data: { provider: 'mock', status: 'FAILED', amountMinor: 130_000 },
+        });
+        expect(
+          await db.payment.findFirst({ where: { bookingId: hold.bookingId } }),
+        ).toMatchObject({ status: 'PENDING', startStatus: 'FAILED' });
+        expect(
+          await db.reservation.findUnique({
+            where: { id: hold.reservationId },
+          }),
+        ).toMatchObject({ status: 'PAYMENT_PENDING' });
+      });
+
+      it('treats an unverified gateway result and an interrupted dispatch as unknown', async () => {
+        const hold = await createPayableBooking();
+        const key = randomUUID();
+        const gateway = jest
+          .spyOn(MockPaymentGateway.prototype, 'start')
+          .mockResolvedValueOnce({
+            provider: 'mock',
+            providerReference: 'wrong-reference',
+            bookingId: hold.bookingId,
+            currency: 'VND',
+            amountMinor: 130_000n,
+            status: 'SUCCEEDED',
+          });
+        const result = await startPayment(hold.bookingId, {}, key).expect(201);
+        expect(result.body).toMatchObject({
+          data: { status: 'OUTCOME_UNKNOWN' },
+        });
+        const id = (result.body as { data: { id: string } }).data.id;
+        await db.payment.update({
+          where: { id },
+          data: {
+            startStatus: null,
+            status: 'PENDING',
+            dispatchStartedAt: new Date(0),
+          },
+        });
+        const recovered = await startPayment(hold.bookingId, {}, key).expect(
+          201,
+        );
+        expect(recovered.body).toEqual(result.body);
+        expect(gateway).toHaveBeenCalledTimes(1);
+        expect(await db.payment.findUnique({ where: { id } })).toMatchObject({
+          status: 'TIMED_OUT',
+        });
+      });
+
+      it('rejects a corrupted total and leaves a retryable hold if the gateway is disabled', async () => {
+        const hold = await createPayableBooking();
+        await db.booking.update({
+          where: { id: hold.bookingId },
+          data: { totalMinor: 1n },
+        });
+        const corrupt = await startPayment(hold.bookingId).expect(409);
+        expect(corrupt.body).toMatchObject({
+          error: { code: 'PAYMENT_TOTAL_INVALID' },
+        });
+        await db.booking.update({
+          where: { id: hold.bookingId },
+          data: { totalMinor: 130_000n },
+        });
+        const key = randomUUID();
+        const secret = process.env.MOCK_PAYMENT_WEBHOOK_SECRET;
+        delete process.env.MOCK_PAYMENT_WEBHOOK_SECRET;
+        await startPayment(hold.bookingId, {}, key).expect(503);
+        expect(
+          await db.payment.count({ where: { bookingId: hold.bookingId } }),
+        ).toBe(0);
+        expect(
+          await db.reservation.findUnique({
+            where: { id: hold.reservationId },
+          }),
+        ).toMatchObject({ status: 'ACTIVE' });
+        process.env.MOCK_PAYMENT_WEBHOOK_SECRET = secret;
+        await startPayment(hold.bookingId, {}, key).expect(201);
+      });
+    });
+
+    describe('durable mock payment webhooks', () => {
+      const webhookSecret =
+        'payment-webhook-e2e-fixture-secret-more-than-32-bytes';
+      const webhookUrl = '/webhooks/mock-payment';
+
+      beforeEach(() => {
+        jest.replaceProperty(process, 'env', {
+          ...process.env,
+          NODE_ENV: 'test',
+          MOCK_PAYMENT_WEBHOOK_SECRET: webhookSecret,
+        });
+      });
+
+      afterEach(() => jest.restoreAllMocks());
+
+      async function attemptWithEvent() {
+        const { showtime, seats } = await reservationLayout();
+        const hold = await reserve(showtime.id, [seats[0].seatId]).expect(201);
+        const reservationId = (hold.body as { data: { id: string } }).data.id;
+        const server = request(app.getHttpServer());
+        const booking = await server
+          .post('/bookings')
+          .set('Authorization', customerToken)
+          .set('Idempotency-Key', randomUUID())
+          .send({ reservationId })
+          .expect(201);
+        const bookingId = (booking.body as { data: { id: string } }).data.id;
+        await server
+          .post(`/bookings/${bookingId}/payment`)
+          .set('Authorization', customerToken)
+          .set('Idempotency-Key', randomUUID())
+          .send({})
+          .expect(201);
+        const payment = await db.payment.findFirstOrThrow({
+          where: { bookingId },
+        });
+        const gateway = new MockPaymentGateway(
+          loadMockPaymentConfig(),
+          'DUPLICATE',
+        );
+        const [event, duplicate] = gateway.events({
+          attemptId: payment.id,
+          bookingId,
+          amountMinor: payment.amountMinor,
+          currency: payment.currency,
+          submittedAt: payment.createdAt,
+        });
+        const eventId = `mock_${payment.id}_succeeded`;
+        return { eventId, payment, reservationId, event, duplicate };
+      }
+
+      function deliver(rawBody: string, signature: string, target = app) {
+        return request(target.getHttpServer())
+          .post(webhookUrl)
+          .set('Content-Type', 'application/json')
+          .set('X-Mock-Payment-Signature', signature)
+          .send(rawBody);
+      }
+
+      function signBody(rawBody: string) {
+        return createHmac('sha256', webhookSecret)
+          .update(rawBody)
+          .digest('hex');
+      }
+
+      it('commits one receipt for concurrent duplicate deliveries without applying the payment', async () => {
+        const { event, duplicate, eventId, payment, reservationId } =
+          await attemptWithEvent();
+        const received = await Promise.all(
+          Array.from({ length: 12 }, (_, i) => {
+            const message = i % 2 === 0 ? event : duplicate;
+            return deliver(message.rawBody, message.signature).expect(200, {
+              received: true,
+            });
+          }),
+        );
+        expect(received).toHaveLength(12);
+        expect(
+          await db.paymentWebhook.count({
+            where: { providerEventId: eventId },
+          }),
+        ).toBe(1);
+        expect(
+          await db.paymentWebhook.findUnique({
+            where: { providerEventId: eventId },
+          }),
+        ).toMatchObject({
+          paymentId: payment.id,
+          status: 'RECEIVED',
+          signatureValid: true,
+          processedAt: null,
+          payload: {
+            amountMinor: '50000',
+            currency: 'VND',
+            status: 'SUCCEEDED',
+          },
+        });
+        expect(
+          await db.payment.findUnique({ where: { id: payment.id } }),
+        ).toEqual(payment);
+        expect(
+          await db.booking.findUnique({ where: { id: payment.bookingId } }),
+        ).toMatchObject({ status: 'PENDING_PAYMENT' });
+        expect(
+          await db.reservation.findUnique({ where: { id: reservationId } }),
+        ).toMatchObject({ status: 'PAYMENT_PENDING' });
+      });
+
+      it('quarantines bad signatures without consuming an authentic event ID or keeping the payload', async () => {
+        const { event, eventId, payment } = await attemptWithEvent();
+        const badBody = event.rawBody + '\n';
+        const hash = createHash('sha256').update(badBody).digest('hex');
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const bad = await deliver(badBody, event.signature).expect(401);
+          expect(bad.body).toMatchObject({
+            error: { code: 'WEBHOOK_SIGNATURE_INVALID' },
+          });
+        }
+        const quarantineKey = `WEBHOOK_SIGNATURE_INVALID:${hash}`;
+        expect(
+          await db.paymentWebhook.count({ where: { quarantineKey } }),
+        ).toBe(1);
+        expect(
+          await db.paymentWebhook.findUnique({ where: { quarantineKey } }),
+        ).toMatchObject({
+          providerEventId: null,
+          paymentId: null,
+          signatureValid: false,
+          status: 'REJECTED',
+          payload: { reason: 'WEBHOOK_SIGNATURE_INVALID', bodySha256: hash },
+        });
+        expect(
+          await db.paymentWebhook.findUnique({
+            where: { providerEventId: eventId },
+          }),
+        ).toBeNull();
+        await deliver(event.rawBody, event.signature).expect(200);
+        expect(
+          await db.paymentWebhook.findUnique({
+            where: { providerEventId: eventId },
+          }),
+        ).toMatchObject({ paymentId: payment.id });
+      });
+
+      it('rejects signed malformed payloads and enforces the transport boundary', async () => {
+        for (const rawBody of [
+          '{',
+          '[]',
+          '{"provider":"mock","untrusted":"secret marker"}',
+        ]) {
+          const response = await deliver(rawBody, signBody(rawBody)).expect(
+            400,
+          );
+          expect(response.body).toMatchObject({
+            error: { code: 'WEBHOOK_PAYLOAD_INVALID' },
+          });
+          const hash = createHash('sha256').update(rawBody).digest('hex');
+          const receipt = await db.paymentWebhook.findUnique({
+            where: { quarantineKey: `WEBHOOK_PAYLOAD_INVALID:${hash}` },
+          });
+          expect(receipt).toMatchObject({
+            providerEventId: null,
+            signatureValid: true,
+            status: 'REJECTED',
+            payload: { reason: 'WEBHOOK_PAYLOAD_INVALID', bodySha256: hash },
+          });
+          expect(JSON.stringify(receipt)).not.toContain('secret marker');
+        }
+        const server = request(app.getHttpServer());
+        await server.post(webhookUrl).expect(400);
+        await server
+          .post(webhookUrl)
+          .type('text/plain')
+          .send('{"a":1}')
+          .expect(415);
+        await server
+          .post(`${webhookUrl}?ignored=1`)
+          .type('application/json')
+          .send('{}')
+          .expect(400);
+        const oversized = '{"padding":"' + 'a'.repeat(100 * 1024) + '"}';
+        await deliver(oversized, signBody(oversized)).expect(413);
+      });
+
+      it('quarantines signed amount, currency, reference and booking mismatches', async () => {
+        const { event, eventId, payment } = await attemptWithEvent();
+        const variations = [
+          event.rawBody.replace('"amountMinor":"50000"', '"amountMinor":"1"'),
+          event.rawBody.replace('"currency":"VND"', '"currency":"USD"'),
+          event.rawBody.replace(
+            `"providerReference":"mock_${payment.id}"`,
+            `"providerReference":"mock_${randomUUID()}"`,
+          ),
+          event.rawBody.replace(
+            `"bookingId":"${payment.bookingId}"`,
+            `"bookingId":"${randomUUID()}"`,
+          ),
+        ];
+        for (const rawBody of variations) {
+          expect(rawBody).not.toBe(event.rawBody);
+          const result = await deliver(rawBody, signBody(rawBody)).expect(400);
+          expect(result.body).toMatchObject({
+            error: { code: 'WEBHOOK_PAYMENT_MISMATCH' },
+          });
+          const hash = createHash('sha256').update(rawBody).digest('hex');
+          expect(
+            await db.paymentWebhook.findUnique({
+              where: { quarantineKey: `WEBHOOK_PAYMENT_MISMATCH:${hash}` },
+            }),
+          ).toMatchObject({
+            providerEventId: null,
+            status: 'REJECTED',
+            signatureValid: true,
+          });
+        }
+        expect(
+          await db.paymentWebhook.findUnique({
+            where: { providerEventId: eventId },
+          }),
+        ).toBeNull();
+        expect(
+          await db.payment.findUnique({ where: { id: payment.id } }),
+        ).toEqual(payment);
+        await deliver(event.rawBody, event.signature).expect(200);
+      });
+
+      it('waits for the receipt insert before returning acknowledgement', async () => {
+        const { event, eventId } = await attemptWithEvent();
+        const locked = deferred();
+        const unlock = deferred();
+        const blocker = db.$transaction(async (tx) => {
+          await tx.$executeRaw`LOCK TABLE payment_webhooks IN SHARE MODE`;
+          locked.resolve();
+          await unlock.promise;
+        });
+        let pending: Promise<request.Response> | undefined;
+        try {
+          await Promise.race([locked.promise, blocker]);
+          pending = deliver(event.rawBody, event.signature).then(
+            (response) => response,
+          );
+          for (let attempt = 0; ; attempt++) {
+            const [row] = await db.$queryRaw<{ waiting: boolean }[]>`
+              SELECT EXISTS (
+                SELECT 1 FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                  AND query LIKE '%INSERT%' AND query LIKE '%payment_webhooks%'
+              ) AS waiting
+            `;
+            if (row.waiting) break;
+            if (attempt === 75)
+              throw new Error(
+                'Webhook request did not wait for the receipt insert.',
+              );
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          expect(
+            await db.paymentWebhook.findUnique({
+              where: { providerEventId: eventId },
+            }),
+          ).toBeNull();
+        } finally {
+          unlock.resolve();
+          await blocker;
+        }
+        expect(await pending).toMatchObject({
+          status: 200,
+          body: { received: true },
+        });
+        expect(
+          await db.paymentWebhook.findUnique({
+            where: { providerEventId: eventId },
+          }),
+        ).toMatchObject({ status: 'RECEIVED' });
+      });
+
+      it('recovers the same receipt on redelivery to a fresh server instance', async () => {
+        const { event, eventId } = await attemptWithEvent();
+        await deliver(event.rawBody, event.signature).expect(200);
+        const original = await db.paymentWebhook.findUniqueOrThrow({
+          where: { providerEventId: eventId },
+        });
+        const originalDatabaseUrl = process.env.DATABASE_URL;
+        process.env.DATABASE_URL = databaseUrl!;
+        const restartedDb = new PrismaService();
+        if (originalDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+        else process.env.DATABASE_URL = originalDatabaseUrl;
+        let restarted: NestExpressApplication | undefined;
+        try {
+          const fixture = await Test.createTestingModule({
+            imports: [AppModule],
+          })
+            .overrideProvider(PrismaService)
+            .useValue(restartedDb)
+            .overrideProvider(AUTH_SETTINGS)
+            .useValue({
+              jwtSecret: secret,
+              jwtAccessTokenTtlSeconds: 600,
+              jwtRefreshTokenTtlDays: 7,
+            })
+            .compile();
+          restarted = fixture.createNestApplication<NestExpressApplication>({
+            bodyParser: false,
+          });
+          configureHttp(restarted);
+          await restarted.init();
+          await deliver(event.rawBody, event.signature, restarted).expect(200, {
+            received: true,
+          });
+          expect(
+            await restartedDb.paymentWebhook.findUnique({
+              where: { providerEventId: eventId },
+            }),
+          ).toEqual(original);
+        } finally {
+          if (restarted) await restarted.close();
+          else await restartedDb.$disconnect();
+        }
+      });
+    });
+
+    describe('payment application and reconciliation', () => {
+      const webhookSecret =
+        'payment-application-e2e-signing-secret-more-than-32-bytes';
+
+      beforeEach(() => {
+        jest.replaceProperty(process, 'env', {
+          ...process.env,
+          NODE_ENV: 'test',
+          MOCK_PAYMENT_WEBHOOK_SECRET: webhookSecret,
+          MOCK_PAYMENT_DELAY_MS: '600000',
+          MOCK_PAYMENT_TIMEOUT_RESOLUTION_MS: 'never',
+        });
+      });
+
+      afterEach(() => jest.restoreAllMocks());
+
+      async function paidAttempt(
+        scenario: 'SUCCESS' | 'TIMEOUT' | 'DELAYED' | 'INVALID' | 'FAILED',
+        voucherType?: 'ZERO' | 'PARTIAL',
+      ) {
+        const { showtime, seats } = await reservationLayout();
+        const hold = await reserve(
+          showtime.id,
+          seats.map(({ seatId }) => seatId),
+        ).expect(201);
+        const reservationId = (hold.body as { data: { id: string } }).data.id;
+        const voucher = voucherType
+          ? await db.voucher.create({
+              data: {
+                code: `APPLY-${randomUUID()}`.toUpperCase(),
+                discountType:
+                  voucherType === 'ZERO' ? 'PERCENTAGE' : 'FIXED_AMOUNT',
+                discountValue: voucherType === 'ZERO' ? 100 : 25_000,
+                usageLimit: 1,
+                startsAt: new Date(Date.now() - 60_000),
+                endsAt: new Date(Date.now() + 600_000),
+              },
+            })
+          : undefined;
+        const server = request(app.getHttpServer());
+        const created = await server
+          .post('/bookings')
+          .set('Authorization', customerToken)
+          .set('Idempotency-Key', randomUUID())
+          .send({ reservationId, voucherCode: voucher?.code })
+          .expect(201);
+        const bookingId = (created.body as { data: { id: string } }).data.id;
+        await server
+          .post(`/bookings/${bookingId}/payment`)
+          .set('Authorization', customerToken)
+          .set('Idempotency-Key', randomUUID())
+          .send({ scenario })
+          .expect(201);
+        const payment = await db.payment.findFirstOrThrow({
+          where: { bookingId },
+        });
+        return { payment, reservationId, showtime, seats, voucher };
+      }
+
+      function deliver(
+        payment: Awaited<ReturnType<typeof paidAttempt>>['payment'],
+        status: 'SUCCEEDED' | 'FAILED',
+        eventId: string,
+        amountMinor = payment.amountMinor.toString(),
+      ) {
+        const rawBody = JSON.stringify({
+          provider: payment.provider,
+          providerReference: payment.providerReference,
+          providerEventId: eventId,
+          bookingId: payment.bookingId,
+          amountMinor,
+          currency: payment.currency,
+          occurredAt: new Date().toISOString(),
+          status,
+        });
+        const signature = createHmac('sha256', webhookSecret)
+          .update(rawBody)
+          .digest('hex');
+        return request(app.getHttpServer())
+          .post('/webhooks/mock-payment')
+          .type('application/json')
+          .set('X-Mock-Payment-Signature', signature)
+          .send(rawBody);
+      }
+
+      function bookingDetail(bookingId: string, token = customerToken) {
+        return request(app.getHttpServer())
+          .get(`/bookings/${bookingId}`)
+          .set('Authorization', token);
+      }
+
+      it('applies a duplicate success exactly once after the original hold deadline', async () => {
+        const { payment, reservationId, showtime } =
+          await paidAttempt('TIMEOUT');
+        const eventId = randomUUID();
+        await db.reservation.update({
+          where: { id: reservationId },
+          data: { expiresAt: new Date(0) },
+        });
+        await expireDueBatch(db);
+        expect(
+          (await bookingDetail(payment.bookingId).expect(200)).body,
+        ).toMatchObject({
+          data: {
+            status: 'PENDING_PAYMENT',
+            payment: {
+              id: payment.id,
+              status: 'OUTCOME_UNKNOWN',
+              reconciliation: null,
+            },
+          },
+        });
+        const before = await db.showtimeSeat.findMany({
+          where: { showtimeId: showtime.id },
+          orderBy: { id: 'asc' },
+        });
+        expect(
+          before.every(
+            (seat) =>
+              seat.status === 'HELD' && seat.reservationId === reservationId,
+          ),
+        ).toBe(true);
+        await Promise.all([
+          deliver(payment, 'SUCCEEDED', eventId).expect(200),
+          deliver(payment, 'SUCCEEDED', eventId).expect(200),
+        ]);
+        await Promise.all([
+          reconcilePaymentBatch(db),
+          reconcilePaymentBatch(db),
+        ]);
+        const receipt = await db.paymentWebhook.findUniqueOrThrow({
+          where: { providerEventId: eventId },
+        });
+        expect(receipt).toMatchObject({
+          status: 'PROCESSED',
+          paymentId: payment.id,
+        });
+        expect(receipt.processedAt).toBeInstanceOf(Date);
+        const after = await db.showtimeSeat.findMany({
+          where: { showtimeId: showtime.id },
+          orderBy: { id: 'asc' },
+        });
+        expect(
+          after.map(({ status, bookingId, reservationId, version }) => ({
+            status,
+            bookingId,
+            reservationId,
+            version,
+          })),
+        ).toEqual(
+          before.map(({ version }) => ({
+            status: 'BOOKED',
+            bookingId: payment.bookingId,
+            reservationId: null,
+            version: version + 1,
+          })),
+        );
+        expect(
+          await db.reservation.findUnique({ where: { id: reservationId } }),
+        ).toMatchObject({ status: 'CONFIRMED' });
+        expect(
+          (await bookingDetail(payment.bookingId).expect(200)).body,
+        ).toMatchObject({
+          data: {
+            status: 'CONFIRMED',
+            payment: {
+              id: payment.id,
+              status: 'SUCCEEDED',
+              reconciliation: null,
+            },
+          },
+        });
+        const other = await createTestUser(UserRole.CUSTOMER);
+        await bookingDetail(payment.bookingId, other.token).expect(404);
+        await deliver(payment, 'FAILED', randomUUID()).expect(200);
+        await reconcilePaymentBatch(db);
+        expect(
+          await db.showtimeSeat.findMany({
+            where: { showtimeId: showtime.id },
+            orderBy: { id: 'asc' },
+          }),
+        ).toEqual(after);
+        expect(
+          await db.payment.findUnique({ where: { id: payment.id } }),
+        ).toMatchObject({ status: 'SUCCEEDED' });
+      });
+
+      it('releases seats and restores voucher quota once after a definitive failure', async () => {
+        const { payment, reservationId, voucher, showtime } = await paidAttempt(
+          'FAILED',
+          'PARTIAL',
+        );
+        const eventId = randomUUID();
+        await deliver(payment, 'FAILED', eventId).expect(200);
+        await Promise.all([
+          reconcilePaymentBatch(db),
+          reconcilePaymentBatch(db),
+        ]);
+        await deliver(payment, 'FAILED', randomUUID()).expect(200);
+        await reconcilePaymentBatch(db);
+        expect(
+          await db.reservation.findUnique({ where: { id: reservationId } }),
+        ).toMatchObject({ status: 'EXPIRED' });
+        expect(
+          await db.showtimeSeat.count({
+            where: {
+              showtimeId: showtime.id,
+              status: 'AVAILABLE',
+              reservationId: null,
+              bookingId: null,
+            },
+          }),
+        ).toBe(2);
+        expect(
+          await db.voucher.findUnique({ where: { id: voucher!.id } }),
+        ).toMatchObject({ usageCount: 0 });
+        const redemption = await db.voucherRedemption.findUniqueOrThrow({
+          where: { bookingId: payment.bookingId },
+        });
+        expect(redemption.amountMinor).toBe(25_000n);
+        expect(redemption.releasedAt).toBeInstanceOf(Date);
+        expect(
+          (await bookingDetail(payment.bookingId).expect(200)).body,
+        ).toMatchObject({
+          data: {
+            status: 'PAYMENT_FAILED',
+            payment: { id: payment.id, status: 'FAILED', reconciliation: null },
+          },
+        });
+      });
+
+      it('marks a late verified success for compensation and preserves the replacement owner', async () => {
+        const { payment, showtime, seats } = await paidAttempt('TIMEOUT');
+        await deliver(payment, 'FAILED', randomUUID()).expect(200);
+        await reconcilePaymentBatch(db);
+        const other = await createTestUser(UserRole.CUSTOMER);
+        const replacement = await reserve(
+          showtime.id,
+          [seats[0].seatId],
+          randomUUID(),
+          other.token,
+        ).expect(201);
+        const replacementId = (replacement.body as { data: { id: string } })
+          .data.id;
+
+        await deliver(payment, 'SUCCEEDED', randomUUID()).expect(200);
+        await reconcilePaymentBatch(db);
+        expect(
+          await db.showtimeSeat.findUnique({ where: { id: seats[0].id } }),
+        ).toMatchObject({
+          status: 'HELD',
+          reservationId: replacementId,
+          bookingId: null,
+        });
+        expect(
+          (await bookingDetail(payment.bookingId).expect(200)).body,
+        ).toMatchObject({
+          data: {
+            status: 'PAYMENT_FAILED',
+            payment: {
+              status: 'SUCCEEDED',
+              reconciliation: 'COMPENSATION_REQUIRED',
+            },
+          },
+        });
+      });
+
+      it('cannot confirm a pending booking after losing even one held seat', async () => {
+        const { payment, reservationId, seats, showtime } =
+          await paidAttempt('TIMEOUT');
+        await db.showtimeSeat.update({
+          where: { id: seats[0].id },
+          data: { status: 'AVAILABLE', reservationId: null },
+        });
+        const other = await createTestUser(UserRole.CUSTOMER);
+        const replacement = await reserve(
+          showtime.id,
+          [seats[0].seatId],
+          randomUUID(),
+          other.token,
+        ).expect(201);
+        const replacementId = (replacement.body as { data: { id: string } })
+          .data.id;
+
+        await deliver(payment, 'SUCCEEDED', randomUUID()).expect(200);
+        await reconcilePaymentBatch(db);
+        expect(
+          (await bookingDetail(payment.bookingId).expect(200)).body,
+        ).toMatchObject({
+          data: {
+            status: 'PENDING_PAYMENT',
+            payment: {
+              status: 'SUCCEEDED',
+              reconciliation: 'COMPENSATION_REQUIRED',
+            },
+          },
+        });
+        expect(
+          await db.showtimeSeat.findUnique({ where: { id: seats[0].id } }),
+        ).toMatchObject({
+          status: 'HELD',
+          reservationId: replacementId,
+          bookingId: null,
+        });
+        expect(
+          await db.showtimeSeat.findUnique({ where: { id: seats[1].id } }),
+        ).toMatchObject({
+          status: 'HELD',
+          reservationId,
+          bookingId: null,
+        });
+      });
+
+      it('marks a successful payment for compensation when the showtime has already started', async () => {
+        const { payment, showtime } = await paidAttempt('TIMEOUT');
+        await db.showtime.update({
+          where: { id: showtime.id },
+          data: { startsAt: new Date(0) },
+        });
+        await deliver(payment, 'SUCCEEDED', randomUUID()).expect(200);
+        await reconcilePaymentBatch(db);
+        expect(
+          (await bookingDetail(payment.bookingId).expect(200)).body,
+        ).toMatchObject({
+          data: {
+            status: 'PENDING_PAYMENT',
+            payment: {
+              status: 'SUCCEEDED',
+              reconciliation: 'COMPENSATION_REQUIRED',
+            },
+          },
+        });
+        expect(
+          await db.showtimeSeat.count({
+            where: { showtimeId: showtime.id, status: 'BOOKED' },
+          }),
+        ).toBe(0);
+      });
+
+      it('escalates unresolved attempts without releasing seats or quota, then uses a late lookup result', async () => {
+        const { payment, reservationId, voucher } = await paidAttempt(
+          'TIMEOUT',
+          'PARTIAL',
+        );
+        await db.payment.update({
+          where: { id: payment.id },
+          data: { reconciliationDeadline: new Date(0) },
+        });
+        await db.reservation.update({
+          where: { id: reservationId },
+          data: { expiresAt: new Date(0) },
+        });
+        await reconcilePaymentBatch(db);
+        expect(
+          (await bookingDetail(payment.bookingId).expect(200)).body,
+        ).toMatchObject({
+          data: {
+            status: 'PENDING_PAYMENT',
+            payment: {
+              status: 'OUTCOME_UNKNOWN',
+              reconciliation: 'MANUAL_REVIEW_REQUIRED',
+            },
+          },
+        });
+        expect(
+          await db.showtimeSeat.count({
+            where: { reservationId, status: 'HELD' },
+          }),
+        ).toBe(2);
+        expect(
+          await db.voucher.findUnique({ where: { id: voucher!.id } }),
+        ).toMatchObject({ usageCount: 1 });
+        await db.payment.update({
+          where: { id: payment.id },
+          data: {
+            mockTimeoutResolutionMs: 1,
+            nextReconciliationAt: new Date(0),
+          },
+        });
+        await reconcilePaymentBatch(db);
+        expect(
+          (await bookingDetail(payment.bookingId).expect(200)).body,
+        ).toMatchObject({
+          data: {
+            status: 'CONFIRMED',
+            payment: { status: 'SUCCEEDED', reconciliation: null },
+          },
+        });
+        expect(
+          await db.voucher.findUnique({ where: { id: voucher!.id } }),
+        ).toMatchObject({ usageCount: 1 });
+      });
+
+      it('keeps a pending attempt unconfirmed after receiving a signed mismatched amount', async () => {
+        const { payment } = await paidAttempt('INVALID');
+        expect(
+          (await bookingDetail(payment.bookingId).expect(200)).body,
+        ).toMatchObject({
+          data: { payment: { status: 'PENDING', reconciliation: null } },
+        });
+        await deliver(payment, 'SUCCEEDED', randomUUID(), '1').expect(400);
+        await reconcilePaymentBatch(db);
+        expect(
+          (await bookingDetail(payment.bookingId).expect(200)).body,
+        ).toMatchObject({
+          data: {
+            status: 'PENDING_PAYMENT',
+            payment: { status: 'PENDING', reconciliation: null },
+          },
+        });
+      });
+
+      it('confirms a zero-VND booking from its trusted internal result without a gateway or webhook', async () => {
+        const gateway = jest.spyOn(MockPaymentGateway.prototype, 'lookup');
+        const { payment, voucher } = await paidAttempt('SUCCESS', 'ZERO');
+        const callsBefore = gateway.mock.calls.filter(
+          ([attempt]) => attempt.attemptId === payment.id,
+        );
+        expect(callsBefore).toHaveLength(0);
+        await Promise.all([
+          reconcilePaymentBatch(db),
+          reconcilePaymentBatch(db),
+        ]);
+        expect(
+          gateway.mock.calls.filter(
+            ([attempt]) => attempt.attemptId === payment.id,
+          ),
+        ).toHaveLength(0);
+        expect(
+          await db.paymentWebhook.count({ where: { paymentId: payment.id } }),
+        ).toBe(0);
+        expect(
+          (await bookingDetail(payment.bookingId).expect(200)).body,
+        ).toMatchObject({
+          data: {
+            status: 'CONFIRMED',
+            payment: { status: 'SUCCEEDED', reconciliation: null },
+          },
+        });
+        expect(
+          await db.voucher.findUnique({ where: { id: voucher!.id } }),
+        ).toMatchObject({ usageCount: 1 });
+      });
+
+      const redisUrl = process.env.CINEX_EXPIRY_TEST_REDIS_URL;
+      (redisUrl ? it : it.skip)(
+        'applies a delayed attempt through the scheduled worker',
+        async () => {
+          const target = new URL(redisUrl!);
+          if (
+            target.protocol !== 'redis:' ||
+            !['localhost', '127.0.0.1'].includes(target.hostname)
+          )
+            throw new Error('Use a disposable loopback Redis test instance.');
+          const fetchStatus = (id: string) =>
+            bookingDetail(id)
+              .expect(200)
+              .then(
+                (result) =>
+                  (result.body as { data: { status: string } }).data.status,
+              );
+          const { payment } = await paidAttempt('DELAYED');
+          await db.payment.update({
+            where: { id: payment.id },
+            data: { mockDelayMs: 1 },
+          });
+          const stop = await startExpiryWorker(db, redisUrl!);
+          try {
+            for (let attempt = 0; ; attempt++) {
+              if ((await fetchStatus(payment.bookingId)) === 'CONFIRMED') break;
+              if (attempt === 99)
+                throw new Error('Payment worker did not confirm the booking.');
+              await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+          } finally {
+            await stop();
+          }
+        },
+        15_000,
       );
     });
 

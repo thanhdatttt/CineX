@@ -15,6 +15,10 @@ import { CinemasModule } from './cinemas/cinemas.module';
 import { RoomsModule } from './rooms/rooms.module';
 import { ShowtimesModule } from './showtimes/showtimes.module';
 import { ReservationsModule } from './reservations/reservations.module';
+import { BookingsModule } from './bookings/bookings.module';
+import { VouchersModule } from './vouchers/vouchers.module';
+import { PaymentsModule } from './payments/payments.module';
+import { WebhooksModule } from './webhooks/webhooks.module';
 
 @Module({
   imports: [
@@ -26,6 +30,10 @@ import { ReservationsModule } from './reservations/reservations.module';
     RoomsModule,
     ShowtimesModule,
     ReservationsModule,
+    BookingsModule,
+    VouchersModule,
+    PaymentsModule,
+    WebhooksModule,
   ],
   controllers: [AppController],
   providers: [

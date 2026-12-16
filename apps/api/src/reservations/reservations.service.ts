@@ -8,7 +8,10 @@ import { InventoryStatus, ReservationStatus } from '../generated/prisma/enums';
 import { ShowtimesService } from '../showtimes/showtimes.service';
 import type { CreateReservationDto } from './create-reservation.dto';
 import { runIdempotently } from '../common/idempotency';
-import { expireActiveReservations, freeOwnedSeats } from './reservation-expiry';
+import {
+  expireActiveReservations,
+  releaseHeldResources,
+} from './reservation-expiry';
 import { nextReservationStatus } from './reservation-state';
 
 @Injectable()
@@ -47,14 +50,21 @@ export class ReservationsService {
         WHERE r.id = ${id}::uuid AND r.user_id = ${userId}::uuid FOR UPDATE OF s
       `;
       if (!locked.length) throw missingReservation();
-      const changed = await tx.$queryRaw<{ showtime_id: string }[]>`
+      const [changed] = await tx.$queryRaw<
+        { showtime_id: string; updated_at: Date }[]
+      >`
         UPDATE reservations SET status = 'CANCELLED', updated_at = clock_timestamp()
         WHERE id = ${id}::uuid AND user_id = ${userId}::uuid
           AND status = 'ACTIVE' AND expires_at > clock_timestamp()
-        RETURNING showtime_id
+        RETURNING showtime_id, updated_at
       `;
-      if (changed.length)
-        await freeOwnedSeats(tx, changed[0].showtime_id, [id]);
+      if (changed)
+        await releaseHeldResources(
+          tx,
+          changed.showtime_id,
+          [id],
+          changed.updated_at,
+        );
       const result = await reservationDetail(tx, userId, id);
       if (result.data.status === ReservationStatus.EXPIRED)
         throw new ApiError(

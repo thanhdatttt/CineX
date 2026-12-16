@@ -17,3 +17,10 @@ Clients and payment callbacks may be retried after a timeout or lost response. A
 ## Consequences
 
 PostgreSQL is the durable source for idempotency and webhook deduplication; Redis is not used for correctness. Tests should cover same-key retries, key reuse with a different request, and duplicate webhook delivery. Generalized outbox consumers and retry/replay tooling are deferred until background side effects need them.
+
+M3 records booking creation and payment-start replays for seven days
+under `booking.create` and `payment.start`. The worker uses committed
+receipts and scheduled attempts as work sources. An authentic receipt
+claims its provider event ID after signature, schema and payment checks.
+Rejected deliveries use a separate quarantine key. See the
+[implemented flows](../../payment-and-idempotency.md).

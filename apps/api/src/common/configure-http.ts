@@ -19,6 +19,17 @@ export function configureHttp(app: NestExpressApplication) {
     // Preserve repeated keys so validation can reject arrays for scalar fields.
     return parse(query, '&', '=', { maxKeys: 0 });
   });
+  // Keep the provider payload as bytes until its signature has been verified.
+  app.useBodyParser('raw', {
+    limit: '100kb',
+    inflate: false,
+    type: (request: IncomingMessage) =>
+      request.method === 'POST' &&
+      /^\/webhooks\/mock-payment\/?$/i.test(request.url?.split('?')[0] ?? '') &&
+      /^application\/json(?:\s*;|$)/i.test(
+        request.headers['content-type'] ?? '',
+      ),
+  });
   app.useBodyParser('json', {
     limit: '100kb',
     verify: (

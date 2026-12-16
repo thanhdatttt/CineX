@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+import type { Request } from 'express';
 import { idempotencyRetentionMinutes } from '../config';
 import { ApiError } from './api-error';
 import { PrismaService } from '../database/prisma.service';
@@ -112,4 +114,18 @@ export async function runIdempotently<Result extends Prisma.InputJsonObject>(
     );
   }
   return outcome.data;
+}
+
+export function readIdempotencyKey(request: Request) {
+  const values = request.headersDistinct['idempotency-key'];
+  const key = values?.[0];
+  if (
+    values?.length !== 1 ||
+    !key ||
+    !/^[\x21-\x7e]{1,255}$/.test(key) ||
+    key.includes(',')
+  ) {
+    throw new BadRequestException();
+  }
+  return key;
 }

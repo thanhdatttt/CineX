@@ -34,6 +34,17 @@ Tasks: [M3-T01](tasks/M3-T01-booking-and-price-snapshots.md), [M3-T02](tasks/M3-
 
 **Exit:** booking totals are server-calculated; payment attempts, signed events, duplicates and unknown outcomes follow documented transactional and reconciliation rules without overselling or duplicate effects.
 
+**Acceptance (2026-12-15).** The project owner approved M3-T01 through M3-T06.
+The API creates owner-scoped bookings from held-seat price snapshots, enforces
+voucher quotas in PostgreSQL, protects seats during payment, verifies and
+deduplicates mock callbacks, and reconciles delayed results. Confirmation
+persists the booking and its booked seats for [M4-T01](tasks/M4-T01-ticket-issuance.md).
+
+The final run passed 57 unit tests and 143 HTTP tests on disposable
+PostgreSQL 18 and Redis 7. The [M3-T06 verification record](tasks/M3-T06-payment-application-and-reconciliation.md)
+lists the race cases, quality checks, and nine migrations applied. See the
+[payment lifecycle and recovery guide](../payment-and-idempotency.md).
+
 ## M4 — Tickets and operations
 
 Tasks: [M4-T01](tasks/M4-T01-ticket-issuance.md), [M4-T02](tasks/M4-T02-ticket-admission.md), [M4-T03](tasks/M4-T03-outbox-and-workers.md), [M4-T04](tasks/M4-T04-cancellation-policy-and-flow.md).
