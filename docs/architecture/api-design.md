@@ -12,7 +12,8 @@ Use versioned REST conventions if the existing app has none, DTO validation at e
 | Booking/payment | `POST /bookings`, `GET /bookings`, `GET /bookings/:id`, `POST /bookings/:id/payment` | Customer, scoped to owner |
 | Booking cancellation (disabled, M4-T04) | `POST /bookings/:id/cancel` | Customer, scoped to owner |
 | Tickets | `GET /tickets/:id` | Customer, scoped to booking owner |
-| Admission (planned, M4-T02) | `POST /tickets/validate` | Staff scoped to cinema |
+| Cinema staff | `GET /admin/cinemas/:id/staff`, `PUT` and `DELETE /admin/cinemas/:id/staff/:staffId` | Admin |
+| Admission | `POST /tickets/validate` | Staff scoped to cinema |
 | Admin | CRUD/publish/archive movies; manage cinemas, rooms/layouts, showtimes/pricing, vouchers | Admin-only |
 | Optional TMDB support | `GET /admin/tmdb/movies?query=...`, `GET /admin/tmdb/movies/:tmdbId`, `POST /admin/movies/import-tmdb` | Admin-only; backend calls TMDB; import persists a CineX-owned movie |
 | Payment webhook | `POST /webhooks/mock-payment` | Mock provider signature and 100 KiB body limit. Shared rate limits are planned in M5-T02. |
@@ -131,7 +132,15 @@ Keep TMDB credentials and outbound calls in the backend integration adapter. Sea
 ### Booking tickets
 
 - Owner-scoped `GET /bookings/:id` returns a `tickets` array of issued references containing `id`, `bookingItemId`, and `status`. Before issuance the array is empty. New booking creation responses include `tickets: []`. Replays preserve the original response, which can omit this field for pre-M4 requests. Only ticket detail exposes the QR credential.
-- `GET /tickets/:id` returns ticket detail to the booking owner, with `id`, `bookingItemId`, `status` and the opaque `qrPayload` for a `VALID` ticket on a confirmed booking. Return `qrPayload: null` for other ticket states or ineligible bookings. The QR payload contains no personal data. Absent tickets and tickets belonging to other customers use the same `404 RESOURCE_NOT_FOUND` response. Ticket detail uses `Cache-Control: private, no-store`. Staff admission is planned for M4-T02.
+- `GET /tickets/:id` returns ticket detail to the booking owner, with `id`, `bookingItemId`, `status` and the opaque `qrPayload` for a `VALID` ticket on a confirmed booking. Return `qrPayload: null` for other ticket states or ineligible bookings. The QR payload contains no personal data. Absent tickets and tickets belonging to other customers use the same `404 RESOURCE_NOT_FOUND` response. Ticket detail uses `Cache-Control: private, no-store`.
+
+### Staff assignments and admission
+
+- Admins list assignments with `GET /admin/cinemas/:id/staff`. The response contains `data: [{ staffId }]` ordered by staff UUID and the usual pagination `meta`.
+- Admins use `PUT /admin/cinemas/:id/staff/:staffId` to assign an existing active staff member, and `DELETE` on the same path to revoke that assignment. Both accept no body and return 204 on success, including repeats. Missing cinemas and ineligible PUT targets return 404. Each assignment is independent of the user's other cinemas.
+- Only staff can call `POST /tickets/validate`. The JSON body requires `cinemaId` (UUID) and `qrPayload` (the exact 64 lowercase hexadecimal characters from ticket detail). The server derives staff identity from authentication. Invalid fields return 400. Missing authentication returns 401. Wrong roles, missing assignments and tickets from a different cinema return 403, even when the employee works at both cinemas. A well-formed unknown credential at an assigned cinema returns 404.
+- A successful scan returns HTTP 200 with `{ data: { id, status: "ADMITTED", admittedAt } }` using the ticket ID and UTC timestamp. Only a `VALID` ticket on a `CONFIRMED` booking for a `SCHEDULED` showtime qualifies. The admission interval is `[startsAt − 30 minutes, startsAt + 15 minutes)` by PostgreSQL time.
+- In-scope scans of admitted tickets return `409 TICKET_ALREADY_USED`. Other ineligible states return `409 TICKET_INVALID`. An otherwise eligible ticket outside the interval returns `409 ADMISSION_WINDOW_CLOSED`. Rejected scans leave the original audit intact. See the [OpenAPI contract](openapi.yaml).
 
 ## Idempotency and errors
 

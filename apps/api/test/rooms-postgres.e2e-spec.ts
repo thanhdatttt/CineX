@@ -3336,6 +3336,222 @@ suite('Room layouts against isolated PostgreSQL', () => {
         });
       }
 
+      describe('staff ticket admission', () => {
+        const staffPath = (cinema: string) => `/admin/cinemas/${cinema}/staff`;
+        const server = () => request(app.getHttpServer());
+
+        function assign(staffId: string, cinema = cinemaId) {
+          return server()
+            .put(`${staffPath(cinema)}/${staffId}`)
+            .set('Authorization', adminToken)
+            .expect(204);
+        }
+
+        function scan(token: string, qrPayload: string, cinema = cinemaId) {
+          return server()
+            .post('/tickets/validate')
+            .set('Authorization', token)
+            .send({ cinemaId: cinema, qrPayload });
+        }
+
+        async function admissionFixture() {
+          const { payment, showtime } = await paidAttempt('SUCCESS', 'ZERO');
+          await reconcilePaymentBatch(db);
+          const [ticket] = await issuedTickets(payment.bookingId);
+          await db.showtime.update({
+            where: { id: showtime.id },
+            data: { startsAt: new Date(Date.now() + 5 * 60_000) },
+          });
+          return {
+            ticket,
+            showtimeId: showtime.id,
+            bookingId: payment.bookingId,
+          };
+        }
+
+        it('limits assignment management to admins and enforces revocation at the selected cinema', async () => {
+          const { ticket } = await admissionFixture();
+          const staff = await createTestUser(UserRole.STAFF);
+          const other = await db.cinema.create({
+            data: {
+              name: 'Other gate',
+              address: 'Other address',
+              timezone: 'UTC',
+            },
+          });
+          const path = staffPath(other.id);
+          const member = `${path}/${staff.user.id}`;
+          for (const token of [customerToken, staff.token]) {
+            await server().get(path).set('Authorization', token).expect(403);
+            await server().put(member).set('Authorization', token).expect(403);
+            await server()
+              .delete(member)
+              .set('Authorization', token)
+              .expect(403);
+          }
+          await server()
+            .put(`${path}/${customerId}`)
+            .set('Authorization', adminToken)
+            .expect(404);
+          await server()
+            .put(`${path}/invalid`)
+            .set('Authorization', adminToken)
+            .expect(400);
+          await server()
+            .put(member)
+            .set('Authorization', adminToken)
+            .send({ role: 'ADMIN' })
+            .expect(400);
+          await assign(staff.user.id, other.id);
+          await assign(staff.user.id, other.id);
+          const list = await server()
+            .get(path)
+            .set('Authorization', adminToken)
+            .expect(200);
+          expect(list.body).toMatchObject({
+            data: [{ staffId: staff.user.id }],
+            meta: { total: 1 },
+          });
+          await scan(staff.token, ticket.code).expect(403);
+          await assign(staff.user.id);
+          await scan(staff.token, ticket.code, other.id).expect(403);
+          const current = `${staffPath(cinemaId)}/${staff.user.id}`;
+          await server()
+            .delete(current)
+            .set('Authorization', adminToken)
+            .expect(204);
+          await server()
+            .delete(current)
+            .set('Authorization', adminToken)
+            .expect(204);
+          await scan(staff.token, ticket.code).expect(403);
+          expect(
+            await db.staffCinema.count({ where: { staffId: staff.user.id } }),
+          ).toBe(1);
+          expect(
+            await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } }),
+          ).toEqual(ticket);
+        });
+
+        it('rejects missing authentication, other roles, malformed input and unknown codes', async () => {
+          const path = '/tickets/validate';
+          const code = 'f'.repeat(64);
+          await server()
+            .post(path)
+            .send({ cinemaId, qrPayload: code })
+            .expect(401);
+          for (const token of [customerToken, adminToken])
+            await scan(token, code).expect(403);
+          const staff = await createTestUser(UserRole.STAFF);
+          await assign(staff.user.id);
+          for (const body of [
+            { cinemaId },
+            { qrPayload: code },
+            { cinemaId: 'bad', qrPayload: code },
+            { cinemaId, qrPayload: randomUUID() },
+            { cinemaId, qrPayload: 'g'.repeat(64) },
+            { cinemaId, qrPayload: code, staffId: staff.user.id },
+          ])
+            await server()
+              .post(path)
+              .set('Authorization', staff.token)
+              .send(body)
+              .expect(400);
+          await scan(staff.token, code).expect(404);
+        });
+
+        it('admits once across two staff devices and keeps the winning audit after retry and revocation', async () => {
+          const { ticket } = await admissionFixture();
+          const first = await createTestUser(UserRole.STAFF);
+          const second = await createTestUser(UserRole.STAFF);
+          await assign(first.user.id);
+          await assign(second.user.id);
+          const results = await Promise.all([
+            scan(first.token, ticket.code),
+            scan(second.token, ticket.code),
+          ]);
+          expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+          const index = results.findIndex((r) => r.status === 200);
+          const winner = [first, second][index];
+          expect(results[1 - index].body).toMatchObject({
+            error: { code: 'TICKET_ALREADY_USED' },
+          });
+          const saved = await db.ticket.findUniqueOrThrow({
+            where: { id: ticket.id },
+          });
+          expect(saved).toMatchObject({
+            status: 'ADMITTED',
+            validatedById: winner.user.id,
+          });
+          expect(saved.admittedAt).toBeInstanceOf(Date);
+          expect(results[index].body).toEqual({
+            data: {
+              id: ticket.id,
+              status: 'ADMITTED',
+              admittedAt: saved.admittedAt!.toISOString(),
+            },
+          });
+          await scan(winner.token, ticket.code).expect(409);
+          await server()
+            .delete(`${staffPath(cinemaId)}/${winner.user.id}`)
+            .set('Authorization', adminToken)
+            .expect(204);
+          await scan(winner.token, ticket.code).expect(403);
+          expect(
+            await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } }),
+          ).toEqual(saved);
+          const detail = await server()
+            .get(`/tickets/${ticket.id}`)
+            .set('Authorization', customerToken)
+            .expect(200);
+          expect(detail.body).toMatchObject({
+            data: { status: 'ADMITTED', qrPayload: null },
+          });
+        });
+
+        it('rejects closed windows, cancelled shows and ineligible bookings without consuming the ticket', async () => {
+          const { ticket, showtimeId, bookingId } = await admissionFixture();
+          const staff = await createTestUser(UserRole.STAFF);
+          await assign(staff.user.id);
+          for (const minutes of [31, -16]) {
+            await db.showtime.update({
+              where: { id: showtimeId },
+              data: { startsAt: new Date(Date.now() + minutes * 60_000) },
+            });
+            const response = await scan(staff.token, ticket.code).expect(409);
+            expect(response.body).toMatchObject({
+              error: { code: 'ADMISSION_WINDOW_CLOSED' },
+            });
+          }
+          await db.showtime.update({
+            where: { id: showtimeId },
+            data: { startsAt: new Date(), status: 'CANCELLED' },
+          });
+          await scan(staff.token, ticket.code).expect(409);
+          await db.showtime.update({
+            where: { id: showtimeId },
+            data: { status: 'SCHEDULED' },
+          });
+          for (const status of [
+            'PAYMENT_FAILED',
+            'CANCELLED',
+            'PENDING_PAYMENT',
+          ] as const) {
+            await db.booking.update({
+              where: { id: bookingId },
+              data: { status },
+            });
+            const response = await scan(staff.token, ticket.code).expect(409);
+            expect(response.body).toMatchObject({
+              error: { code: 'TICKET_INVALID' },
+            });
+          }
+          expect(
+            await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } }),
+          ).toEqual(ticket);
+        });
+      });
+
       it('rolls back a failed ticket write and retries the same receipt', async () => {
         const { payment, reservationId } = await paidAttempt('TIMEOUT');
         const providerEventId = randomUUID();

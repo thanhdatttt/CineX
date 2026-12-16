@@ -904,6 +904,106 @@ paths:
         '401': *unauthenticated
         '403': *forbidden
         '404': *notFound
+  /admin/cinemas/{id}/staff:
+    get:
+      summary: List staff assignments for a cinema (admin)
+      security: *bearer
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Assignments ordered by staff ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [staffId]
+                      properties:
+                        staffId: *id
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
+  /admin/cinemas/{id}/staff/{staffId}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: staffId
+        in: path
+        required: true
+        schema: *id
+    put:
+      summary: Assign an existing active STAFF user to this cinema (admin)
+      security: *bearer
+      responses:
+        '204': { description: Assignment exists }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
+    delete:
+      summary: Revoke this cinema assignment (admin)
+      security: *bearer
+      responses:
+        '204': { description: Assignment is absent }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
+  /tickets/validate:
+    post:
+      summary: Admit a ticket once at the selected cinema (assigned staff)
+      description: >-
+        Requires a VALID ticket, CONFIRMED booking and SCHEDULED showtime.
+        Opens 30 minutes before start (inclusive) and closes 15 minutes after
+        start (exclusive). Repeating a successful scan returns TICKET_ALREADY_USED.
+      security: *bearer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [cinemaId, qrPayload]
+              properties:
+                cinemaId: *id
+                qrPayload: { type: string, pattern: '^[0-9a-f]{64}$', writeOnly: true }
+      responses:
+        '200':
+          description: First admission committed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [id, status, admittedAt]
+                    properties:
+                      id: *id
+                      status: { type: string, enum: [ADMITTED] }
+                      admittedAt: { type: string, format: date-time }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403':
+          description: FORBIDDEN for wrong role, missing assignment or another cinema's ticket
+          content: *milestone3Error
+        '404': *notFound
+        '409':
+          description: TICKET_ALREADY_USED, TICKET_INVALID or ADMISSION_WINDOW_CLOSED
+          content: *milestone3Error
+        '413': *tooLarge
+        '415': *unsupported
   /tickets/{id}:
     get:
       summary: Read an issued ticket owned by the authenticated customer

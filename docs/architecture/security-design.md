@@ -4,6 +4,12 @@ Apply security in NestJS guards/interceptors and domain services. Every protecte
 
 ## Identity, roles, and ownership
 
+Only admins can grant or revoke cinema assignments for existing staff. Each
+scan rechecks the active staff account and assignment in PostgreSQL before
+ticket lookup. The selected cinema must also match the scheduled room. Never
+log or echo the scanned QR payload. Only a successful scan records the staff
+ID and time on the ticket. See [staff assignments and admission](api-design.md#staff-assignments-and-admission).
+
 - Hash passwords with a modern password hashing function and never return or log hashes. Normalize email before uniqueness checks. Login errors/throttles must not reveal whether an account exists.
 - M1-T02 uses Node `scrypt` with a fresh 16-byte salt and constant-time hash comparison. Registration always creates `CUSTOMER`; role changes are not accepted from request bodies. Access JWTs use HS256 with a required 32-byte secret, `cinex-api` issuer, `cinex-client` audience, a 10-minute default lifetime, and a configurable maximum of 24 hours. Refresh tokens are random 256-bit opaque values with a 7-day default lifetime; only SHA-256 hashes are stored in `refresh_tokens`.
 - `POST /auth/refresh` atomically revokes the presented token and issues its replacement in the same token family. A replay of a revoked token revokes every still-active token in that family. `POST /auth/logout` revokes the family represented by its refresh token; already-issued access tokens remain valid only until their short expiry.

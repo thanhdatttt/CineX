@@ -2,11 +2,13 @@
 
 ## Current baseline
 
-As of 2026-12-16, the project owner has accepted [M3](milestones.md#m3--booking-and-payment)
-and [M4-T01 ticket issuance](tasks/M4-T01-ticket-issuance.md).
+As of 2026-12-16, the project owner has accepted [M3](milestones.md#m3--booking-and-payment),
+[M4-T01 ticket issuance](tasks/M4-T01-ticket-issuance.md) and
+[M4-T02 staff admission](tasks/M4-T02-ticket-admission.md).
 The payment worker issues one ticket per item in the booking confirmation
 transaction. Customers can open their tickets from booking detail.
-The next task is [M4-T02 staff admission](tasks/M4-T02-ticket-admission.md).
+Assigned staff can admit each ticket once at its cinema during the admission window.
+The next task is [M4-T03 outbox processing and worker recovery](tasks/M4-T03-outbox-and-workers.md).
 
 ### Foundation baseline (2026-11-11)
 

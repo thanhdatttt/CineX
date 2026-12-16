@@ -8,6 +8,6 @@
 
 **Files/modules affected.** Web staff ticket scan and result view and ticket validation API client.
 
-**Implementation steps.** Capture the opaque credential from the ticket QR, validate the input format before submission, and send it to the admission endpoint. Display server-returned decisions and allow staff to proceed to the next ticket.
+**Implementation steps.** Select the cinema on duty, capture the opaque credential from the ticket QR, validate the input format, and submit both `cinemaId` and `qrPayload` to the [admission endpoint](../../architecture/api-design.md#staff-assignments-and-admission). Display server-returned decisions and allow staff to proceed to the next ticket.
 
 **Acceptance criteria.** Staff can validate a ticket through the API. Valid first admission, already used, invalid, and out-of-scope tickets show distinct results. A repeated validation displays the server's already-used decision.

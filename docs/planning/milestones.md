@@ -57,8 +57,14 @@ Tasks: [M4-T01](tasks/M4-T01-ticket-issuance.md), [M4-T02](tasks/M4-T02-ticket-a
 
 **Progress (2026-12-16).** The project owner approved [M4-T01](tasks/M4-T01-ticket-issuance.md)
 after independent verification. All 64 unit tests and 147 HTTP tests passed
-on disposable PostgreSQL 18 and Redis 7. Staff admission and outbox processing
-remain open. Cancellation awaits the policy decision in [ADR-005](../architecture/decisions/ADR-005-cancellation-and-refunds.md).
+on disposable PostgreSQL 18 and Redis 7.
+
+**Progress (2026-12-16).** The project owner approved [M4-T02](tasks/M4-T02-ticket-admission.md).
+Two simultaneous scans produced one admission and one already-used response.
+The staff ID and admission time survived retries and assignment revocation.
+All 76 unit tests and 151 HTTP tests passed on disposable PostgreSQL 18 and
+Redis 7 after the lint fixes. [M4-T03](tasks/M4-T03-outbox-and-workers.md)
+covers outbox processing. Cancellation awaits the policy decision in [ADR-005](../architecture/decisions/ADR-005-cancellation-and-refunds.md).
 
 ## M5 — System hardening
 

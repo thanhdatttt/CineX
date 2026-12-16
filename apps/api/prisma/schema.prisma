@@ -116,6 +116,8 @@ model User {
   voucherRedemptions VoucherRedemption[]
   idempotencyKeys   IdempotencyKey[]
   refreshTokens     RefreshToken[]
+  cinemaAssignments StaffCinema[]
+  validatedTickets  Ticket[]
   createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -150,11 +152,23 @@ model Cinema {
   timezone  String       @db.VarChar(100)
   status    RecordStatus @default(ACTIVE)
   rooms     CinemaRoom[]
+  staffAssignments StaffCinema[]
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([status, name])
   @@map("cinemas")
+}
+
+model StaffCinema {
+  cinemaId String @map("cinema_id") @db.Uuid
+  staffId  String @map("staff_id") @db.Uuid
+  cinema   Cinema @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
+  staff    User   @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@id([cinemaId, staffId])
+  @@index([staffId])
+  @@map("staff_cinemas")
 }
 
 model CinemaRoom {
@@ -402,6 +416,7 @@ model Ticket {
   status         TicketStatus @default(VALID)
   admittedAt     DateTime?    @map("admitted_at") @db.Timestamptz(3)
   validatedById  String?      @map("validated_by_id") @db.Uuid
+  validatedBy    User?        @relation(fields: [validatedById], references: [id], onDelete: Restrict)
   bookingItem    BookingItem  @relation(fields: [bookingItemId], references: [id], onDelete: Restrict)
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 

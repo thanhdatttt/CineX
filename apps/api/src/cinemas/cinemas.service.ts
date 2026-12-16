@@ -78,6 +78,48 @@ export class CinemasService {
     };
   }
 
+  async listStaff(cinemaId: string, { page, limit }: PaginationQueryDto) {
+    await this.requireCinema(cinemaId);
+    const where = { cinemaId };
+    const [data, total] = await this.prisma.$transaction(
+      [
+        this.prisma.staffCinema.findMany({
+          where,
+          select: { staffId: true },
+          orderBy: { staffId: 'asc' },
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+        this.prisma.staffCinema.count({ where }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
+    return {
+      data,
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async assignStaff(cinemaId: string, staffId: string) {
+    await this.requireCinema(cinemaId);
+    await this.prisma.$transaction(async (tx) => {
+      const [staff] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM users WHERE id = ${staffId}::uuid
+          AND role = 'STAFF' AND status = 'ACTIVE' FOR SHARE
+      `;
+      if (!staff) throw new NotFoundException();
+      await tx.staffCinema.createMany({
+        data: [{ cinemaId, staffId }],
+        skipDuplicates: true,
+      });
+    });
+  }
+
+  async revokeStaff(cinemaId: string, staffId: string) {
+    await this.requireCinema(cinemaId);
+    await this.prisma.staffCinema.deleteMany({ where: { cinemaId, staffId } });
+  }
+
   private async requireCinema(id: string): Promise<void> {
     const cinema = await this.prisma.cinema.findUnique({
       where: { id },

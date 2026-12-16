@@ -1,6 +1,6 @@
 # CineX
 
-CineX is a movie ticket booking system designed to demonstrate transactional seat booking, idempotent payment handling, and recoverable background work. The API implements identity, catalogue browsing and scheduling, atomic seat holds, server-priced bookings, voucher redemption, and mock payment reconciliation. The web app is still a starter shell. The payment worker issues tickets at confirmation. Staff admission is planned for M4-T02. See the [M4-T01 verification record](docs/planning/tasks/M4-T01-ticket-issuance.md).
+CineX is a movie ticket booking system designed to demonstrate transactional seat booking, idempotent payment handling, and recoverable background work. The API implements identity, catalogue browsing and scheduling, atomic seat holds, server-priced bookings, voucher redemption, and mock payment reconciliation. The web app is still a starter shell. The payment worker issues tickets at confirmation. Assigned staff can admit tickets once at their cinema. See the [admission API](docs/architecture/api-design.md#staff-assignments-and-admission).
 
 ## Project layout
 
@@ -99,6 +99,19 @@ The data migration `20261216090000_backfill_upcoming_tickets` fills missing tick
 for confirmed bookings with every seat still booked to the same sale and showtime.
 It includes only scheduled shows starting after the migration statement begins.
 Existing credentials and ticket states are preserved. See the [ticket API](docs/architecture/api-design.md#booking-tickets).
+
+### Staff access for M4-T02
+
+Apply the committed migrations before starting the updated API. The new
+`staff_cinemas` table starts empty. An admin assigns an existing active
+`STAFF` account using `PUT /admin/cinemas/{id}/staff/{staffId}` for each
+cinema. Public registration creates customers only. Use `GET /admin/cinemas/{id}/staff`
+to inspect assignments and `DELETE /admin/cinemas/{id}/staff/{staffId}` to revoke one.
+
+Staff submit the selected cinema ID and scanned QR payload to `POST /tickets/validate`.
+Admission opens 30 minutes before showtime and closes exactly 15 minutes after
+the scheduled start. Only a successful first scan grants entry. A repeat
+returns `409 TICKET_ALREADY_USED`, including after a lost success response.
 
 ### Copy an existing PostgreSQL database to Neon
 
