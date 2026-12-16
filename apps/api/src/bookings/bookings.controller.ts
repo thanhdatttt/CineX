@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Post,
   Query,
@@ -20,6 +21,7 @@ import {
 } from '../common/request-validation';
 import { UserRole } from '../generated/prisma/enums';
 import { BookingsService } from './bookings.service';
+import { CancelBookingDto } from './cancel-booking.dto';
 import { CreateBookingDto } from './create-booking.dto';
 
 @Controller('bookings')
@@ -35,6 +37,22 @@ export class BookingsController {
       request.user!.id,
       readIdempotencyKey(request),
       input,
+    );
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @AcceptRequestInput('body')
+  cancel(
+    @Req() request: Request,
+    @Param() { id }: IdParamsDto,
+    @Body() { reason }: CancelBookingDto,
+  ) {
+    return this.bookings.cancel(
+      request.user!.id,
+      id,
+      readIdempotencyKey(request),
+      reason,
     );
   }
 

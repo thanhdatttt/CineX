@@ -6,7 +6,7 @@ Read this file before working in the repository. Then inspect the relevant sourc
 
 - `README.md` is the primary source for setup, environment variables, database operations, Docker, and root scripts.
 - `docs/requirements.md` defines product scope, invariants, functional requirements, acceptance criteria, and the final report format.
-- `docs/architecture/` and accepted ADRs define system boundaries, API/data/security design, and settled decisions. Check applicable ADRs before changing architecture. ADR-005 is **proposed**: cancellation must stay disabled until product terms are decided and documented.
+- `docs/architecture/` and accepted ADRs define system boundaries, API/data/security design, and settled decisions. Check applicable ADRs before changing architecture.
 - `docs/planning/milestones.md`, `docs/planning/roadmap.md`, and `docs/planning/tasks/` define delivery sequence and task-specific acceptance criteria. Read the brief for the task being implemented and update its status/evidence only when justified.
 - Before building or changing the CineX UI, read [`DESIGN.md`](docs/UI_reference/cinematic_prestige/DESIGN.md) and follow its visual guidelines. Use the relevant screenshots and HTML samples in [`docs/UI_reference/`](docs/UI_reference/) as references for screen layouts, components, and responsive behavior. Follow `docs/requirements.md` for product behavior.
 - Source code, Prisma schema, migrations, and tests show what is implemented today. Plans and schema entities do not prove a feature is complete.
@@ -34,7 +34,7 @@ Read this file before working in the repository. Then inspect the relevant sourc
 - If a late payment success cannot be fulfilled with the original protected seats, mark compensation/refund/manual reconciliation as required; never take seats from a new owner or confirm an impossible booking. See ADR-003 and ADR-004.
 - Persist money as integer VND đồng (minor units) or exact decimal; never use floating-point arithmetic. Persist timestamps in UTC; convert to cinema-local time only at API/UI boundaries.
 - Keep room/seat layout immutable after showtime inventory is generated. Preserve historical seat identities and ticket/booking references; use a new layout/room for future showtimes. Never cascade-delete historical inventory or booking records. See ADR-007.
-- Cancellation/refund behavior is disabled until cutoff, refund amount, and seat-release rules are approved and recorded. Do not invent product policy.
+- Before changing booking cancellation or refunds, read [ADR-005](docs/architecture/decisions/ADR-005-cancellation-and-refunds.md) and preserve the approved cutoff, refund, voucher and seat-release rules.
 - Idempotency belongs in PostgreSQL and is scoped by principal/user plus operation. A repeated key and same request returns the original result; a different request fingerprint with the same key conflicts (HTTP 409). Database uniqueness must back this guarantee.
 - Queue delivery is at-least-once. Consumers must be idempotent. Use a transactional outbox when an actual asynchronous side effect is introduced; do not add generalized queue/outbox machinery without a real need.
 

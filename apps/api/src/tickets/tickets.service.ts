@@ -24,6 +24,22 @@ export class TicketsService {
       `;
       if (!scope) throw new ForbiddenException();
 
+      // Admin scheduling locks the room before the showtime. Booking
+      // cancellation locks the showtime before updating tickets.
+      const [showtime] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT s.id FROM tickets t
+        JOIN booking_items i ON i.id = t.booking_item_id
+        JOIN bookings b ON b.id = i.booking_id
+        JOIN showtimes s ON s.id = b.showtime_id
+        JOIN cinema_rooms r ON r.id = s.room_id
+        WHERE t.code = ${qrPayload} FOR SHARE OF r
+      `;
+      if (!showtime)
+        throw new ApiError(404, 'RESOURCE_NOT_FOUND', 'Ticket not found.');
+
+      await tx.$queryRaw`
+        SELECT id FROM showtimes WHERE id = ${showtime.id}::uuid FOR SHARE
+      `;
       const [ticket] = await tx.$queryRaw<AdmissionTicket[]>`
         SELECT t.id, t.status, b.status AS "bookingStatus", s.status AS "showtimeStatus",
                s.starts_at AS "startsAt", r.cinema_id AS "cinemaId"
@@ -33,7 +49,7 @@ export class TicketsService {
         JOIN showtimes s ON s.id = b.showtime_id
         JOIN cinema_rooms r ON r.id = s.room_id
         WHERE t.code = ${qrPayload}
-        FOR SHARE OF s, b, i, r FOR UPDATE OF t
+        FOR SHARE OF b, i FOR UPDATE OF t
       `;
       if (!ticket)
         throw new ApiError(404, 'RESOURCE_NOT_FOUND', 'Ticket not found.');

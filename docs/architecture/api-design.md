@@ -10,7 +10,7 @@ Use versioned REST conventions if the existing app has none, DTO validation at e
 | Catalogue | `GET /movies`, `GET /movies/:id`, `GET /cinemas`, `GET /cinemas/:id/showtimes`, `GET /showtimes/:id`, `GET /showtimes/:id/seats` | Public; only published/appropriate data |
 | Reservation | `POST /reservations`, `GET /reservations/:id`, `POST /reservations/:id/release` | Customer; owner checked |
 | Booking/payment | `POST /bookings`, `GET /bookings`, `GET /bookings/:id`, `POST /bookings/:id/payment` | Customer, scoped to owner |
-| Booking cancellation (disabled, M4-T04) | `POST /bookings/:id/cancel` | Customer, scoped to owner |
+| Booking cancellation | `POST /bookings/:id/cancel` | Customer, scoped to owner |
 | Tickets | `GET /tickets/:id` | Customer, scoped to booking owner |
 | Cinema staff | `GET /admin/cinemas/:id/staff`, `PUT` and `DELETE /admin/cinemas/:id/staff/:staffId` | Admin |
 | Admission | `POST /tickets/validate` | Staff scoped to cinema |
@@ -128,6 +128,28 @@ Keep TMDB credentials and outbound calls in the backend integration adapter. Sea
 - The `reconciliation` marker is `null` during ordinary processing or after ordinary success or failure. `MANUAL_REVIEW_REQUIRED` marks an attempt still unresolved at its deadline or an unfulfillable no-charge result. `COMPENSATION_REQUIRED` marks a verified positive payment that cannot be fulfilled. The UI shows confirmation only when booking `status` is `CONFIRMED`.
 - Definitive failure for a protected booking sets it to `PAYMENT_FAILED`, expires the reservation, releases its still-held seats, and restores the voucher use once. A late failure leaves an accepted success intact.
 - The reconciliation deadline escalates unresolved outcomes to `MANUAL_REVIEW_REQUIRED` and preserves the seats and voucher quota held by the payment. Verified results can still resolve these attempts. Booking detail returns the persisted status and is read-only.
+
+### Booking cancellation
+
+- Customers call `POST /bookings/:id/cancel` with `Idempotency-Key` and a JSON
+  body containing `reason` (1–500 characters after trimming). Non-owned and
+  missing bookings both return `404 RESOURCE_NOT_FOUND`. Only the customer
+  role can call the endpoint.
+- The booking must be confirmed, the showtime must be scheduled, and no ticket
+  may have been admitted. Cancellation is allowed through exactly 60 minutes
+  before the showtime starts. Ineligible requests return
+  `409 CANCELLATION_NOT_ALLOWED`. See [ADR-005](decisions/ADR-005-cancellation-and-refunds.md).
+- Success returns HTTP 200 with `data` containing `bookingId`, `status`
+  (`CANCELLED`), `cancelledAt`, the stored `reason`, and `refund`
+  (`amountMinor`, `currency`, `status`). Paid orders have status
+  `SIMULATED_REFUNDED` for the full amount actually paid. Zero-VND orders
+  have status `NOT_REQUIRED`. The same record appears as `cancellation`
+  on owner-scoped booking detail. The payment still reports its original
+  verified outcome.
+- The same key and normalized request replay the result. Reusing the key
+  for a different booking or reason returns `409 IDEMPOTENCY_KEY_REUSED`.
+  A new key for an already cancelled booking returns its original result.
+  Seats, tickets and voucher usage change only once.
 
 ### Booking tickets
 

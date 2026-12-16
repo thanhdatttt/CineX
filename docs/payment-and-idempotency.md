@@ -134,3 +134,13 @@ The [M3 acceptance record](planning/milestones.md#m3--booking-and-payment)
 links each task and its verification. The final evidence covers duplicate
 application, amount mismatches, definitive failure, zero-VND confirmation,
 unfulfillable late success, and worker recovery.
+
+## Customer cancellation
+
+Under [ADR-005](architecture/decisions/ADR-005-cancellation-and-refunds.md),
+cancellation records a simulated refund of the original successful payment
+in the same transaction that cancels the booking, voids tickets, releases
+its seats and restores voucher usage. A zero-VND outcome records no refund
+required. The original payment stays successful, so a late success or
+failure cannot reissue tickets or reverse the cancellation. The
+cancellation record preserves the outcome after the idempotency key expires.

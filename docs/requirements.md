@@ -746,6 +746,8 @@ in at most one successful admission.
 
 ### 6.11 Cancellation
 
+[ADR-005](architecture/decisions/ADR-005-cancellation-and-refunds.md) records the approved cancellation policy.
+
 -   Enforce the documented cancellation cutoff and refund rules.
 -   Cancellation must atomically update booking/ticket eligibility and
     initiate refund workflow when applicable.

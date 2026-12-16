@@ -118,6 +118,7 @@ model User {
   refreshTokens     RefreshToken[]
   cinemaAssignments StaffCinema[]
   validatedTickets  Ticket[]
+  bookingCancellations BookingCancellation[]
   createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -300,6 +301,7 @@ model Booking {
   payments      Payment[]
   voucherRedemption VoucherRedemption?
   confirmationNotification BookingNotification?
+  cancellation BookingCancellation?
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -307,6 +309,21 @@ model Booking {
   @@index([status, createdAt])
   @@unique([reservationId])
   @@map("bookings")
+}
+
+model BookingCancellation {
+  bookingId         String   @id @map("booking_id") @db.Uuid
+  paymentId         String   @unique @map("payment_id") @db.Uuid
+  actorId           String   @map("actor_id") @db.Uuid
+  reason            String   @db.VarChar(500)
+  cancelledAt       DateTime @map("cancelled_at") @db.Timestamptz(3)
+  refundAmountMinor BigInt   @map("refund_amount_minor")
+  currency          String   @db.Char(3)
+  booking           Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  payment           Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  actor             User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@map("booking_cancellations")
 }
 
 model BookingItem {
@@ -383,6 +400,7 @@ model Payment {
   mockTimeoutResolutionMs   Int?               @map("mock_timeout_resolution_ms")
   booking                   Booking            @relation(fields: [bookingId], references: [id], onDelete: Restrict)
   webhooks                  PaymentWebhook[]
+  cancellation              BookingCancellation?
   createdAt                 DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                 DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 

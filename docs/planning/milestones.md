@@ -70,7 +70,13 @@ after independent verification. All 77 unit tests and 155 E2E tests passed
 without skips. The worker resumed pending notifications after restart and
 concurrent delivery produced one receipt per booking. The [operations CLI](../operations.md)
 reported failures and allowed replay only for failed, unpublished events.
-Cancellation remains disabled pending approval of [ADR-005](../architecture/decisions/ADR-005-cancellation-and-refunds.md).
+
+**Acceptance (2026-12-16).** The project owner approved [M4-T04](tasks/M4-T04-cancellation-policy-and-flow.md)
+following the approved [ADR-005](../architecture/decisions/ADR-005-cancellation-and-refunds.md).
+After the cutoff and lock-order fixes, the full retest passed 77 unit tests and
+161 E2E tests without skips. The regression tests verified the inclusive
+cutoff at microsecond precision and concurrent admission and showtime locking.
+All four M4 tasks have been accepted.
 
 ## M5 — System hardening
 

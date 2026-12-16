@@ -904,6 +904,46 @@ paths:
         '401': *unauthenticated
         '403': *forbidden
         '404': *notFound
+  /bookings/{id}/cancel:
+    post:
+      summary: Cancel an eligible booking and record the simulated refund
+      security: *bearer
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                  description: Length after trimming surrounding whitespace.
+      responses:
+        '200':
+          description: The stored cancellation result, including on retries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/BookingCancellation' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
+        '409':
+          description: CANCELLATION_NOT_ALLOWED, IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_IN_PROGRESS
+          content: *milestone3Error
+        '413': *tooLarge
+        '415': *unsupported
   /admin/cinemas/{id}/staff:
     get:
       summary: List staff assignments for a cinema (admin)
@@ -1267,6 +1307,21 @@ components:
         id: *id
         bookingItemId: *id
         status: { type: string, enum: [VALID, ADMITTED, VOID] }
+    BookingCancellation:
+      type: object
+      required: [bookingId, status, cancelledAt, reason, refund]
+      properties:
+        bookingId: *id
+        status: { type: string, enum: [CANCELLED] }
+        cancelledAt: { type: string, format: date-time }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        refund:
+          type: object
+          required: [amountMinor, currency, status]
+          properties:
+            amountMinor: { type: integer, format: int64, minimum: 0 }
+            currency: { type: string, enum: [VND] }
+            status: { type: string, enum: [SIMULATED_REFUNDED, NOT_REQUIRED] }
     BookingDetail:
       type: object
       required: [id, reservationId, showtimeId, status, createdAt, price, items, payment]
@@ -1276,6 +1331,7 @@ components:
         showtimeId: { type: string, format: uuid }
         status: *bookingStatus
         createdAt: { type: string, format: date-time }
+        cancellation: { $ref: '#/components/schemas/BookingCancellation' }
         tickets:
           type: array
           description: Always present on GET. Older booking creation replays may omit this field.

@@ -2,19 +2,18 @@
 
 ## Current baseline
 
-As of 2026-12-16, the project owner has accepted [M3](milestones.md#m3--booking-and-payment),
-[M4-T01 ticket issuance](tasks/M4-T01-ticket-issuance.md),
-[M4-T02 staff admission](tasks/M4-T02-ticket-admission.md) and
-[M4-T03 outbox processing and worker recovery](tasks/M4-T03-outbox-and-workers.md).
-Each booking confirmation issues one ticket per item and records a notification
-event in the same transaction, including for zero-VND orders. Customers can
-open tickets from booking detail. Assigned staff can admit each ticket once
-at its cinema during the admission window. The worker delivers one simulated
-notification per booking and resumes pending work after restart.
+As of 2026-12-16, the project owner has accepted [M3](milestones.md#m3--booking-and-payment)
+and [M4](milestones.md#m4--tickets-and-operations). Each booking confirmation
+issues one ticket per item and records a notification event in the same
+transaction, including for zero-VND orders. Customers can open tickets from
+booking detail. Assigned staff can admit each ticket once at its cinema
+during the admission window. The worker delivers simulated confirmation
+notifications and resumes pending work after restart.
 
-The next task, [M4-T04 cancellation and refunds](tasks/M4-T04-cancellation-policy-and-flow.md),
-requires an approved policy in [ADR-005](../architecture/decisions/ADR-005-cancellation-and-refunds.md).
-Cancellation remains disabled until then.
+[M4-T04 cancellation and refunds](tasks/M4-T04-cancellation-policy-and-flow.md)
+follows [ADR-005](../architecture/decisions/ADR-005-cancellation-and-refunds.md).
+The accepted retest passed 238 tests without skips, including regressions
+for the exact cutoff and concurrent admission and showtime locking.
 
 ### Foundation baseline (2026-11-11)
 
@@ -42,10 +41,6 @@ M5 and M6 can run in parallel. Each M6 task can start when its own dependencies 
 M0 acceptance evidence: root `npm run build`, `npm run lint`, `npm run typecheck`, `npm test`, API e2e tests (run in the API container), `db:generate`, `db:validate`, `docker compose ... config --quiet`, and Docker Compose health checks for API, web, and optional Redis all passed on 2026-11-11. No PostgreSQL service is defined in Compose.
 
 See [milestones.md](milestones.md) and [tasks/](tasks/) for executable slices. Tasks are intentionally scoped to one agent-sized outcome; implementation agents should follow source-of-truth requirements and ADRs linked in each task. Do not mark a task complete without its acceptance evidence.
-
-## Open product decision
-
-Cancellation/refund cutoff, refund amount, fee/voucher handling, and when seats may be released are not specified. Keep cancellation disabled until the product decision in [ADR-005](../architecture/decisions/ADR-005-cancellation-and-refunds.md) is resolved; do not invent those rules in code.
 
 ## Source documents
 

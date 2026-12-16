@@ -16,6 +16,10 @@ import {
   redeemVoucher,
 } from '../vouchers/voucher-redemption';
 import { normalizeVoucherCode } from '../vouchers/voucher-code';
+import {
+  cancelConfirmedBooking,
+  cancellationResult,
+} from './booking-cancellation';
 import type { CreateBookingDto } from './create-booking.dto';
 
 const summaryFields = {
@@ -30,6 +34,7 @@ const summaryFields = {
 
 const detailFields = {
   ...summaryFields,
+  cancellation: true,
   payments: {
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: 1,
@@ -83,6 +88,19 @@ export class BookingsService {
         VOUCHER_MINIMUM_SPEND: 409,
         VOUCHER_EXHAUSTED: 409,
       },
+    );
+  }
+
+  cancel(userId: string, bookingId: string, key: string, reason: string) {
+    const requestHash = createHash('sha256')
+      .update(JSON.stringify({ bookingId, reason }))
+      .digest('hex');
+    return runIdempotently(
+      this.db,
+      { principal: userId, operation: 'booking.cancel', key },
+      requestHash,
+      (tx) => cancelConfirmedBooking(tx, userId, bookingId, reason),
+      { RESOURCE_NOT_FOUND: 404, CANCELLATION_NOT_ALLOWED: 409 },
     );
   }
 
@@ -270,6 +288,7 @@ function bookingSummary({
 }
 
 function bookingDetail({
+  cancellation,
   items,
   voucherRedemption,
   payments: [payment],
@@ -289,6 +308,7 @@ function bookingDetail({
     ...(voucherRedemption && {
       voucher: { rule: voucherRedemption.ruleSnapshot },
     }),
+    ...(cancellation && { cancellation: cancellationResult(cancellation) }),
     tickets: items.flatMap(({ ticket }) => (ticket ? [ticket] : [])),
     items: items.map(({ id, priceMinor, currency, showtimeSeat }) => ({
       id,

@@ -67,7 +67,9 @@ BullMQ job counts include dispatcher jobs and can differ from event counts.
   and two, the next attempt becomes eligible in 5–10 and 10–20 seconds
   respectively, plus dispatch latency. The third failure sets `failed_at`.
   `INVALID_EVENT` and `BOOKING_NOT_CONFIRMED` park immediately. Check event
-  version, booking reference and booking state before replay.
+  version, booking reference and booking state before replay. A notification
+  pending when its booking was cancelled can park as `BOOKING_NOT_CONFIRMED`.
+  Leave that event parked.
 - **Dead-letter replay.** Correct the underlying issue first. Use the event
   UUID from `status`. Keep an event parked when its booking is ineligible.
 
