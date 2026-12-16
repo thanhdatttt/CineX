@@ -2,7 +2,7 @@
 
 **Objective.** Let customers open past and current bookings and display issued tickets for admission.
 
-**Requirements references.** [Frontend requirements](../../requirements.md#13-frontend-requirements), [booking tickets API](../../architecture/api-design.md#booking-tickets-planned-m4-t01), and [booking history and ticket samples](../../UI_reference/).
+**Requirements references.** [Frontend requirements](../../requirements.md#13-frontend-requirements), [booking tickets API](../../architecture/api-design.md#booking-tickets), and [booking history and ticket samples](../../UI_reference/).
 
 **Dependencies.** M6-T01, M3-T01, M4-T01.
 

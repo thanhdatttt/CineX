@@ -55,6 +55,11 @@ Tasks: [M4-T01](tasks/M4-T01-ticket-issuance.md), [M4-T02](tasks/M4-T02-ticket-a
 
 **Exit:** confirmed booking yields one opaque ticket per item; admission is single-use and scoped; async work survives retries/restarts. Cancellation ships only after its policy is approved and recorded.
 
+**Progress (2026-12-16).** The project owner approved [M4-T01](tasks/M4-T01-ticket-issuance.md)
+after independent verification. All 64 unit tests and 147 HTTP tests passed
+on disposable PostgreSQL 18 and Redis 7. Staff admission and outbox processing
+remain open. Cancellation awaits the policy decision in [ADR-005](../architecture/decisions/ADR-005-cancellation-and-refunds.md).
+
 ## M5 — System hardening
 
 Tasks: [M5-T01](tasks/M5-T01-redis-cache.md), [M5-T02](tasks/M5-T02-shared-rate-limits.md), [M5-T03](tasks/M5-T03-observability-and-health.md), [M5-T06](tasks/M5-T06-security-and-api-contract.md), [M5-T07](tasks/M5-T07-required-architecture-docs.md), [M5-T08](tasks/M5-T08-admin-catalogue-reads.md).

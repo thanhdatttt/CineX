@@ -9,6 +9,7 @@ import {
 } from '../generated/prisma/enums';
 import { releaseHeldResources } from '../reservations/reservation-expiry';
 import { nextReservationStatus } from '../reservations/reservation-state';
+import { issueTickets } from '../tickets/ticket-issuance';
 
 export async function lockPaymentForApplication(
   tx: Prisma.TransactionClient,
@@ -64,6 +65,7 @@ export async function applyPaymentResult(
           },
           items: {
             select: {
+              id: true,
               showtimeSeat: {
                 select: {
                   id: true,
@@ -169,6 +171,7 @@ export async function applyPaymentResult(
     where: { id: booking.id },
     data: { status: BookingStatus.CONFIRMED },
   });
+  await issueTickets(tx, items);
   await recordResult(tx, payment.id, PaymentStatus.SUCCEEDED, null, now);
 }
 

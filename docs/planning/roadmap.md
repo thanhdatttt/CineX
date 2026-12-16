@@ -2,11 +2,11 @@
 
 ## Current baseline
 
-As of 2026-12-15, the project owner has accepted M3-T01 through M3-T06.
-The backend now supports server-priced bookings, voucher redemption,
-mock payments and durable reconciliation. Confirmed bookings and booked
-seats are ready for [M4-T01 ticket issuance](tasks/M4-T01-ticket-issuance.md).
-See the [Milestone 3 acceptance record](milestones.md#m3--booking-and-payment).
+As of 2026-12-16, the project owner has accepted [M3](milestones.md#m3--booking-and-payment)
+and [M4-T01 ticket issuance](tasks/M4-T01-ticket-issuance.md).
+The payment worker issues one ticket per item in the booking confirmation
+transaction. Customers can open their tickets from booking detail.
+The next task is [M4-T02 staff admission](tasks/M4-T02-ticket-admission.md).
 
 ### Foundation baseline (2026-11-11)
 

@@ -3,6 +3,7 @@ import { Queue, QueueEvents } from 'bullmq';
 import { startExpiryWorker } from '../src/jobs/reservation-expiry.worker';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -16,11 +17,13 @@ import { runIdempotently } from '../src/common/idempotency';
 import { configureHttp } from '../src/common/configure-http';
 import { loadMockPaymentConfig, reservationHoldMinutes } from '../src/config';
 import { PrismaService } from '../src/database/prisma.service';
+import { Prisma } from '../src/generated/prisma/client';
 import {
   expireActiveReservations,
   expireDueBatch,
 } from '../src/reservations/reservation-expiry';
 import { reconcilePaymentBatch } from '../src/payments/payment-reconciliation';
+import * as issuance from '../src/tickets/ticket-issuance';
 import { SeatType, UserRole } from '../src/generated/prisma/enums';
 import {
   MockPaymentGateway,
@@ -3326,6 +3329,173 @@ suite('Room layouts against isolated PostgreSQL', () => {
           .set('Authorization', token);
       }
 
+      function issuedTickets(bookingId: string) {
+        return db.ticket.findMany({
+          where: { bookingItem: { bookingId } },
+          orderBy: { bookingItem: { showtimeSeatId: 'asc' } },
+        });
+      }
+
+      it('rolls back a failed ticket write and retries the same receipt', async () => {
+        const { payment, reservationId } = await paidAttempt('TIMEOUT');
+        const providerEventId = randomUUID();
+        await deliver(payment, 'SUCCEEDED', providerEventId).expect(200);
+        const issue = issuance.issueTickets;
+        jest
+          .spyOn(issuance, 'issueTickets')
+          .mockImplementationOnce(async (tx, items) => {
+            await issue(tx, items.slice(0, 1));
+            throw new Error('Injected ticket failure');
+          });
+        await expect(reconcilePaymentBatch(db)).rejects.toThrow(
+          'Injected ticket failure',
+        );
+        expect(await issuedTickets(payment.bookingId)).toHaveLength(0);
+        expect(
+          await db.paymentWebhook.findUniqueOrThrow({
+            where: { providerEventId },
+          }),
+        ).toMatchObject({ status: 'RECEIVED' });
+        expect(
+          await db.reservation.findUniqueOrThrow({
+            where: { id: reservationId },
+            include: { inventory: true },
+          }),
+        ).toMatchObject({
+          status: 'PAYMENT_PENDING',
+          inventory: [{ status: 'HELD' }, { status: 'HELD' }],
+        });
+        expect(
+          (await bookingDetail(payment.bookingId).expect(200)).body,
+        ).toMatchObject({
+          data: { status: 'PENDING_PAYMENT', tickets: [] },
+        });
+        await reconcilePaymentBatch(db);
+        expect(await issuedTickets(payment.bookingId)).toHaveLength(2);
+      });
+
+      it('restricts QR credentials to the owner of a valid confirmed ticket', async () => {
+        const { payment } = await paidAttempt('SUCCESS', 'ZERO');
+        await reconcilePaymentBatch(db);
+        const [ticket] = await issuedTickets(payment.bookingId);
+        const path = `/tickets/${ticket.id}`;
+        const server = request(app.getHttpServer());
+        const read = () => server.get(path).set('Authorization', customerToken);
+        const response = await read()
+          .expect(200)
+          .expect('Cache-Control', /no-store/);
+        expect(response.body).toEqual({
+          data: {
+            id: ticket.id,
+            bookingItemId: ticket.bookingItemId,
+            status: 'VALID',
+            qrPayload: ticket.code,
+          },
+        });
+        await server.get(path).expect(401);
+        for (const token of [staffToken, adminToken])
+          await server.get(path).set('Authorization', token).expect(403);
+        await read().query({ extra: 1 }).expect(400);
+        await server
+          .get('/tickets/bad-id')
+          .set('Authorization', customerToken)
+          .expect(400);
+        const other = await createTestUser(UserRole.CUSTOMER);
+        for (const url of [path, `/tickets/${randomUUID()}`]) {
+          const hidden = await server
+            .get(url)
+            .set('Authorization', other.token)
+            .expect(404);
+          expect(hidden.body).toMatchObject({
+            error: { code: 'RESOURCE_NOT_FOUND', message: 'Ticket not found.' },
+          });
+        }
+
+        await db.booking.update({
+          where: { id: payment.bookingId },
+          data: { status: 'CANCELLED' },
+        });
+        expect((await read().expect(200)).body).toMatchObject({
+          data: { qrPayload: null },
+        });
+      });
+
+      it('withholds credentials for admitted and void tickets', async () => {
+        const { payment } = await paidAttempt('SUCCESS', 'ZERO');
+        await reconcilePaymentBatch(db);
+        const tickets = await issuedTickets(payment.bookingId);
+        for (const [index, status] of (
+          ['ADMITTED', 'VOID'] as const
+        ).entries()) {
+          const id = tickets[index].id;
+          await db.ticket.update({ where: { id }, data: { status } });
+          const response = await request(app.getHttpServer())
+            .get(`/tickets/${id}`)
+            .set('Authorization', customerToken)
+            .expect(200);
+          expect(response.body).toEqual({
+            data: {
+              id,
+              bookingItemId: tickets[index].bookingItemId,
+              status,
+              qrPayload: null,
+            },
+          });
+        }
+      });
+
+      it('backfills only intact upcoming sales and preserves existing credentials on rerun', async () => {
+        const sale = await paidAttempt('SUCCESS', 'ZERO');
+        const past = await paidAttempt('SUCCESS', 'ZERO');
+        const lost = await paidAttempt('SUCCESS', 'ZERO');
+        const cancelled = await paidAttempt('SUCCESS', 'ZERO');
+        await reconcilePaymentBatch(db);
+        const migration = Prisma.raw(
+          readFileSync(
+            resolve(
+              __dirname,
+              '../prisma/migrations/20261216090000_backfill_upcoming_tickets/migration.sql',
+            ),
+            'utf8',
+          ),
+        );
+        const fixtures = [sale, past, lost, cancelled];
+        const bookingIds = fixtures.map(({ payment }) => payment.bookingId);
+        const where = { bookingItem: { bookingId: { in: bookingIds } } };
+        const rollback = new Error('Roll back migration fixtures');
+        await expect(
+          db.$transaction(async (tx) => {
+            expect(await tx.ticket.count({ where })).toBe(8);
+            await tx.ticket.deleteMany({ where });
+            await tx.showtime.update({
+              where: { id: past.showtime.id },
+              data: { startsAt: new Date(0), endsAt: new Date(7_200_000) },
+            });
+            await tx.showtime.update({
+              where: { id: cancelled.showtime.id },
+              data: { status: 'CANCELLED' },
+            });
+            await tx.showtimeSeat.update({
+              where: { id: lost.seats[0].id },
+              data: { status: 'AVAILABLE', bookingId: null },
+            });
+            await tx.$executeRaw(migration);
+            const read = () =>
+              tx.ticket.findMany({ where, orderBy: { id: 'asc' } });
+            const issued = await read();
+            expect(issued).toHaveLength(2);
+            expect(
+              await tx.ticket.count({
+                where: { bookingItem: { bookingId: sale.payment.bookingId } },
+              }),
+            ).toBe(2);
+            await tx.$executeRaw(migration);
+            expect(await read()).toEqual(issued);
+            throw rollback;
+          }),
+        ).rejects.toBe(rollback);
+      });
+
       it('applies a duplicate success exactly once after the original hold deadline', async () => {
         const { payment, reservationId, showtime } =
           await paidAttempt('TIMEOUT');
@@ -3340,6 +3510,7 @@ suite('Room layouts against isolated PostgreSQL', () => {
         ).toMatchObject({
           data: {
             status: 'PENDING_PAYMENT',
+            tickets: [],
             payment: {
               id: payment.id,
               status: 'OUTCOME_UNKNOWN',
@@ -3407,10 +3578,35 @@ suite('Room layouts against isolated PostgreSQL', () => {
             },
           },
         });
+        const tickets = await issuedTickets(payment.bookingId);
+        const items = await db.bookingItem.findMany({
+          where: { bookingId: payment.bookingId },
+          orderBy: { showtimeSeatId: 'asc' },
+        });
+        expect(tickets.map((ticket) => ticket.bookingItemId)).toEqual(
+          items.map((item) => item.id),
+        );
+        expect(new Set(tickets.map((ticket) => ticket.code)).size).toBe(2);
+        for (const ticket of tickets)
+          expect(ticket.code).toMatch(/^[a-f0-9]{64}$/);
+        const detail = await bookingDetail(payment.bookingId).expect(200);
+        expect(
+          (detail.body as { data: { tickets: unknown[] } }).data.tickets,
+        ).toEqual(
+          tickets.map(({ id, bookingItemId }) => ({
+            id,
+            bookingItemId,
+            status: 'VALID',
+          })),
+        );
+        for (const ticket of tickets)
+          expect(detail.text).not.toContain(ticket.code);
         const other = await createTestUser(UserRole.CUSTOMER);
         await bookingDetail(payment.bookingId, other.token).expect(404);
+        await deliver(payment, 'SUCCEEDED', randomUUID()).expect(200);
         await deliver(payment, 'FAILED', randomUUID()).expect(200);
         await reconcilePaymentBatch(db);
+        expect(await issuedTickets(payment.bookingId)).toEqual(tickets);
         expect(
           await db.showtimeSeat.findMany({
             where: { showtimeId: showtime.id },
@@ -3461,6 +3657,7 @@ suite('Room layouts against isolated PostgreSQL', () => {
         ).toMatchObject({
           data: {
             status: 'PAYMENT_FAILED',
+            tickets: [],
             payment: { id: payment.id, status: 'FAILED', reconciliation: null },
           },
         });
@@ -3494,6 +3691,7 @@ suite('Room layouts against isolated PostgreSQL', () => {
         ).toMatchObject({
           data: {
             status: 'PAYMENT_FAILED',
+            tickets: [],
             payment: {
               status: 'SUCCEEDED',
               reconciliation: 'COMPENSATION_REQUIRED',
@@ -3666,6 +3864,7 @@ suite('Room layouts against isolated PostgreSQL', () => {
         expect(
           await db.paymentWebhook.count({ where: { paymentId: payment.id } }),
         ).toBe(0);
+        expect(await issuedTickets(payment.bookingId)).toHaveLength(2);
         expect(
           (await bookingDetail(payment.bookingId).expect(200)).body,
         ).toMatchObject({

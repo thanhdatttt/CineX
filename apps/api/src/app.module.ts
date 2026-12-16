@@ -19,6 +19,7 @@ import { BookingsModule } from './bookings/bookings.module';
 import { VouchersModule } from './vouchers/vouchers.module';
 import { PaymentsModule } from './payments/payments.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
+import { TicketsModule } from './tickets/tickets.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { WebhooksModule } from './webhooks/webhooks.module';
     VouchersModule,
     PaymentsModule,
     WebhooksModule,
+    TicketsModule,
   ],
   controllers: [AppController],
   providers: [

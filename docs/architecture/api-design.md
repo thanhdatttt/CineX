@@ -11,7 +11,8 @@ Use versioned REST conventions if the existing app has none, DTO validation at e
 | Reservation | `POST /reservations`, `GET /reservations/:id`, `POST /reservations/:id/release` | Customer; owner checked |
 | Booking/payment | `POST /bookings`, `GET /bookings`, `GET /bookings/:id`, `POST /bookings/:id/payment` | Customer, scoped to owner |
 | Booking cancellation (disabled, M4-T04) | `POST /bookings/:id/cancel` | Customer, scoped to owner |
-| Tickets | `GET /tickets/:id`, `POST /tickets/validate` | Ticket owner or authorized staff scoped to cinema |
+| Tickets | `GET /tickets/:id` | Customer, scoped to booking owner |
+| Admission (planned, M4-T02) | `POST /tickets/validate` | Staff scoped to cinema |
 | Admin | CRUD/publish/archive movies; manage cinemas, rooms/layouts, showtimes/pricing, vouchers | Admin-only |
 | Optional TMDB support | `GET /admin/tmdb/movies?query=...`, `GET /admin/tmdb/movies/:tmdbId`, `POST /admin/movies/import-tmdb` | Admin-only; backend calls TMDB; import persists a CineX-owned movie |
 | Payment webhook | `POST /webhooks/mock-payment` | Mock provider signature and 100 KiB body limit. Shared rate limits are planned in M5-T02. |
@@ -127,10 +128,10 @@ Keep TMDB credentials and outbound calls in the backend integration adapter. Sea
 - Definitive failure for a protected booking sets it to `PAYMENT_FAILED`, expires the reservation, releases its still-held seats, and restores the voucher use once. A late failure leaves an accepted success intact.
 - The reconciliation deadline escalates unresolved outcomes to `MANUAL_REVIEW_REQUIRED` and preserves the seats and voucher quota held by the payment. Verified results can still resolve these attempts. Booking detail returns the persisted status and is read-only.
 
-### Booking tickets (planned, M4-T01)
+### Booking tickets
 
-- Extend owner-scoped `GET /bookings/:id` with a `tickets` array of issued references containing `id`, `bookingItemId`, and `status`. Return an empty array before issuance. A confirmed booking with no issued tickets yet can be refreshed.
-- `GET /tickets/:id` returns ticket detail to the booking owner, including ticket status and the opaque `qrPayload` for a `VALID` ticket on a confirmed booking. Return `qrPayload: null` for other ticket states or ineligible bookings. The QR payload contains no personal data. Absent tickets and tickets belonging to other customers use the same `404 RESOURCE_NOT_FOUND` response. Staff continue to use the scoped admission endpoint.
+- Owner-scoped `GET /bookings/:id` returns a `tickets` array of issued references containing `id`, `bookingItemId`, and `status`. Before issuance the array is empty. New booking creation responses include `tickets: []`. Replays preserve the original response, which can omit this field for pre-M4 requests. Only ticket detail exposes the QR credential.
+- `GET /tickets/:id` returns ticket detail to the booking owner, with `id`, `bookingItemId`, `status` and the opaque `qrPayload` for a `VALID` ticket on a confirmed booking. Return `qrPayload: null` for other ticket states or ineligible bookings. The QR payload contains no personal data. Absent tickets and tickets belonging to other customers use the same `404 RESOURCE_NOT_FOUND` response. Ticket detail uses `Cache-Control: private, no-store`. Staff admission is planned for M4-T02.
 
 ## Idempotency and errors
 

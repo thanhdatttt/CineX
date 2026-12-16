@@ -1,6 +1,6 @@
 # CineX
 
-CineX is a movie ticket booking system designed to demonstrate transactional seat booking, idempotent payment handling, and recoverable background work. The API implements identity, catalogue browsing and scheduling, atomic seat holds, server-priced bookings, voucher redemption, and mock payment reconciliation. The web app is still a starter shell. Ticket issuance and staff admission are scheduled for M4. See the [Milestone 3 acceptance record](docs/planning/milestones.md#m3--booking-and-payment).
+CineX is a movie ticket booking system designed to demonstrate transactional seat booking, idempotent payment handling, and recoverable background work. The API implements identity, catalogue browsing and scheduling, atomic seat holds, server-priced bookings, voucher redemption, and mock payment reconciliation. The web app is still a starter shell. The payment worker issues tickets at confirmation. Staff admission is planned for M4-T02. See the [M4-T01 verification record](docs/planning/tasks/M4-T01-ticket-issuance.md).
 
 ## Project layout
 
@@ -87,6 +87,18 @@ npm run db:migrate:deploy --prefix apps/api
 ```
 
 Select the target explicitly by setting that environment's `DATABASE_URL` before running the command. Do not run seeds against production unless the seed data is intended for production. To inspect migration state, run `npm run db:status --prefix apps/api`. Prisma Studio is available with `npm run db:studio --prefix apps/api`.
+
+### Upgrading from M3 to M4-T01
+
+Stop all M3 payment/expiry workers and let in-flight confirmations finish before
+applying migrations. Deploy the updated API and restart only the updated workers
+after migration. This prevents older workers from confirming sales without tickets
+after the backfill. PostgreSQL retains pending payment work while workers are stopped.
+
+The data migration `20261216090000_backfill_upcoming_tickets` fills missing tickets
+for confirmed bookings with every seat still booked to the same sale and showtime.
+It includes only scheduled shows starting after the migration statement begins.
+Existing credentials and ticket states are preserved. See the [ticket API](docs/architecture/api-design.md#booking-tickets).
 
 ### Copy an existing PostgreSQL database to Neon
 

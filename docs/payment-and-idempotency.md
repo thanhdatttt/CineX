@@ -25,8 +25,10 @@ and [idempotency decision](architecture/decisions/ADR-004-idempotency-and-webhoo
    or the saved internal result. It locks the showtime and then the attempt.
    It confirms the booking and books all its seats together only while the
    original protected reservation still owns them and the showtime remains
-   scheduled and before its start. Ticket issuance takes over from this
-   committed state in [M4-T01](planning/tasks/M4-T01-ticket-issuance.md).
+   scheduled and before its start. The same transaction issues a ticket for
+   every booking item, including zero-VND sales. A ticket write failure
+   rolls back confirmation so the worker can retry. Unfulfillable successes
+   never enter this issuance path. See the [ticket API](architecture/api-design.md#booking-tickets).
 
 ## Request and event replay
 
@@ -63,7 +65,7 @@ sequenceDiagram
     DB-->>API: Commit complete
     API-->>Simulator: 200 received
     Worker->>DB: Lock showtime then payment and recheck protected seats
-    Worker->>DB: Confirm booking and seats and mark receipt PROCESSED in one transaction
+    Worker->>DB: Confirm booking, book seats, issue tickets and mark receipt PROCESSED in one transaction
 ```
 
 ### Timeout followed by delayed success
@@ -110,7 +112,7 @@ sequenceDiagram
 
 | Persisted outcome | Effect |
 | --- | --- |
-| Verified success while every protected seat is still owned and the showtime is open | Set the attempt to `SUCCEEDED`, confirm the reservation and booking, and move all seats to `BOOKED` in one transaction. Keep voucher usage. |
+| Verified success while every protected seat is still owned and the showtime is open | Set the attempt to `SUCCEEDED`, confirm the reservation and booking, move all seats to `BOOKED` and issue one ticket per item in one transaction. Keep voucher usage. |
 | Definitive failure for a protected booking | Mark the booking `PAYMENT_FAILED`, expire the hold, release its still-owned seats, and restore voucher usage once. A late failure leaves an accepted success intact. |
 | Unknown result at the deadline | Record `MANUAL_REVIEW_REQUIRED`, keep protected seats and voucher usage, and continue scheduled lookup. The deadline defaults to 30 minutes. |
 | Verified success after ownership is lost or the showtime closes | Record `COMPENSATION_REQUIRED` for a paid attempt or `MANUAL_REVIEW_REQUIRED` for an internal no-charge attempt. Preserve current seat ownership. These markers record the need for review. Automatic compensation and operator actions are outside M3 scope. |

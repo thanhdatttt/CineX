@@ -43,6 +43,7 @@ const detailFields = {
       priceMinor: true,
       currency: true,
       showtimeSeat: { select: { seatId: true } },
+      ticket: { select: { id: true, bookingItemId: true, status: true } },
     },
   },
 } satisfies Prisma.BookingSelect;
@@ -107,10 +108,15 @@ export class BookingsService {
   }
 
   async detail(userId: string, id: string) {
-    const row = await this.db.booking.findUnique({
-      where: { id, userId },
-      select: detailFields,
-    });
+    // Read payment, booking and ticket references from one snapshot.
+    const row = await this.db.$transaction(
+      (tx) =>
+        tx.booking.findUnique({
+          where: { id, userId },
+          select: detailFields,
+        }),
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
     if (!row)
       throw new ApiError(404, 'RESOURCE_NOT_FOUND', 'Booking not found.');
     return { data: bookingDetail(row) };
@@ -283,8 +289,11 @@ function bookingDetail({
     ...(voucherRedemption && {
       voucher: { rule: voucherRedemption.ruleSnapshot },
     }),
-    items: items.map(({ showtimeSeat, ...item }) => ({
-      ...item,
+    tickets: items.flatMap(({ ticket }) => (ticket ? [ticket] : [])),
+    items: items.map(({ id, priceMinor, currency, showtimeSeat }) => ({
+      id,
+      priceMinor,
+      currency,
       seatId: showtimeSeat.seatId,
     })),
     payment: payment

@@ -43,10 +43,14 @@ The first inventory insert sets `cinema_rooms.layout_locked` in the same transac
 5. **Expiry/release/cancel:** conditionally change state and free only inventory still referencing that reservation. Expiry requires `ACTIVE` and due according to database time. `PAYMENT_PENDING` remains protected while the result is unknown. At the reconciliation deadline, unresolved attempts require manual review per ADR-003. Cancellation applies cutoff/refund policy atomically and cannot make a seat available before policy permits.
 6. **Ticket admission:** single conditional update from valid/unused to admitted, checking showtime and booking; persist validating staff and timestamp in the same transaction.
 
-The M3 worker resumes from committed payment and receipt rows in PostgreSQL.
-Ticket issuance and other downstream effects follow the
-[outbox decision](decisions/ADR-004-idempotency-and-webhook-processing.md)
-when they are introduced. See [ADR-002](decisions/ADR-002-database.md) for
+**Ticket issuance.** After claiming all seats and confirming the booking, the
+payment worker inserts one ticket per item before committing the payment result.
+The showtime and payment locks serialize repeated deliveries. An applied success
+returns immediately on replay. Unique constraints protect both the booking item
+and the independently generated credential. An insert failure rolls back the
+entire transaction, including receipt processing. The worker resumes from durable
+payment and receipt rows. Asynchronous effects follow the
+[outbox decision](decisions/ADR-004-idempotency-and-webhook-processing.md). See [ADR-002](decisions/ADR-002-database.md) for
 the locking approach.
 
 Pre-payment release and expiry restore quota in the inventory transaction. Only redemptions with an unset `released_at` can restore a use. Batch restoration locks affected voucher definitions in voucher ID order. Admin edits lock the same voucher row and validate the resulting limit against current usage. The redemption row retains the applied discount and rule after release.

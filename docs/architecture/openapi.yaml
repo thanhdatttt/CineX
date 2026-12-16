@@ -859,7 +859,7 @@ paths:
       responses:
         '201':
           description: Booking detail in PENDING_PAYMENT with payment set to null
-          content: &bookingDetailResult
+          content:
             application/json:
               schema:
                 type: object
@@ -882,14 +882,56 @@ paths:
         '415': *unsupported
   /bookings/{id}:
     get:
-      summary: Read a customer's booking and latest payment result
+      summary: Read a customer's booking, ticket references and latest payment result
       security: *bearer
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
         '200':
-          description: Booking detail with the latest payment attempt, if any
-          content: *bookingDetailResult
+          description: Current booking detail with an empty tickets array before issuance
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/BookingDetail'
+                      - type: object
+                        required: [tickets]
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
+  /tickets/{id}:
+    get:
+      summary: Read an issued ticket owned by the authenticated customer
+      security: *bearer
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Only a VALID ticket on a CONFIRMED booking exposes its credential
+          headers:
+            Cache-Control:
+              schema: { type: string, example: 'private, no-store' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/TicketReference'
+                      - type: object
+                        required: [qrPayload]
+                        properties:
+                          qrPayload:
+                            type: string
+                            nullable: true
+                            description: Opaque admission credential, null when ineligible.
         '400': *badRequest
         '401': *unauthenticated
         '403': *forbidden
@@ -1118,6 +1160,13 @@ components:
         amountMinor: { type: integer, format: int64, minimum: 0 }
         currency: { type: string, enum: [VND] }
         reconciliationDeadline: { type: string, format: date-time }
+    TicketReference:
+      type: object
+      required: [id, bookingItemId, status]
+      properties:
+        id: *id
+        bookingItemId: *id
+        status: { type: string, enum: [VALID, ADMITTED, VOID] }
     BookingDetail:
       type: object
       required: [id, reservationId, showtimeId, status, createdAt, price, items, payment]
@@ -1127,6 +1176,10 @@ components:
         showtimeId: { type: string, format: uuid }
         status: *bookingStatus
         createdAt: { type: string, format: date-time }
+        tickets:
+          type: array
+          description: Always present on GET. Older booking creation replays may omit this field.
+          items: { $ref: '#/components/schemas/TicketReference' }
         price:
           type: object
           required: [currency, subtotalMinor, totalMinor]
