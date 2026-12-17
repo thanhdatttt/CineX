@@ -1,4 +1,4 @@
-# M5-T07 — Complete required architecture and operations documentation
+# M5-T05 — Complete required architecture and operations documentation
 
 **Objective.** Align implementation documentation with actual behavior and add required sequence diagrams.
 

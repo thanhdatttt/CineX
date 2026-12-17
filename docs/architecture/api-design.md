@@ -32,7 +32,7 @@ Admin/staff operational reads and writes must also enforce scope on the server. 
 
 Keep TMDB credentials and outbound calls in the backend integration adapter. Search/detail results are candidate data only: importing requires an explicit admin action and creates/updates a persisted CineX movie record. Public `GET /movies` and `GET /movies/:id` read CineX persistence only and must not proxy to TMDB. If TMDB is absent or down, manual admin catalogue operations and public CineX reads remain available.
 
-### Admin catalogue reads (planned, M5-T08)
+### Admin catalogue reads (planned, M5-T06)
 
 - `GET /admin/movies` and `GET /admin/cinemas` require `ADMIN`. Both accept `page`, `limit`, and an optional `status`. Movie statuses are `DRAFT`, `PUBLISHED`, and `ARCHIVED`. Cinema statuses are `ACTIVE`, `INACTIVE`, and `ARCHIVED`. Without a status filter, the list includes all statuses.
 - Lists use the existing `{ data, meta }` pagination envelope and order by movie title or cinema name, then ID. `GET /admin/movies/:id` and `GET /admin/cinemas/:id` return `{ data }` with persisted editable fields and lifecycle state, including for records hidden from public reads.
@@ -168,8 +168,12 @@ Keep TMDB credentials and outbound calls in the backend integration adapter. Sea
 
 Require `Idempotency-Key` on reservation creation, booking/payment initiation, and cancellation/refund mutations where retries can repeat effects. Scope to principal + operation; persist request fingerprint, in-progress/completed state, result/resource reference, and retention longer than retry/reconciliation windows. Concurrent same-key requests converge. Same key with different body returns 409 `IDEMPOTENCY_KEY_REUSED` and does not execute.
 
+Reservation creation, booking creation and cancellation, and payment initiation retry once if PostgreSQL transaction acquisition times out before the operation starts. Each acquisition attempt waits up to 10 seconds. If both attempts time out, the API returns `503 SERVICE_UNAVAILABLE`. The client can retry with the original idempotency key and payload.
+
 Use one error body, for example `{ "error": { "code": "SEAT_UNAVAILABLE", "message": "...", "requestId": "..." } }`. Map validation to 400, unauthenticated to 401, forbidden to 403, missing resource to 404, business/idempotency conflict to 409, and throttling to 429 with `Retry-After`. Include codes: `UNAUTHENTICATED`, `FORBIDDEN`, `RESOURCE_NOT_FOUND`, `VALIDATION_ERROR`, `SEAT_UNAVAILABLE`, `RESERVATION_EXPIRED`, `RESERVATION_NOT_OWNED`, `IDEMPOTENCY_KEY_REUSED`, `PAYMENT_OUTCOME_UNKNOWN`, `PAYMENT_FAILED`, `SHOWTIME_CLOSED`, `CANCELLATION_NOT_ALLOWED`, and `RATE_LIMITED`.
 
 ## Cache and limits
 
-Seat-map responses are snapshots and may be stale. A reservation command always checks PostgreSQL. Cache catalogue/showtime data with documented TTLs and invalidate/version after admin changes; invalidate seat-map display data after committed inventory transitions. Use atomic Redis rate-limit operations across backend instances, not controller-local counters. Define Redis-outage fallback per route and emit metrics. Limits do not substitute for auth, idempotency, or database constraints.
+Public movie, cinema and showtime lists and details can be cached for up to 30 seconds when Redis is configured. Committed catalogue, schedule and price changes invalidate the shared cache generation. The API reads PostgreSQL when Redis is unavailable. Seat-map responses continue to use committed PostgreSQL snapshots, including the latest prices and seat states at the time of the query. A reservation command always revalidates against PostgreSQL. See [catalogue cache operations](../operations.md#catalogue-cache).
+
+Use atomic Redis rate-limit operations across backend instances, not controller-local counters. Define Redis-outage fallback per route and emit metrics. Limits do not substitute for auth, idempotency, or database constraints.

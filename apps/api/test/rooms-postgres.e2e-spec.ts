@@ -33,6 +33,7 @@ import {
 } from '../src/outbox/outbox';
 import * as issuance from '../src/tickets/ticket-issuance';
 import { SeatType, UserRole } from '../src/generated/prisma/enums';
+import { ShowtimesService } from '../src/showtimes/showtimes.service';
 import {
   MockPaymentGateway,
   mockPaymentReference,
@@ -1038,6 +1039,80 @@ suite('Room layouts against isolated PostgreSQL', () => {
       await reserve(other.showtime.id, [other.seats[0].seatId], key).expect(
         201,
       );
+    });
+
+    it('retries a transaction start timeout before holding seats', async () => {
+      const {
+        showtime,
+        seats: [target],
+      } = await reservationLayout();
+      const transaction = jest.spyOn(db, '$transaction');
+      transaction.mockRejectedValueOnce(transactionStartTimeout());
+      try {
+        await reserve(showtime.id, [target.seatId]).expect(201);
+        expect(transaction).toHaveBeenCalledTimes(2);
+      } finally {
+        transaction.mockRestore();
+      }
+      expect(
+        await db.reservation.count({ where: { showtimeId: showtime.id } }),
+      ).toBe(1);
+    });
+
+    it('returns a retryable 503 when both attempts to start a hold time out', async () => {
+      const {
+        showtime,
+        seats: [target],
+      } = await reservationLayout();
+      const key = randomUUID();
+      const transaction = jest.spyOn(db, '$transaction');
+      transaction
+        .mockRejectedValueOnce(transactionStartTimeout())
+        .mockRejectedValueOnce(transactionStartTimeout());
+      try {
+        const response = await reserve(
+          showtime.id,
+          [target.seatId],
+          key,
+        ).expect(503);
+        expect(response.body).toMatchObject({
+          error: { code: 'SERVICE_UNAVAILABLE' },
+        });
+        expect(transaction).toHaveBeenCalledTimes(2);
+      } finally {
+        transaction.mockRestore();
+      }
+      expect(
+        await db.reservation.count({ where: { showtimeId: showtime.id } }),
+      ).toBe(0);
+      expect(await db.idempotencyKey.count({ where: { key } })).toBe(0);
+      await reserve(showtime.id, [target.seatId], key).expect(201);
+    });
+
+    it('does not restart a hold after the transaction callback has run', async () => {
+      const {
+        showtime,
+        seats: [target],
+      } = await reservationLayout();
+      const key = randomUUID();
+      const lock = jest.spyOn(app.get(ShowtimesService), 'lockForReservation');
+      lock.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError(
+          'Transaction already closed.',
+          {
+            code: 'P2028',
+            clientVersion: 'test',
+          },
+        ),
+      );
+      try {
+        await reserve(showtime.id, [target.seatId], key).expect(500);
+        expect(lock).toHaveBeenCalledTimes(1);
+      } finally {
+        lock.mockRestore();
+      }
+      expect(await db.idempotencyKey.count({ where: { key } })).toBe(0);
+      await reserve(showtime.id, [target.seatId], key).expect(201);
     });
 
     it('grants exactly one hold to 1000 concurrent customers requesting one seat', async () => {
@@ -4672,6 +4747,13 @@ suite('Room layouts against isolated PostgreSQL', () => {
         15_000,
       );
     });
+
+    function transactionStartTimeout() {
+      return new Prisma.PrismaClientKnownRequestError(
+        'Unable to start a transaction in the given time.',
+        { code: 'P2028', clientVersion: 'test' },
+      );
+    }
 
     function reserve(
       showtimeId: string,

@@ -59,6 +59,7 @@ In Neon Console, open the database branch and choose **Connect**. This repositor
 | `RESERVATION_HOLD_MINUTES` | `5` | Active seat-hold duration. |
 | `PAYMENT_RECONCILIATION_TIMEOUT_MINUTES` | `30` | Accepted range is 1–10079 minutes, shorter than the seven-day idempotency replay window. Deadline before an unresolved payment requires manual reconciliation, per ADR-003. |
 | `TMDB_API_READ_ACCESS_TOKEN` | optional | Backend-only TMDB read token for admin movie search/import. Leave blank to disable TMDB; never expose it to the browser. |
+| `REDIS_URL` | unset | Optional Redis 7+ URL for the API's public catalogue cache. Required when running the BullMQ worker on the host. |
 
 The API validates required settings and positive integer values at startup, and reports configuration errors without printing the connection string. Money is stored as integer VND đồng; floating-point arithmetic is not used for prices.
 
@@ -158,13 +159,13 @@ The containers are named `cinex-api` and `cinex-web`. The web app is available a
 docker compose -f infrastructure/docker/compose.yml ps
 ```
 
-To run automatic reservation expiry, payment reconciliation and simulated booking notifications, start the Redis profile. It includes Redis and the BullMQ worker:
+To run automatic reservation expiry, payment reconciliation and simulated booking notifications, start the Redis profile. It includes Redis and the BullMQ worker. To enable catalogue caching in the Compose API, set `REDIS_URL=redis://redis:6379` in `apps/api/.env` before starting it:
 
 ```sh
 docker compose -f infrastructure/docker/compose.yml --profile redis up --build
 ```
 
-For a host-run worker set `REDIS_URL` (for example `redis://127.0.0.1:6379`) and the same development `DATABASE_URL` and mock environment settings as the API, then run `npm run start:expiry --prefix apps/api`. Use a dedicated Redis instance or logical database per CineX environment.
+For host-run API caching or a host-run worker, set `REDIS_URL` (for example `redis://127.0.0.1:6379`). To start the worker, use the same development `DATABASE_URL` and mock environment settings as the API and run `npm run start:expiry --prefix apps/api`. Use a dedicated Redis instance or logical database per CineX environment. The API reads PostgreSQL when the cache is disabled or unavailable. See [catalogue cache operations](docs/operations.md#catalogue-cache).
 
 BullMQ schedules a scan every five seconds in the `cinex-reservation-expiry` queue. Each scan reads up to 100 due active holds from PostgreSQL. Overdue work survives worker downtime in PostgreSQL. Detail reads report effective expiry even while processing is paused. A failed scan gets up to three attempts with exponential backoff and jitter. The queue retains the last 100 failed scans. The failed reason includes a sanitized diagnostic code (for example `P2010/40001` for a raw-query serialization failure). Worker logs correlate this code with the job ID and attempt. Unrecognized errors use `UNKNOWN`. For repeated failures inspect worker logs and service connectivity, correct the cause, then restart the worker. Startup registers the schedule and subsequent scans recover remaining holds.
 

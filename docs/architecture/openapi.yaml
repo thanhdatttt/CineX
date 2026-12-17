@@ -599,6 +599,8 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '413': *tooLarge
         '415': *unsupported
+        '503': &idempotentTransactionUnavailable
+          $ref: '#/components/responses/IdempotentTransactionUnavailable'
   /reservations/{id}:
     parameters: *idParameters
     get:
@@ -880,6 +882,7 @@ paths:
           content: *milestone3Error
         '413': *tooLarge
         '415': *unsupported
+        '503': *idempotentTransactionUnavailable
   /bookings/{id}:
     get:
       summary: Read a customer's booking, ticket references and latest payment result
@@ -944,6 +947,7 @@ paths:
           content: *milestone3Error
         '413': *tooLarge
         '415': *unsupported
+        '503': *idempotentTransactionUnavailable
   /admin/cinemas/{id}/staff:
     get:
       summary: List staff assignments for a cinema (admin)
@@ -1124,7 +1128,7 @@ paths:
         '413': *tooLarge
         '415': *unsupported
         '503':
-          description: PAYMENT_GATEWAY_UNAVAILABLE
+          description: PAYMENT_GATEWAY_UNAVAILABLE or SERVICE_UNAVAILABLE
           content: *milestone3Error
   /webhooks/mock-payment:
     post:
@@ -1591,6 +1595,10 @@ components:
       content: *errorContent
     Unavailable:
       description: TMDB is disabled or unavailable (SERVICE_UNAVAILABLE)
+      headers: *requestIdHeader
+      content: *errorContent
+    IdempotentTransactionUnavailable:
+      description: Transaction could not start after two attempts (SERVICE_UNAVAILABLE)
       headers: *requestIdHeader
       content: *errorContent
     RoomConflict:

@@ -80,13 +80,19 @@ All four M4 tasks have been accepted.
 
 ## M5 — System hardening
 
-Tasks: [M5-T01](tasks/M5-T01-redis-cache.md), [M5-T02](tasks/M5-T02-shared-rate-limits.md), [M5-T03](tasks/M5-T03-observability-and-health.md), [M5-T06](tasks/M5-T06-security-and-api-contract.md), [M5-T07](tasks/M5-T07-required-architecture-docs.md), [M5-T08](tasks/M5-T08-admin-catalogue-reads.md).
+Tasks: [M5-T01](tasks/M5-T01-redis-cache.md), [M5-T02](tasks/M5-T02-shared-rate-limits.md), [M5-T03](tasks/M5-T03-observability-and-health.md), [M5-T04](tasks/M5-T04-security-and-api-contract.md), [M5-T05](tasks/M5-T05-required-architecture-docs.md), [M5-T06](tasks/M5-T06-admin-catalogue-reads.md).
 
 **Exit:** Redis degradation follows ADR-006. Authorization, admin-only catalogue reads, operational signals, the API contract, and required docs are in place.
 
+**Progress (2026-12-17).** The project owner approved [M5-T01](tasks/M5-T01-redis-cache.md).
+All 82 unit tests and 164 E2E tests passed on disposable PostgreSQL 18 and
+Redis 7. Verification confirmed cache hits and invalidation across two API
+instances. With Redis stopped, 1,600 requests for one seat produced one
+successful hold and 1,599 `409 SEAT_UNAVAILABLE` responses.
+
 ## M6 — CineX web UI
 
-M6 takes over the frontend scope from M5-T04 and M5-T05. Start each slice as its API dependencies become available. Read [DESIGN.md](../UI_reference/cinematic_prestige/DESIGN.md) and use the relevant [screenshots and HTML samples](../UI_reference/) for visual guidance. Use [the product requirements](../requirements.md#13-frontend-requirements) and the [API contract](../architecture/api-design.md) for application behavior.
+M6 covers the frontend work originally planned under M5. Start each slice as its API dependencies become available. Read [DESIGN.md](../UI_reference/cinematic_prestige/DESIGN.md) and use the relevant [screenshots and HTML samples](../UI_reference/) for visual guidance. Use [the product requirements](../requirements.md#13-frontend-requirements) and the [API contract](../architecture/api-design.md) for application behavior.
 
 Tasks
 

@@ -15,6 +15,11 @@ follows [ADR-005](../architecture/decisions/ADR-005-cancellation-and-refunds.md)
 The accepted retest passed 238 tests without skips, including regressions
 for the exact cutoff and concurrent admission and showtime locking.
 
+On 2026-12-17, the project owner approved [M5-T01](tasks/M5-T01-redis-cache.md).
+Public movie, cinema and showtime reads use Redis when configured and fall
+back to PostgreSQL when Redis is unavailable. Seat maps and reservation
+decisions continue to read PostgreSQL. See the [M5 progress record](milestones.md#m5--system-hardening).
+
 ### Foundation baseline (2026-11-11)
 
 M0 established the runnable React/TypeScript/Tailwind/Vite client and NestJS
@@ -33,7 +38,7 @@ acceptance evidence below for the checks recorded at the time.
 | M3 — Booking and payment | Server pricing, voucher quotas, payment adapter, verified webhooks and race recovery | M2 |
 | M4 — Tickets and operations | Ticket issuance/admission, recoverable async work, cancellation when policy is defined | M3 |
 | M5 — System hardening | Redis cache/rate limits, admin catalogue reads, observability, security and operational docs | M1–M4 |
-| M6 — CineX web UI | Customer booking flows, admin catalogue and scheduling, and staff ticket admission | Relevant API tasks in M1–M4, plus M5-T08 for the admin UI |
+| M6 — CineX web UI | Customer booking flows, admin catalogue and scheduling, and staff ticket admission | Relevant API tasks in M1–M4, plus [M5-T06](tasks/M5-T06-admin-catalogue-reads.md) for the admin UI |
 | M7 — Verified delivery | CI, Docker clean setup, concurrency/load evidence and completion report | M0–M6 for the final requirements audit |
 
 M5 and M6 can run in parallel. Each M6 task can start when its own dependencies are ready. M7 keeps its existing task dependencies, with the final requirements audit covering the UI work moved from M5 to M6.

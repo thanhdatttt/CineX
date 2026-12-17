@@ -1,8 +1,8 @@
-# M5-T08 — Expose admin-only catalogue reads
+# M5-T06 — Expose admin-only catalogue reads
 
 **Objective.** Let admins find and reopen existing movies and cinemas across their lifecycle states, including records hidden from public catalogue reads.
 
-**Requirements references.** [Admin role and catalogue requirements](../../requirements.md), [admin catalogue read contract](../../architecture/api-design.md#admin-catalogue-reads-planned-m5-t08), and [ADR-010](../../architecture/decisions/ADR-010-request-validation-boundaries.md).
+**Requirements references.** [Admin role and catalogue requirements](../../requirements.md), [admin catalogue read contract](../../architecture/api-design.md#admin-catalogue-reads-planned-m5-t06), and [ADR-010](../../architecture/decisions/ADR-010-request-validation-boundaries.md).
 
 **Dependencies.** M1-T03.
 

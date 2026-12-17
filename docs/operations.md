@@ -1,4 +1,33 @@
-# CineX worker operations
+# CineX operations
+
+## Catalogue cache
+
+The API optionally uses `REDIS_URL` to cache the public movie, cinema and
+showtime lists and details. Configure the same Redis database on all API
+instances of an environment and separate it from other environments. Keys use
+`cinex:catalogue:v1:<generation>:<JSON route and dimensions>`. The dimensions
+include the applicable resource IDs, filters, cinema-local date, page and limit.
+Only successful public responses enter the cache. Entries live for up to 30
+seconds from the start of the cache lookup. A showtime entry expires at the
+first start time on its page or in its detail if that comes sooner. Movie
+filter membership and pagination totals can lag time-driven changes by the TTL.
+
+After a movie write (including TMDB import or publication changes), cinema
+write, showtime creation, reschedule, cancellation or repricing commits, the
+API deletes `cinex:catalogue:v1:generation`. The next fill creates a random
+generation with `SET NX`. Reads already in flight can fill only their previous
+generation. Old entries expire without scanning Redis. Seat maps, seat prices
+and live availability are read directly from committed PostgreSQL inventory, so
+holds, releases, bookings and worker transitions have no cached inventory to
+invalidate. Price updates are included in catalogue invalidation because they
+use the showtime write path.
+
+Redis is optional at startup. Cache operations use a 150 ms command timeout
+and skip the offline queue. The API logs a rate-limited warning and reads
+PostgreSQL if Redis fails. When invalidation fails after a database commit,
+previous entries can continue to display until the TTL expires. This also
+applies to direct database edits, such as seeding. Reservation commands
+always revalidate against PostgreSQL inside the write transaction.
 
 ## Start or upgrade
 

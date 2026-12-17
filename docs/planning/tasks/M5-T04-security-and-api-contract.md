@@ -1,4 +1,4 @@
-# M5-T06 — Harden API contract and security boundaries
+# M5-T04 — Harden API contract and security boundaries
 
 **Objective.** Publish consistent API documentation and verify input, authorization, errors, and secret-handling rules.
 
