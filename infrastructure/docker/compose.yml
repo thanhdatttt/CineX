@@ -33,6 +33,8 @@ services:
       dockerfile: infrastructure/docker/web.Dockerfile
     init: true
     restart: unless-stopped
+    environment:
+      CINEX_API_ORIGIN: http://api:3000
     ports:
       - "${WEB_PORT:-5173}:5173"
     volumes:

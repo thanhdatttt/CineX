@@ -54,31 +54,38 @@ TMDB imports metadata into CineX-owned movie records. External outages leave
 manual catalogue management available. `payments` and `webhooks` handle
 verified outcomes according to the [payment design](../payment-and-idempotency.md).
 
-## Frontend direction for M6
+## Frontend layout
 
-`apps/web/src/` currently contains the starter app. The layout below is the
-target for the [M6 features](../planning/milestones.md#m6--cinex-web-ui).
+The web shell and account feature are implemented under
+[M6-T01](../planning/tasks/M6-T01-web-shell-and-auth.md).
 
 ```text
 apps/web/src/
-├── app/                              # Router, providers, application shell
-├── api/                              # Typed API client and error mapping
-├── components/                       # Reusable presentation components
-├── forms/                            # Reusable form validation helpers/schemas when needed
+├── app/                     # Entrypoint, routes, shell composition, and global styles
 ├── features/
-│   ├── auth/
-│   ├── movies/
-│   ├── showtimes/
-│   ├── reservations/
-│   ├── bookings/
-│   ├── payments/
-│   ├── tickets/
-│   ├── admin/
-│   └── staff/
-├── hooks/
-├── styles/
-└── types/                            # UI-only types; API contracts stay authoritative
+│   └── auth/
+│       ├── api/              # Auth endpoints and response schemas
+│       ├── components/       # Account and authentication UI
+│       ├── hooks/            # Session refresh and read access to auth state
+│       ├── model/            # Request schemas and in-memory Zustand store
+│       └── index.ts          # Public exports for the application shell
+├── shared/
+│   ├── hooks/               # Browser path subscription
+│   ├── lib/                 # HTTP client and browser navigation
+│   └── ui/                  # Shared link component
+└── layouts/                 # Reusable site and authentication page frames
 ```
+
+The app composes routes and layouts using feature public exports. Features
+can use shared code. Shared code and layouts have no feature dependencies.
+Keep endpoint calls, state, and feature-specific validation inside their
+feature, and expose only the pieces used by callers. Add subdirectories
+when they have code to own.
+
+Auth forms and the auth API use the same request schemas. The API module
+checks credentials and tokens before calling the shared HTTP client.
+The Zustand store serializes refresh and logout, and sessions are cleared
+on page reload.
 
 The frontend displays snapshots and mutation results. It never calculates authoritative prices, owns seat availability, authorizes access, or marks a booking paid from a redirect. Use server-provided expiry timestamps and recover from conflicts by refreshing authoritative API state.
 

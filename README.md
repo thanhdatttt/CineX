@@ -39,6 +39,10 @@ npm run dev:web
 
 The API listens on `http://localhost:3000` and the client on `http://localhost:5173`. The API requires a valid `DATABASE_URL` at startup, even before application models are added. Set the API variables as described below before starting it.
 
+The CineX web client sends account requests to the same-origin `/api` path. Vite forwards them to `http://127.0.0.1:3000` by default and strips the `/api` prefix. Set `CINEX_API_ORIGIN` on the Vite process if the API listens elsewhere. Compose sets it to `http://api:3000`. When serving a static build, configure the hosting proxy to forward `/api/*` to NestJS without the prefix and serve `index.html` for client routes.
+
+Account tokens are held in memory. Reloading the page or opening a new tab requires signing in again. To exercise registration, login, refresh, and logout, start Redis and set `REDIS_URL` for the API as described in [Docker Compose](#docker-compose).
+
 ## Neon environment setup
 
 Create separate, isolated Neon databases or branches for development, automated tests, and production. Do not share production credentials with local development, CI, seeds, or destructive tests. Use `apps/api/.env.example` as the single template. For a test command that needs PostgreSQL, supply the isolated test target's connection string as `DATABASE_URL` for that command; keep test credentials in a separate ignored local env file or CI secret, and keep production credentials in deployment secret storage.
