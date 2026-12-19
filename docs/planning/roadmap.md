@@ -20,6 +20,11 @@ Public movie, cinema and showtime reads use Redis when configured and fall
 back to PostgreSQL when Redis is unavailable. Seat maps and reservation
 decisions continue to read PostgreSQL. See the [M5 progress record](milestones.md#m5--system-hardening).
 
+The project owner also approved [M5-T02](tasks/M5-T02-shared-rate-limits.md) on
+2026-12-17. API instances share Redis-backed quotas and return `429` with
+`Retry-After` when a quota is reached. During a Redis outage, scoped sensitive
+routes return `503` and public catalogue reads continue under [ADR-006](../architecture/decisions/ADR-006-redis-rate-limit-outage-policy.md).
+
 ### Foundation baseline (2026-11-11)
 
 M0 established the runnable React/TypeScript/Tailwind/Vite client and NestJS

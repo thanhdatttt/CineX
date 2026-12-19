@@ -8,6 +8,7 @@ import { AcceptRequestInput, IdParamsDto } from '../common/request-validation';
 import { UserRole } from '../generated/prisma/enums';
 import { StartPaymentDto } from './payment-start.dto';
 import { PaymentsService } from './payments.service';
+import { RateLimit } from '../rate-limit/rate-limit.interceptor';
 
 @Controller('bookings/:id/payment')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -16,6 +17,7 @@ export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
 
   @Post()
+  @RateLimit('PAYMENT')
   @AcceptRequestInput('body')
   start(
     @Req() request: Request,

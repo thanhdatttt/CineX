@@ -12,12 +12,14 @@ import type { Request } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto, RefreshTokenDto, RegisterDto } from './auth.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { RateLimit } from '../rate-limit/rate-limit.interceptor';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
+  @RateLimit('REGISTER')
   @HttpCode(202)
   @AcceptRequestInput('body')
   register(@Body() body: RegisterDto) {
@@ -25,6 +27,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @RateLimit('LOGIN')
   @AcceptRequestInput('body')
   @HttpCode(200)
   login(@Body() body: LoginDto) {
@@ -32,6 +35,7 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @RateLimit('REFRESH')
   @AcceptRequestInput('body')
   @HttpCode(200)
   refresh(@Body() body: RefreshTokenDto) {
@@ -39,6 +43,7 @@ export class AuthController {
   }
 
   @Post('logout')
+  @RateLimit('LOGOUT')
   @AcceptRequestInput('body')
   @HttpCode(200)
   logout(@Body() body: RefreshTokenDto) {

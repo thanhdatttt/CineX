@@ -1,3 +1,5 @@
+import { RateLimitService } from '../src/rate-limit/rate-limit.service';
+import { allowRequests } from './rate-limit.fixture';
 import { Logger } from '@nestjs/common';
 import { Queue, QueueEvents } from 'bullmq';
 import { startExpiryWorker } from '../src/jobs/reservation-expiry.worker';
@@ -8,6 +10,7 @@ import { resolve } from 'node:path';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import type { Request } from 'express';
 import { sign } from 'jsonwebtoken';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
@@ -42,6 +45,7 @@ import {
 const localDatabaseUrl = process.env.CINEX_ROOM_TEST_DATABASE_URL;
 const neonDatabaseUrl = process.env.CINEX_NEON_TEST_DATABASE_URL;
 const databaseUrl = neonDatabaseUrl ?? localDatabaseUrl;
+const rateLimitRedisUrl = process.env.CINEX_RATE_LIMIT_TEST_REDIS_URL;
 const suite = databaseUrl ? describe : describe.skip;
 const secret = 'room-layout-e2e-test-secret-more-than-32-bytes';
 
@@ -93,6 +97,8 @@ suite('Room layouts against isolated PostgreSQL', () => {
     }
 
     const fixture = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(RateLimitService)
+      .useValue(allowRequests)
       .overrideProvider(PrismaService)
       .useValue(db)
       .overrideProvider(AUTH_SETTINGS)
@@ -3027,10 +3033,11 @@ suite('Room layouts against isolated PostgreSQL', () => {
           .send({ reservationId })
           .expect(201);
         const bookingId = (booking.body as { data: { id: string } }).data.id;
+        const paymentKey = randomUUID();
         await server
           .post(`/bookings/${bookingId}/payment`)
           .set('Authorization', customerToken)
-          .set('Idempotency-Key', randomUUID())
+          .set('Idempotency-Key', paymentKey)
           .send({})
           .expect(201);
         const payment = await db.payment.findFirstOrThrow({
@@ -3048,7 +3055,14 @@ suite('Room layouts against isolated PostgreSQL', () => {
           submittedAt: payment.createdAt,
         });
         const eventId = `mock_${payment.id}_succeeded`;
-        return { eventId, payment, reservationId, event, duplicate };
+        return {
+          eventId,
+          payment,
+          paymentKey,
+          reservationId,
+          event,
+          duplicate,
+        };
       }
 
       function deliver(rawBody: string, signature: string, target = app) {
@@ -3064,6 +3078,92 @@ suite('Room layouts against isolated PostgreSQL', () => {
           .update(rawBody)
           .digest('hex');
       }
+
+      (rateLimitRedisUrl ? it : it.skip)(
+        'keeps payment idempotency and webhook deduplication after a throttled retry',
+        async () => {
+          const url = new URL(rateLimitRedisUrl!);
+          if (
+            url.protocol !== 'redis:' ||
+            !['127.0.0.1', 'localhost'].includes(url.hostname)
+          ) {
+            throw new Error(
+              'Use a disposable loopback Redis for rate-limit tests.',
+            );
+          }
+          process.env.REDIS_URL = rateLimitRedisUrl;
+          process.env.RATE_LIMIT_PAYMENT = '1/4';
+          process.env.RATE_LIMIT_WEBHOOK = '1/4';
+          const limiter = new RateLimitService({
+            jwtSecret: randomUUID(),
+            jwtAccessTokenTtlSeconds: 600,
+            jwtRefreshTokenTtlDays: 7,
+          });
+          try {
+            const sample = { ip: '192.0.2.254' } as Request;
+            let ready = false;
+            for (let attempt = 0; attempt < 40; attempt++) {
+              if (
+                (await limiter.consume('REGISTER', sample)) !== 'unavailable'
+              ) {
+                ready = true;
+                break;
+              }
+              await new Promise((resolve) => setTimeout(resolve, 50));
+            }
+            expect(ready).toBe(true);
+            const consume = allowRequests.consume;
+            jest
+              .spyOn(allowRequests, 'consume')
+              .mockImplementation((policy, req) =>
+                policy === 'PAYMENT' || policy === 'WEBHOOK'
+                  ? limiter.consume(policy, req)
+                  : consume(policy, req),
+              );
+            const { payment, paymentKey, eventId, event, duplicate } =
+              await attemptWithEvent();
+            const retryPayment = () =>
+              request(app.getHttpServer())
+                .post(`/bookings/${payment.bookingId}/payment`)
+                .set('Authorization', customerToken)
+                .set('Idempotency-Key', paymentKey)
+                .send({});
+
+            const limitedPayment = await retryPayment().expect(429);
+            await deliver(event.rawBody, event.signature).expect(200);
+            const limitedWebhook = await deliver(
+              duplicate.rawBody,
+              duplicate.signature,
+            ).expect(429);
+            const retryAfter = Math.max(
+              Number(limitedPayment.headers['retry-after']),
+              Number(limitedWebhook.headers['retry-after']),
+            );
+            expect(retryAfter).toBeGreaterThan(0);
+            await new Promise((resolve) =>
+              setTimeout(resolve, retryAfter * 1000),
+            );
+            const replay = await retryPayment().expect(201);
+            expect(replay.body).toMatchObject({ data: { id: payment.id } });
+            await deliver(duplicate.rawBody, duplicate.signature).expect(200, {
+              received: true,
+            });
+            expect(
+              await db.payment.count({
+                where: { bookingId: payment.bookingId },
+              }),
+            ).toBe(1);
+            expect(
+              await db.paymentWebhook.count({
+                where: { providerEventId: eventId },
+              }),
+            ).toBe(1);
+          } finally {
+            limiter.onModuleDestroy();
+          }
+        },
+        15_000,
+      );
 
       it('commits one receipt for concurrent duplicate deliveries without applying the payment', async () => {
         const { event, duplicate, eventId, payment, reservationId } =
@@ -3292,6 +3392,8 @@ suite('Room layouts against isolated PostgreSQL', () => {
           const fixture = await Test.createTestingModule({
             imports: [AppModule],
           })
+            .overrideProvider(RateLimitService)
+            .useValue(allowRequests)
             .overrideProvider(PrismaService)
             .useValue(restartedDb)
             .overrideProvider(AUTH_SETTINGS)

@@ -47,6 +47,8 @@ paths:
         '400': *badRequest
         '413': &tooLarge { $ref: '#/components/responses/PayloadTooLarge' }
         '415': &unsupported { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/RateLimitUnavailable' }
   /auth/login:
     post:
       summary: Authenticate a user
@@ -61,6 +63,8 @@ paths:
         '401': &unauthenticated { $ref: '#/components/responses/Unauthenticated' }
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/RateLimitUnavailable' }
   /auth/refresh:
     post:
       summary: Rotate a refresh token
@@ -75,6 +79,8 @@ paths:
         '401': *unauthenticated
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/RateLimitUnavailable' }
   /auth/logout:
     post:
       summary: Revoke the refresh token family
@@ -84,6 +90,8 @@ paths:
         '400': *badRequest
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/RateLimitUnavailable' }
   /auth/me:
     get:
       summary: Read the authenticated identity
@@ -124,6 +132,7 @@ paths:
       responses:
         '200': { description: Movie list with page metadata }
         '400': *badRequest
+        '429': { $ref: '#/components/responses/RateLimited' }
   /movies/{id}:
     parameters: *idParameters
     get:
@@ -132,6 +141,7 @@ paths:
         '200': { description: Movie details }
         '400': *badRequest
         '404': *notFound
+        '429': { $ref: '#/components/responses/RateLimited' }
   /cinemas:
     get:
       summary: List active cinemas
@@ -141,6 +151,7 @@ paths:
       responses:
         '200': { description: Cinema list with page metadata }
         '400': *badRequest
+        '429': { $ref: '#/components/responses/RateLimited' }
   /cinemas/{id}:
     parameters: *idParameters
     get:
@@ -149,6 +160,7 @@ paths:
         '200': { description: Cinema details }
         '400': *badRequest
         '404': *notFound
+        '429': { $ref: '#/components/responses/RateLimited' }
   /admin/movies:
     post:
       summary: Create a draft movie (admin)
@@ -501,6 +513,7 @@ paths:
                       totalPages: { type: integer, minimum: 0 }
         '400': *badRequest
         '404': *notFound
+        '429': { $ref: '#/components/responses/RateLimited' }
   /showtimes/{id}:
     parameters: *idParameters
     get:
@@ -517,6 +530,7 @@ paths:
                   data: { $ref: '#/components/schemas/PublicShowtime' }
         '400': *badRequest
         '404': *notFound
+        '429': { $ref: '#/components/responses/RateLimited' }
   /showtimes/{id}/seats:
     parameters: *idParameters
     get:
@@ -537,6 +551,7 @@ paths:
                   data: { $ref: '#/components/schemas/PublicSeatMap' }
         '400': *badRequest
         '404': *notFound
+        '429': { $ref: '#/components/responses/RateLimited' }
   /reservations:
     post:
       summary: Atomically hold seats for the authenticated customer
@@ -599,6 +614,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
         '503': &idempotentTransactionUnavailable
           $ref: '#/components/responses/IdempotentTransactionUnavailable'
   /reservations/{id}:
@@ -650,6 +666,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/RateLimitUnavailable' }
   /admin/showtimes:
     get:
       summary: List showtimes (admin)
@@ -882,6 +900,7 @@ paths:
           content: *milestone3Error
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
         '503': *idempotentTransactionUnavailable
   /bookings/{id}:
     get:
@@ -947,6 +966,7 @@ paths:
           content: *milestone3Error
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
         '503': *idempotentTransactionUnavailable
   /admin/cinemas/{id}/staff:
     get:
@@ -1048,6 +1068,8 @@ paths:
           content: *milestone3Error
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/RateLimitUnavailable' }
   /tickets/{id}:
     get:
       summary: Read an issued ticket owned by the authenticated customer
@@ -1127,8 +1149,10 @@ paths:
           content: *milestone3Error
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
         '503':
-          description: PAYMENT_GATEWAY_UNAVAILABLE or SERVICE_UNAVAILABLE
+          description: PAYMENT_GATEWAY_UNAVAILABLE or SERVICE_UNAVAILABLE (transaction or Redis rate limiter unavailable)
+          headers: { Retry-After: { $ref: '#/components/headers/RateLimitRetryAfter' } }
           content: *milestone3Error
   /webhooks/mock-payment:
     post:
@@ -1183,10 +1207,16 @@ paths:
           content: *milestone3Error
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
         '503':
-          description: Mock gateway configuration is unavailable (PAYMENT_GATEWAY_UNAVAILABLE)
+          description: Mock gateway configuration is unavailable (PAYMENT_GATEWAY_UNAVAILABLE) or SERVICE_UNAVAILABLE (Redis rate limiter unavailable)
+          headers: { Retry-After: { $ref: '#/components/headers/RateLimitRetryAfter' } }
           content: *milestone3Error
 components:
+  headers:
+    RateLimitRetryAfter:
+      description: Whole seconds to wait before retrying the request.
+      schema: { type: integer, minimum: 1 }
   securitySchemes:
     bearerAuth:
       type: http
@@ -1597,9 +1627,20 @@ components:
       description: TMDB is disabled or unavailable (SERVICE_UNAVAILABLE)
       headers: *requestIdHeader
       content: *errorContent
+    RateLimited:
+      description: The applicable quota or login cooldown has been reached (RATE_LIMITED).
+      headers: &rateLimitHeaders
+        X-Request-Id:
+          schema: { type: string, format: uuid }
+        Retry-After: { $ref: '#/components/headers/RateLimitRetryAfter' }
+      content: *errorContent
+    RateLimitUnavailable:
+      description: The shared rate limiter is unavailable (SERVICE_UNAVAILABLE).
+      headers: *rateLimitHeaders
+      content: *errorContent
     IdempotentTransactionUnavailable:
-      description: Transaction could not start after two attempts (SERVICE_UNAVAILABLE)
-      headers: *requestIdHeader
+      description: Transaction acquisition or the shared rate limiter is unavailable (SERVICE_UNAVAILABLE). Redis errors include Retry-After.
+      headers: *rateLimitHeaders
       content: *errorContent
     RoomConflict:
       description: Layout is immutable (ROOM_LAYOUT_LOCKED), room has seats or showtimes (ROOM_IN_USE), or label/name already exists (CONFLICT)

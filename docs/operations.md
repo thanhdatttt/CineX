@@ -29,6 +29,57 @@ previous entries can continue to display until the TTL expires. This also
 applies to direct database edits, such as seeding. Reservation commands
 always revalidate against PostgreSQL inside the write transaction.
 
+## Shared rate limits
+
+All API instances in one environment use the same `REDIS_URL`, `JWT_SECRET`
+and policy settings. Use a Redis database dedicated to the environment. Rate
+limits use atomic Redis sliding windows based on Redis server time. When a
+request meets multiple quotas, it is admitted and counted only when all quotas
+have space. Blocked responses return `429 RATE_LIMITED` with `Retry-After` in
+whole seconds until the relevant quota and any login cooldown allow a retry.
+
+| Route or operation | Environment override | Default `limit/seconds` | Identity |
+| --- | --- | --- | --- |
+| Login | `RATE_LIMIT_LOGIN` | `5/60` | Client IP and normalized email |
+| Register | `RATE_LIMIT_REGISTER` | `3/3600` | Client IP |
+| Refresh | `RATE_LIMIT_REFRESH` | `20/60` | Client IP |
+| Logout | `RATE_LIMIT_LOGOUT` | `20/60` | Client IP |
+| Create reservation | `RATE_LIMIT_RESERVATION_USER` | `5/60,20/3600` | User |
+| Create reservation | `RATE_LIMIT_RESERVATION_IP` | `30/60,120/3600` | Client IP |
+| Release reservation | `RATE_LIMIT_RELEASE` | `20/60` | User |
+| Create booking | `RATE_LIMIT_BOOKING` | `20/60` | User |
+| Initiate payment | `RATE_LIMIT_PAYMENT` | `5/60` | User and booking |
+| Cancel booking | `RATE_LIMIT_CANCELLATION` | `5/60` | User and booking |
+| Validate ticket | `RATE_LIMIT_TICKET` | `30/60` | Staff user and client IP |
+| Public catalogue and seat maps | `RATE_LIMIT_CATALOGUE` | `60/60` | Client IP shared across public catalogue routes |
+| Mock payment webhook | `RATE_LIMIT_WEBHOOK` | `120/60` | Configured mock provider and source IP |
+
+Set `RATE_LIMIT_LOGIN_FAILURES` using the same syntax (default `5/900`). Failed
+logins returning `401` count toward cooldown for the IP and normalized email.
+After the threshold is reached, the limiter applies each of the three increasing
+`RATE_LIMIT_LOGIN_COOLDOWN_SECONDS` durations (default `60,300,900`) on successive
+threshold breaches, then repeats the final duration. Each cooldown consumes the
+failure count. A successful login clears the count and tier. A tier expires after
+the cooldown and a further failure window without failures. Login attempts
+throttled before authentication do not count toward cooldown.
+
+Set `TRUSTED_PROXY_CIDRS` to a comma-separated list of the specific ingress proxy
+IPs or CIDRs. Configure trusted proxies to append or overwrite `X-Forwarded-For`
+with the actual peer IP. The API follows the chain from the connection peer to
+the first untrusted address. With a blank setting, only the connection peer is
+used. Health probes are outside the rate-limited routes.
+
+If Redis is unconfigured, unreachable or times out, public catalogue and
+seat-map requests still run. Sensitive operations in the table return
+`503 SERVICE_UNAVAILABLE` with `Retry-After: 2`. Monitor `rate_limit_decisions`
+log events for per-policy counts of allowed, blocked and Redis-error decisions.
+Each instance emits nonempty batches each minute. Quota keys use
+`cinex:ratelimit:v1` and keyed digests of the identity dimensions. Rotating the
+shared JWT secret rotates these keys. Logs contain policy names and counts.
+After Redis recovers, clients can retry payment or booking with the original
+idempotency key and payload. Webhook signatures and durable deduplication still
+apply to accepted webhook retries.
+
 ## Start or upgrade
 
 Use the [environment and database setup](../README.md#neon-environment-setup)

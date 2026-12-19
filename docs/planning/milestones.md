@@ -90,6 +90,14 @@ Redis 7. Verification confirmed cache hits and invalidation across two API
 instances. With Redis stopped, 1,600 requests for one seat produced one
 successful hold and 1,599 `409 SEAT_UNAVAILABLE` responses.
 
+**Progress (2026-12-17).** The project owner approved [M5-T02](tasks/M5-T02-shared-rate-limits.md).
+After the IP normalization fix, all 82 unit tests and 169 E2E tests passed on
+disposable PostgreSQL 18 and Redis 7. Verification covered shared quotas across
+API instances, trusted proxy handling, login cooldown, and payment and webhook
+retries after throttling. When Redis stopped responding, public catalogue reads
+continued and sensitive operations returned `503`. Quota enforcement resumed
+when Redis recovered. See the [rate-limit operations guide](../operations.md#shared-rate-limits).
+
 ## M6 — CineX web UI
 
 M6 covers the frontend work originally planned under M5. Start each slice as its API dependencies become available. Read [DESIGN.md](../UI_reference/cinematic_prestige/DESIGN.md) and use the relevant [screenshots and HTML samples](../UI_reference/) for visual guidance. Use [the product requirements](../requirements.md#13-frontend-requirements) and the [API contract](../architecture/api-design.md) for application behavior.

@@ -25,6 +25,7 @@ import {
   UpdateMovieDto,
 } from './movie.dto';
 import { MoviesService } from './movies.service';
+import { RateLimit } from '../rate-limit/rate-limit.interceptor';
 
 @Controller()
 export class MoviesController {
@@ -34,6 +35,7 @@ export class MoviesController {
   ) {}
 
   @Get('movies')
+  @RateLimit('CATALOGUE')
   @AcceptRequestInput('query')
   list(@Query() query: ListMoviesQueryDto) {
     return this.cache.read(
@@ -43,6 +45,7 @@ export class MoviesController {
   }
 
   @Get('movies/:id')
+  @RateLimit('CATALOGUE')
   get(@Param() { id }: IdParamsDto) {
     return this.cache.read(['movie', id], () => this.movies.getPublic(id));
   }

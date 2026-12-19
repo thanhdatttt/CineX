@@ -2,12 +2,14 @@ import { Controller, HttpCode, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { AcceptRequestInput } from '../common/request-validation';
 import { WebhooksService } from './webhooks.service';
+import { RateLimit } from '../rate-limit/rate-limit.interceptor';
 
 @Controller('webhooks/mock-payment')
 export class WebhooksController {
   constructor(private readonly webhooks: WebhooksService) {}
 
   @Post()
+  @RateLimit('WEBHOOK')
   @HttpCode(200)
   @AcceptRequestInput('rawBody')
   receive(@Req() request: Request) {

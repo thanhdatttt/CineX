@@ -3,6 +3,7 @@ import { CatalogueCache } from '../catalogue-cache/catalogue-cache.service';
 import { AcceptRequestInput, IdParamsDto } from '../common/request-validation';
 import { PublicShowtimesQueryDto } from './showtime.dto';
 import { ShowtimesService } from './showtimes.service';
+import { RateLimit } from '../rate-limit/rate-limit.interceptor';
 
 @Controller()
 export class PublicShowtimesController {
@@ -12,6 +13,7 @@ export class PublicShowtimesController {
   ) {}
 
   @Get('cinemas/:id/showtimes')
+  @RateLimit('CATALOGUE')
   @AcceptRequestInput('query')
   list(@Param() { id }: IdParamsDto, @Query() query: PublicShowtimesQueryDto) {
     return this.cache.read(
@@ -22,6 +24,7 @@ export class PublicShowtimesController {
   }
 
   @Get('showtimes/:id')
+  @RateLimit('CATALOGUE')
   detail(@Param() { id }: IdParamsDto) {
     return this.cache.read(
       ['showtime', id],
@@ -31,6 +34,7 @@ export class PublicShowtimesController {
   }
 
   @Get('showtimes/:id/seats')
+  @RateLimit('CATALOGUE')
   @Header('Cache-Control', 'no-store')
   seatMap(@Param() { id }: IdParamsDto) {
     return this.showtimes.getPublicSeatMap(id);

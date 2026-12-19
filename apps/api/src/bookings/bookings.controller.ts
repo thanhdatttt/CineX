@@ -23,6 +23,7 @@ import { UserRole } from '../generated/prisma/enums';
 import { BookingsService } from './bookings.service';
 import { CancelBookingDto } from './cancel-booking.dto';
 import { CreateBookingDto } from './create-booking.dto';
+import { RateLimit } from '../rate-limit/rate-limit.interceptor';
 
 @Controller('bookings')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -31,6 +32,7 @@ export class BookingsController {
   constructor(private readonly bookings: BookingsService) {}
 
   @Post()
+  @RateLimit('BOOKING')
   @AcceptRequestInput('body')
   create(@Req() request: Request, @Body() input: CreateBookingDto) {
     return this.bookings.create(
@@ -41,6 +43,7 @@ export class BookingsController {
   }
 
   @Post(':id/cancel')
+  @RateLimit('CANCELLATION')
   @HttpCode(200)
   @AcceptRequestInput('body')
   cancel(

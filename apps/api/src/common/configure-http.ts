@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isIP } from 'node:net';
 import { parse } from 'node:querystring';
 
 const nonemptyJsonRequests = new WeakSet<IncomingMessage>();
@@ -10,6 +11,7 @@ export function hasJsonBody(request: IncomingMessage): boolean {
 }
 
 export function configureHttp(app: NestExpressApplication) {
+  app.set('trust proxy', trustedProxies(process.env.TRUSTED_PROXY_CIDRS));
   app.set('query parser', (query: string) => {
     try {
       decodeURIComponent(query);
@@ -40,4 +42,25 @@ export function configureHttp(app: NestExpressApplication) {
       if (body.length > 0) nonemptyJsonRequests.add(request);
     },
   });
+}
+
+function trustedProxies(value: string | undefined): string[] | false {
+  if (!value?.trim()) return false;
+  const proxies = value.split(',').map((entry) => entry.trim());
+  for (const proxy of proxies) {
+    const [address, bits, extra] = proxy.split('/');
+    const family = isIP(address);
+    if (
+      !family ||
+      extra !== undefined ||
+      (bits !== undefined &&
+        (!/^[1-9]\d{0,2}$/.test(bits) ||
+          Number(bits) > (family === 4 ? 32 : 128)))
+    ) {
+      throw new Error(
+        'TRUSTED_PROXY_CIDRS must contain explicit IPs or CIDRs.',
+      );
+    }
+  }
+  return proxies;
 }

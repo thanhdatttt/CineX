@@ -1,3 +1,5 @@
+import { RateLimitService } from '../src/rate-limit/rate-limit.service';
+import { allowRequests } from './rate-limit.fixture';
 import type { ExecutionContext } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -37,6 +39,8 @@ describe('Request validation (HTTP)', () => {
     process.env.JWT_SECRET ??=
       'e2e-test-secret-with-more-than-thirty-two-bytes';
     const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(RateLimitService)
+      .useValue(allowRequests)
       .overrideProvider(PrismaService)
       .useValue({})
       .overrideProvider(AuthService)

@@ -16,7 +16,7 @@ Use versioned REST conventions if the existing app has none, DTO validation at e
 | Admission | `POST /tickets/validate` | Staff scoped to cinema |
 | Admin | CRUD/publish/archive movies; manage cinemas, rooms/layouts, showtimes/pricing, vouchers | Admin-only |
 | Optional TMDB support | `GET /admin/tmdb/movies?query=...`, `GET /admin/tmdb/movies/:tmdbId`, `POST /admin/movies/import-tmdb` | Admin-only; backend calls TMDB; import persists a CineX-owned movie |
-| Payment webhook | `POST /webhooks/mock-payment` | Mock provider signature and 100 KiB body limit. Shared rate limits are planned in M5-T02. |
+| Payment webhook | `POST /webhooks/mock-payment` | Mock provider signature, 100 KiB body limit and shared quota per source IP. |
 
 ### Implemented catalogue operations (M1-T03)
 
@@ -176,4 +176,9 @@ Use one error body, for example `{ "error": { "code": "SEAT_UNAVAILABLE", "messa
 
 Public movie, cinema and showtime lists and details can be cached for up to 30 seconds when Redis is configured. Committed catalogue, schedule and price changes invalidate the shared cache generation. The API reads PostgreSQL when Redis is unavailable. Seat-map responses continue to use committed PostgreSQL snapshots, including the latest prices and seat states at the time of the query. A reservation command always revalidates against PostgreSQL. See [catalogue cache operations](../operations.md#catalogue-cache).
 
-Use atomic Redis rate-limit operations across backend instances, not controller-local counters. Define Redis-outage fallback per route and emit metrics. Limits do not substitute for auth, idempotency, or database constraints.
+Shared Redis quotas apply across API instances. With Redis unavailable, public
+catalogue requests continue and the scoped sensitive routes return `503 SERVICE_UNAVAILABLE`
+with `Retry-After`. Over-quota requests return `429 RATE_LIMITED` and a
+`Retry-After` header. Rate-limited retries can be sent again with their original
+idempotency key. See [rate-limit operations](../operations.md#shared-rate-limits)
+for the endpoint matrix and default quotas.

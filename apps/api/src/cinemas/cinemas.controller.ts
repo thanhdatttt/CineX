@@ -20,6 +20,7 @@ import { CatalogueCache } from '../catalogue-cache/catalogue-cache.service';
 import { RecordStatus, UserRole } from '../generated/prisma/enums';
 import { CinemasService } from './cinemas.service';
 import { CreateCinemaDto, UpdateCinemaDto } from './cinema.dto';
+import { RateLimit } from '../rate-limit/rate-limit.interceptor';
 
 @Controller()
 export class CinemasController {
@@ -29,6 +30,7 @@ export class CinemasController {
   ) {}
 
   @Get('cinemas')
+  @RateLimit('CATALOGUE')
   @AcceptRequestInput('query')
   list(@Query() query: PaginationQueryDto) {
     return this.cache.read(
@@ -38,6 +40,7 @@ export class CinemasController {
   }
 
   @Get('cinemas/:id')
+  @RateLimit('CATALOGUE')
   get(@Param() { id }: IdParamsDto) {
     return this.cache.read(['cinema', id], () => this.cinemas.getPublic(id));
   }

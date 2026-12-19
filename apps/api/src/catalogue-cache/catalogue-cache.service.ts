@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import Redis from 'ioredis';
+import type Redis from 'ioredis';
+import { openRedis } from '../common/redis';
 
 const prefix = 'cinex:catalogue:v1';
 const generationKey = `${prefix}:generation`;
@@ -13,23 +14,8 @@ export class CatalogueCache implements OnModuleDestroy {
   private nextWarningAt = 0;
 
   constructor() {
-    const url = process.env.REDIS_URL?.trim();
-    if (!url) return;
-
     try {
-      if (!['redis:', 'rediss:'].includes(new URL(url).protocol)) {
-        throw new Error();
-      }
-      this.redis = new Redis(url, {
-        connectTimeout: 500,
-        commandTimeout: 150,
-        socketTimeout: 500,
-        enableOfflineQueue: false,
-        autoResendUnfulfilledCommands: false,
-        maxRetriesPerRequest: 0,
-        retryStrategy: () => 2_000,
-      });
-      this.redis.on('error', () => this.warn());
+      this.redis = openRedis(() => this.warn());
     } catch {
       this.warn();
     }

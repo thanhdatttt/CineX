@@ -21,21 +21,20 @@ ID and time on the ticket. See [staff assignments and admission](api-design.md#s
 
 ## Rate limiting
 
-Use a shared NestJS guard/interceptor backed by atomic Redis scripts/operations, with configuration rather than scattered literals. Combine relevant dimensions (trusted client IP, authenticated user, normalized account, route, resource); hash sensitive identity values in keys. Suggested starting policies from requirements:
+A shared NestJS interceptor applies atomic Redis sliding-window quotas.
+Protected routes authenticate and check roles before the interceptor uses
+the authenticated principal for rate limiting. Route policies use keyed identity
+digests, and proxy trust is restricted to explicitly configured addresses.
+Login uses the same cooldown behavior for nonexistent accounts and incorrect
+passwords. Reservations have independent per-user and per-IP quotas.
 
-| Operation | Initial limit | Key dimensions |
-|---|---:|---|
-| Login | 5/minute | IP + normalized account; progressive cooldown |
-| Registration | 3/hour | IP |
-| Reservation | 5/minute and 20/hour | user + IP |
-| Payment initiation / cancellation | 5/minute | user + booking |
-| Ticket validation | 30/minute | staff + device/IP |
-| Public catalogue | 60/minute | IP, optionally user |
-| Webhook | Provider-configured burst | provider + source IP; signature remains authentication |
-
-Return HTTP 429, machine code `RATE_LIMITED`, and meaningful `Retry-After`; include standard rate-limit headers when supported. Resolve client IP only through explicitly configured trusted proxies; do not trust arbitrary `X-Forwarded-For`. Exclude probes/internal traffic only through explicit rules. Rate limits remain separate from idempotency and business invariants.
-
-Redis-outage behavior is route-specific: fail sensitive writes/authentication closed or apply a conservative local emergency limiter; public reads may fail open with monitoring and infrastructure protection. Never silently disable all limits. Emit allowed/blocked/Redis-error metrics without raw identifiers. Verify shared limits and spoof-resistant proxy behavior in integration tests.
+Requests over quota return `429 RATE_LIMITED` and `Retry-After`. Following
+[ADR-006](decisions/ADR-006-redis-rate-limit-outage-policy.md), Redis failures
+return a retryable `503` on scoped authentication and sensitive write routes.
+Public catalogue reads continue. Each API instance aggregates decision counts
+by policy without recording raw identities. See [rate-limit operations](../operations.md#shared-rate-limits)
+for route coverage, defaults and proxy setup. Rate limiting leaves resource
+authorization, payment signature verification and idempotency in their existing paths.
 
 ## Input, secrets, and payment events
 
