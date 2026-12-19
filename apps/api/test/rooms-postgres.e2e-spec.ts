@@ -162,6 +162,13 @@ suite('Room layouts against isolated PostgreSQL', () => {
     else await db?.$disconnect();
   });
 
+  it('checks the isolated PostgreSQL database from the readiness endpoint', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/ready')
+      .expect(200);
+    expect(response.body).toMatchObject({ dependencies: { postgres: 'ok' } });
+  });
+
   it('requires admin for all management endpoints', async () => {
     const server = request(app.getHttpServer());
     const cinemaRooms = `/admin/cinemas/${cinemaId}/rooms`;

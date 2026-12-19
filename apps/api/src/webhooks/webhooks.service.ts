@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { ApiError } from '../common/api-error';
+import { countSignal } from '../common/operational-metrics';
 import { mockPaymentWebhookSecret } from '../config';
 import { PrismaService } from '../database/prisma.service';
 import { WebhookProcessingStatus } from '../generated/prisma/enums';
@@ -56,7 +57,7 @@ export class WebhooksService {
       );
     }
 
-    await this.db.paymentWebhook.createMany({
+    const { count } = await this.db.paymentWebhook.createMany({
       skipDuplicates: true,
       data: {
         provider: PROVIDER,
@@ -67,6 +68,7 @@ export class WebhooksService {
         payload: { ...event },
       },
     });
+    if (!count) countSignal('webhook.duplicate');
     return { received: true };
   }
 

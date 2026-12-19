@@ -98,6 +98,12 @@ retries after throttling. When Redis stopped responding, public catalogue reads
 continued and sensitive operations returned `503`. Quota enforcement resumed
 when Redis recovered. See the [rate-limit operations guide](../operations.md#shared-rate-limits).
 
+**Progress (2026-12-19).** The project owner approved [M5-T03](tasks/M5-T03-observability-and-health.md).
+Independent verification passed 83 unit and 173 E2E tests on disposable
+PostgreSQL 18 and Redis 7. During a Redis pause, the worker continued to
+report current PostgreSQL outbox size and age. Queue counts returned after
+Redis resumed. See the [health and observability guide](../operations.md#health-and-observability).
+
 ## M6 — CineX web UI
 
 M6 covers the frontend work originally planned under M5. Start each slice as its API dependencies become available. Read [DESIGN.md](../UI_reference/cinematic_prestige/DESIGN.md) and use the relevant [screenshots and HTML samples](../UI_reference/) for visual guidance. Use [the product requirements](../requirements.md#13-frontend-requirements) and the [API contract](../architecture/api-design.md) for application behavior.

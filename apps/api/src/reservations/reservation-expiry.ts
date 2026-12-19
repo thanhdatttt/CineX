@@ -1,3 +1,4 @@
+import { countSignal } from '../common/operational-metrics';
 import { PrismaService } from '../database/prisma.service';
 import { Prisma } from '../generated/prisma/client';
 import { InventoryStatus, ReservationStatus } from '../generated/prisma/enums';
@@ -10,18 +11,19 @@ export async function expireDueBatch(db: PrismaService) {
     ORDER BY expires_at, id LIMIT 100
   `;
   for (const candidate of candidates) {
-    await db.$transaction(async (tx) => {
+    const expired = await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM showtimes WHERE id = ${candidate.showtime_id}::uuid FOR UPDATE`;
       const [clock] = await tx.$queryRaw<
         { now: Date }[]
       >`SELECT clock_timestamp() AS now`;
-      await expireActiveReservations(
+      return expireActiveReservations(
         tx,
         candidate.showtime_id,
         [candidate.id],
         clock.now,
       );
     });
+    countSignal('reservation.expired', expired);
   }
 }
 
@@ -31,7 +33,7 @@ export async function expireActiveReservations(
   reservationIds: string[],
   now: Date,
 ) {
-  if (!reservationIds.length) return;
+  if (!reservationIds.length) return 0;
   const expired = await tx.reservation.updateManyAndReturn({
     where: {
       id: { in: reservationIds },
@@ -48,6 +50,7 @@ export async function expireActiveReservations(
     expired.map(({ id }) => id),
     now,
   );
+  return expired.length;
 }
 
 export async function releaseHeldResources(

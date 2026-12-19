@@ -6,6 +6,7 @@ Use versioned REST conventions if the existing app has none, DTO validation at e
 
 | Area | Operations | Access |
 |---|---|---|
+| Health | `GET /health`, `GET /ready` | Public probes, exempt from rate limits |
 | Auth | `POST /auth/register`, `POST /auth/login` | Public; throttled |
 | Catalogue | `GET /movies`, `GET /movies/:id`, `GET /cinemas`, `GET /cinemas/:id/showtimes`, `GET /showtimes/:id`, `GET /showtimes/:id/seats` | Public; only published/appropriate data |
 | Reservation | `POST /reservations`, `GET /reservations/:id`, `POST /reservations/:id/release` | Customer; owner checked |
@@ -17,6 +18,13 @@ Use versioned REST conventions if the existing app has none, DTO validation at e
 | Admin | CRUD/publish/archive movies; manage cinemas, rooms/layouts, showtimes/pricing, vouchers | Admin-only |
 | Optional TMDB support | `GET /admin/tmdb/movies?query=...`, `GET /admin/tmdb/movies/:tmdbId`, `POST /admin/movies/import-tmdb` | Admin-only; backend calls TMDB; import persists a CineX-owned movie |
 | Payment webhook | `POST /webhooks/mock-payment` | Mock provider signature, 100 KiB body limit and shared quota per source IP. |
+
+`GET /health` checks application liveness. `GET /ready` returns `503` when
+PostgreSQL is unavailable and `200` with `status: degraded` when PostgreSQL
+responds and configured Redis is unavailable. The response contains dependency
+states only and has `Cache-Control: no-store`. The API generates the
+`X-Request-Id` UUID for every response and uses that value in error envelopes
+and correlated logs. See the [operations guide](../operations.md#health-and-observability).
 
 ### Implemented catalogue operations (M1-T03)
 

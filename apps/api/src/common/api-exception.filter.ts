@@ -41,9 +41,11 @@ export class ApiExceptionFilter implements ExceptionFilter {
           (status < 500
             ? ['REQUEST_ERROR', 'The request could not be processed.']
             : ['INTERNAL_ERROR', 'An unexpected error occurred.']));
-    const requestId = randomUUID();
+    const requestId = String(
+      response.getHeader('X-Request-Id') ?? randomUUID(),
+    );
     if (status === 500) {
-      this.logger.error(`Request ${requestId} failed with status ${status}.`);
+      this.logger.error({ event: 'http_error', requestId, status, code });
     }
     response.setHeader('X-Request-Id', requestId);
     response.status(status).json({ error: { code, message, requestId } });

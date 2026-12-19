@@ -1,9 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { Queue, UnrecoverableError, Worker } from 'bullmq';
 import { isUUID } from 'class-validator';
+import { countSignal } from '../common/operational-metrics';
 import type { PrismaService } from '../database/prisma.service';
 import { deliverEvent, outboxStatus, pendingEvents } from '../outbox/outbox';
 import { scanFailureCode } from './scan-failure-code';
+import { observeQueue } from './queue-metrics';
 
 const queueName = 'cinex-outbox';
 
@@ -21,7 +23,10 @@ export async function startOutboxWorker(db: PrismaService, redisUrl: string) {
     connection,
     defaultJobOptions: options,
   });
-  queue.on('error', () => logger.error('Outbox queue connection failed.'));
+  queue.on('error', () => {
+    countSignal('redis.outbox.error');
+    logger.error('Outbox queue connection failed.');
+  });
   try {
     await queue.upsertJobScheduler(
       'dispatch',
@@ -31,6 +36,7 @@ export async function startOutboxWorker(db: PrismaService, redisUrl: string) {
     const worker = new Worker<{ eventId?: string }>(
       queueName,
       async (job) => {
+        if (job.attemptsMade > 0) countSignal('queue.outbox.retry');
         try {
           if (job.name === 'dispatch') {
             const events = await pendingEvents(db);
@@ -43,13 +49,6 @@ export async function startOutboxWorker(db: PrismaService, redisUrl: string) {
                 })),
               );
             }
-            const counts = await queue.getJobCounts(
-              'waiting',
-              'active',
-              'delayed',
-              'failed',
-            );
-            logger.log({ outbox: await outboxStatus(db), queue: counts });
             return;
           }
           const id = job.data?.eventId;
@@ -69,8 +68,15 @@ export async function startOutboxWorker(db: PrismaService, redisUrl: string) {
       },
       { connection },
     );
-    worker.on('error', () => logger.error('Outbox worker connection failed.'));
+    worker.on('error', () => {
+      countSignal('redis.outbox.error');
+      logger.error('Outbox worker connection failed.');
+    });
+    const stopMetrics = observeQueue('outbox', queue, worker, () =>
+      outboxStatus(db),
+    );
     return async () => {
+      stopMetrics();
       try {
         await worker.close();
       } finally {

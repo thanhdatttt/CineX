@@ -5,6 +5,7 @@ import {
 import type { Request } from 'express';
 import { idempotencyRetentionMinutes } from '../config';
 import { ApiError } from './api-error';
+import { countSignal } from './operational-metrics';
 import { PrismaService } from '../database/prisma.service';
 import { Prisma } from '../generated/prisma/client';
 import { IdempotencyStatus } from '../generated/prisma/enums';
@@ -39,6 +40,7 @@ export async function runIdempotently<Result extends Prisma.InputJsonObject>(
       (existing.expiresAt === null || existing.expiresAt > clock.now)
     ) {
       if (existing.requestHash !== requestHash) {
+        countSignal('idempotency.conflict');
         throw new ApiError(
           409,
           'IDEMPOTENCY_KEY_REUSED',
@@ -46,6 +48,7 @@ export async function runIdempotently<Result extends Prisma.InputJsonObject>(
         );
       }
       if (existing.status === IdempotencyStatus.PROCESSING) {
+        countSignal('idempotency.in_progress');
         throw new ApiError(
           409,
           'IDEMPOTENCY_IN_PROGRESS',
@@ -55,10 +58,12 @@ export async function runIdempotently<Result extends Prisma.InputJsonObject>(
       if (existing.status === IdempotencyStatus.FAILED) {
         const failure = existing.response as Failure;
         if (replayableFailures[failure.code] === failure.status) {
+          countSignal('idempotency.replay');
           return { error: failure };
         }
         // Older versions also stored transient errors. Retry the same request.
       } else {
+        countSignal('idempotency.replay');
         return { data: existing.response as Result };
       }
     }

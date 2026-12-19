@@ -3,6 +3,7 @@ import type { ExecutionContext } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import type { Request } from 'express';
+import Redis from 'ioredis';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import request from 'supertest';
@@ -27,11 +28,12 @@ const login = jest.fn(({ password }: { password: string }) => {
 const reserve = jest.fn(() => ({ data: {} }));
 const apps: NestExpressApplication[] = [];
 const listPublic = () => ({ data: [] });
+const databaseProbe = jest.fn<Promise<unknown>, []>().mockResolvedValue([]);
 
 async function createApp(secret: string) {
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PrismaService)
-    .useValue({})
+    .useValue({ $queryRaw: databaseProbe })
     .overrideProvider(AUTH_SETTINGS)
     .useValue({ jwtSecret: secret })
     .overrideProvider(AuthService)
@@ -79,6 +81,7 @@ afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.close()));
   jest.restoreAllMocks();
   jest.clearAllMocks();
+  databaseProbe.mockReset().mockResolvedValue([]);
 });
 
 it('continues public reads and rejects sensitive routes without Redis', async () => {
@@ -90,6 +93,13 @@ it('continues public reads and rejects sensitive routes without Redis', async ()
   const app = await createApp(randomUUID());
   const server = request(app.getHttpServer());
   await server.get('/health').expect(200);
+  await server
+    .get('/ready')
+    .expect('Cache-Control', 'no-store')
+    .expect(200, {
+      status: 'ok',
+      dependencies: { postgres: 'ok', redis: 'disabled' },
+    });
   await server.get('/movies').expect(200);
   await server
     .post('/auth/login')
@@ -114,6 +124,19 @@ it('continues public reads and rejects sensitive routes without Redis', async ()
   expect(reserve).not.toHaveBeenCalled();
 });
 
+it('keeps liveness available and redacts PostgreSQL errors from readiness', async () => {
+  jest.replaceProperty(process, 'env', { ...process.env, REDIS_URL: '' });
+  databaseProbe.mockRejectedValue(new Error('driver-secret-marker'));
+  const app = await createApp(randomUUID());
+  const server = request(app.getHttpServer());
+  await server.get('/ready').expect(503, {
+    status: 'unavailable',
+    dependencies: { postgres: 'unavailable', redis: 'disabled' },
+  });
+  await server.get('/health').expect(200, { status: 'ok' });
+  expect(databaseProbe).toHaveBeenCalledTimes(1);
+});
+
 redisSuite('shared rate limits with disposable Redis', () => {
   beforeEach(() => {
     const url = new URL(redisUrl!);
@@ -135,6 +158,29 @@ redisSuite('shared rate limits with disposable Redis', () => {
       RATE_LIMIT_RESERVATION_USER: '2/60,3/3600',
       RATE_LIMIT_RESERVATION_IP: '3/60,4/3600',
     });
+  });
+
+  it('reports Redis degradation and recovery independently of liveness', async () => {
+    const app = await createApp(randomUUID());
+    const server = request(app.getHttpServer());
+    const healthy = {
+      status: 'ok',
+      dependencies: { postgres: 'ok', redis: 'ok' },
+    };
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const response = await server.get('/ready').expect(200);
+      if ((response.body as { status: string }).status === 'ok') break;
+      await wait(50);
+    }
+    await server.get('/ready').expect(200, healthy);
+    jest
+      .spyOn(Redis.prototype, 'ping')
+      .mockRejectedValueOnce(new Error('redis-credential-marker'));
+    await server.get('/ready').expect(200, {
+      status: 'degraded',
+      dependencies: { postgres: 'ok', redis: 'unavailable' },
+    });
+    await server.get('/ready').expect(200, healthy);
   });
 
   it('shares an atomic catalogue quota across two APIs and ignores untrusted forwarding', async () => {

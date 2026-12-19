@@ -1,5 +1,43 @@
 # CineX operations
 
+## Health and observability
+
+Use `/health` for liveness. Docker Compose keeps this as the API container
+health check. Use `/ready` for dependency readiness. It probes PostgreSQL with
+`SELECT 1` and configured Redis with `PING`. The PostgreSQL probe has a 500 ms
+response deadline and shares an outstanding query across callers. Redis uses
+the same connection and command deadlines as the catalogue and limiter clients.
+
+| PostgreSQL | Redis | Readiness |
+| --- | --- | --- |
+| Available | Available or disabled | `200`, `ok` |
+| Available | Configured and unavailable | `200`, `degraded` |
+| Unavailable or timed out | Any state | `503`, `unavailable` |
+
+Treat `degraded` as a Redis incident while keeping catalogue traffic available.
+Sensitive routes retain the outage responses documented under
+[shared rate limits](#shared-rate-limits). Unconfigured Redis is reported as
+`disabled`. Both probes are exempt from rate limits and disclose only states.
+
+The API generates a new `X-Request-Id` UUID for each request. Search for that
+value in `http_request` and `http_error` logs and in the response error envelope.
+The API records the registered route template, method, status and duration for
+completed requests. Unknown routes and early parser failures use `unmatched`.
+Logs exclude raw paths and query strings, request bodies, authorization values,
+idempotency keys, provider signatures and driver error messages.
+
+| JSON event | How to read it |
+| --- | --- |
+| `operational_metrics` | Nonempty deltas per API or worker process, flushed each minute and on graceful shutdown. API totals by method and route contain request, `4xx` and `5xx` counts plus sum and max latency in milliseconds. Divide total latency or errors by request count over the same windows. |
+| `operational_metrics` reservation counters | Counts create attempts that reach reservation creation, successful responses and `SEAT_UNAVAILABLE` conflicts, including replayed HTTP results. Divide conflicts by attempts for the seat contention rate. Expiry counts include committed worker and on-demand expirations. |
+| `operational_metrics` payment and duplicate counters | `payment.start.*` counts initiation responses by outcome, including replays. `payment.apply.*` counts committed worker outcomes and reconciliation transitions. Idempotency counts distinguish replay, mismatched reuse and in-progress duplicates. `webhook.duplicate` counts verified matching deliveries deduplicated by PostgreSQL. |
+| `operational_metrics` queue and Redis counters | Counts worker retries when a retried attempt starts, failed attempts from BullMQ, and Redis errors from cache, readiness and worker clients. Use `rate_limit_decisions` for limiter outcomes and errors per policy. |
+| `queue_metrics` | Five-second snapshots of waiting, active, delayed and retained failed jobs for each queue. Outbox snapshots include unpublished, retrying and failed counts, oldest unpublished timestamp and its age in seconds. Each source has a one-second sampling deadline and at most one outstanding read. During a Redis stall, `jobs` is `null` while snapshots continue to report the PostgreSQL outbox. `oldestAgeSeconds` is `null` when there are no unpublished events. |
+
+Sum delta counters across instances. Queue and outbox snapshots report shared
+state, so use the latest snapshot for each queue without summing workers.
+Watch for increasing outbox age, failed jobs and sustained API errors.
+
 ## Catalogue cache
 
 The API optionally uses `REDIS_URL` to cache the public movie, cinema and

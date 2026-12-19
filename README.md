@@ -194,6 +194,12 @@ To recreate only the app dependency volumes after changing package dependencies,
 
 Compose has API and web health checks and no PostgreSQL service. Redis is optional and is not the authority for seat ownership or payment state.
 
+The API uses `/health` for liveness and `/ready` for PostgreSQL and Redis
+readiness. Run `curl -i http://localhost:3000/ready` to inspect dependency states.
+The API and worker send structured JSON logs to their normal container streams.
+See [health and observability](docs/operations.md#health-and-observability) for
+probe status codes and how to interpret the metrics.
+
 ## Quality commands
 
 Run from the repository root:
@@ -210,7 +216,7 @@ npm run build
 
 To include worker restart, failure diagnostics, and scheduled payment reconciliation in E2E, build the API with `npm run build --prefix apps/api` and set `CINEX_EXPIRY_TEST_REDIS_URL` to a disposable loopback Redis instance in addition to the selected PostgreSQL test target.
 
-Set `CINEX_RATE_LIMIT_TEST_REDIS_URL` to a disposable loopback Redis to exercise shared quota, cooldown and trusted-proxy behavior. With the isolated PostgreSQL target also set, the suite covers throttled payment and webhook retries. Run `npm run test:e2e -- rate-limit` to select the rate-limit HTTP suite alone. The reservation contention suite isolates PostgreSQL behavior from HTTP quotas.
+Set `CINEX_RATE_LIMIT_TEST_REDIS_URL` to a disposable loopback Redis to exercise shared quota, cooldown, trusted-proxy behavior and Redis readiness. With the isolated PostgreSQL target also set, the suite covers throttled payment and webhook retries. Run `npm run test:e2e -- rate-limit` to select the rate-limit and readiness HTTP tests. The reservation contention suite isolates PostgreSQL behavior from HTTP quotas.
 
 To run only the 1,000-request single-seat contention test against the selected PostgreSQL test database, run:
 

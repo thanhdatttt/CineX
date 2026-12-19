@@ -1,16 +1,21 @@
 import { Logger } from '@nestjs/common';
 import { Queue, Worker } from 'bullmq';
+import { countSignal } from '../common/operational-metrics';
 import { PrismaService } from '../database/prisma.service';
 import { reconcilePaymentBatch } from '../payments/payment-reconciliation';
 import { expireDueBatch } from '../reservations/reservation-expiry';
 import { scanFailureCode } from './scan-failure-code';
+import { observeQueue } from './queue-metrics';
 
 export async function startExpiryWorker(db: PrismaService, redisUrl: string) {
   const logger = new Logger('ReservationExpiry');
   const connection = { url: redisUrl };
   const queueName = 'cinex-reservation-expiry';
   const queue = new Queue(queueName, { connection });
-  queue.on('error', () => logger.error('Expiry scheduler connection failed.'));
+  queue.on('error', () => {
+    countSignal('redis.expiry.error');
+    logger.error('Expiry scheduler connection failed.');
+  });
   try {
     await queue.upsertJobScheduler(
       'scan-due',
@@ -28,6 +33,7 @@ export async function startExpiryWorker(db: PrismaService, redisUrl: string) {
     const worker = new Worker(
       queueName,
       async (job) => {
+        if (job.attemptsMade > 0) countSignal('queue.expiry.retry');
         try {
           await expireDueBatch(db);
         } catch (cause) {
@@ -51,8 +57,13 @@ export async function startExpiryWorker(db: PrismaService, redisUrl: string) {
         connection,
       },
     );
-    worker.on('error', () => logger.error('Expiry worker connection failed.'));
+    worker.on('error', () => {
+      countSignal('redis.expiry.error');
+      logger.error('Expiry worker connection failed.');
+    });
+    const stopMetrics = observeQueue('expiry', queue, worker);
     return async () => {
+      stopMetrics();
       try {
         await worker.close();
       } finally {

@@ -1,6 +1,7 @@
-import { Module } from '@nestjs/common';
+import { Module, OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ApiExceptionFilter } from './common/api-exception.filter';
+import { startOperationalMetrics } from './common/operational-metrics';
 import {
   RequestInputInterceptor,
   RequestValidationPipe,
@@ -22,6 +23,7 @@ import { WebhooksModule } from './webhooks/webhooks.module';
 import { TicketsModule } from './tickets/tickets.module';
 import { RateLimitInterceptor } from './rate-limit/rate-limit.interceptor';
 import { RateLimitService } from './rate-limit/rate-limit.service';
+import { ReadinessService } from './health/readiness.service';
 
 @Module({
   imports: [
@@ -42,6 +44,7 @@ import { RateLimitService } from './rate-limit/rate-limit.service';
   controllers: [AppController],
   providers: [
     AppService,
+    ReadinessService,
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: RequestInputInterceptor },
     RateLimitService,
@@ -49,4 +52,14 @@ import { RateLimitService } from './rate-limit/rate-limit.service';
     { provide: APP_PIPE, useClass: RequestValidationPipe },
   ],
 })
-export class AppModule {}
+export class AppModule implements OnModuleInit, OnApplicationShutdown {
+  private stopMetrics?: () => void;
+
+  onModuleInit() {
+    this.stopMetrics = startOperationalMetrics('api');
+  }
+
+  onApplicationShutdown() {
+    this.stopMetrics?.();
+  }
+}

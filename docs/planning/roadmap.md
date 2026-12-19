@@ -25,6 +25,11 @@ The project owner also approved [M5-T02](tasks/M5-T02-shared-rate-limits.md) on
 `Retry-After` when a quota is reached. During a Redis outage, scoped sensitive
 routes return `503` and public catalogue reads continue under [ADR-006](../architecture/decisions/ADR-006-redis-rate-limit-outage-policy.md).
 
+On 2026-12-19, the project owner approved [M5-T03](tasks/M5-T03-observability-and-health.md).
+The API provides liveness and dependency readiness probes. API and worker logs
+report request and operational metrics, including PostgreSQL outbox snapshots
+during Redis outages. See the [health and observability guide](../operations.md#health-and-observability).
+
 ### Foundation baseline (2026-11-11)
 
 M0 established the runnable React/TypeScript/Tailwind/Vite client and NestJS

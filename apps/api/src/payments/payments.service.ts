@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { ApiError } from '../common/api-error';
 import { runIdempotently } from '../common/idempotency';
+import { countSignal } from '../common/operational-metrics';
 import {
   loadMockPaymentConfig,
   paymentReconciliationTimeoutMinutes,
@@ -61,6 +62,7 @@ export class PaymentsService {
       where: { id: paymentId },
     });
     const status = payment.startStatus ?? (await this.dispatch(payment));
+    countSignal(`payment.start.${status}`);
     return {
       data: {
         id: payment.id,

@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIP } from 'node:net';
 import { parse } from 'node:querystring';
+import { requestLog } from './request-log';
 
 const nonemptyJsonRequests = new WeakSet<IncomingMessage>();
 
@@ -10,8 +11,12 @@ export function hasJsonBody(request: IncomingMessage): boolean {
   return nonemptyJsonRequests.has(request);
 }
 
-export function configureHttp(app: NestExpressApplication) {
-  app.set('trust proxy', trustedProxies(process.env.TRUSTED_PROXY_CIDRS));
+export function configureHttp(
+  app: NestExpressApplication,
+  proxies = loadTrustedProxies(process.env.TRUSTED_PROXY_CIDRS),
+) {
+  app.use(requestLog);
+  app.set('trust proxy', proxies);
   app.set('query parser', (query: string) => {
     try {
       decodeURIComponent(query);
@@ -44,7 +49,9 @@ export function configureHttp(app: NestExpressApplication) {
   });
 }
 
-function trustedProxies(value: string | undefined): string[] | false {
+export function loadTrustedProxies(
+  value: string | undefined,
+): string[] | false {
   if (!value?.trim()) return false;
   const proxies = value.split(',').map((entry) => entry.trim());
   for (const proxy of proxies) {

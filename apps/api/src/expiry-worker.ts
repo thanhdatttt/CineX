@@ -1,7 +1,11 @@
 import 'dotenv/config';
+import { ConsoleLogger, Logger } from '@nestjs/common';
+import { startOperationalMetrics } from './common/operational-metrics';
 import { PrismaService } from './database/prisma.service';
 import { startExpiryWorker } from './jobs/reservation-expiry.worker';
 import { startOutboxWorker } from './jobs/outbox.worker';
+
+Logger.overrideLogger(new ConsoleLogger('Worker', { json: true }));
 
 async function main() {
   const redisUrl = process.env.REDIS_URL;
@@ -18,6 +22,7 @@ async function main() {
         throw cause;
       },
     );
+    const stopMetrics = startOperationalMetrics('worker');
     let stopping = false;
     const shutdown = () => {
       if (stopping) return;
@@ -27,7 +32,10 @@ async function main() {
           if (results.some((result) => result.status === 'rejected'))
             process.exitCode = 1;
         })
-        .finally(() => db.$disconnect())
+        .finally(() => {
+          stopMetrics();
+          return db.$disconnect();
+        })
         .catch(() => {
           process.exitCode = 1;
         });
@@ -41,7 +49,7 @@ async function main() {
 }
 
 void main().catch(() => {
-  console.error(
+  new Logger('Worker').error(
     'Worker startup failed. Check DATABASE_URL, REDIS_URL and service availability.',
   );
   process.exitCode = 1;

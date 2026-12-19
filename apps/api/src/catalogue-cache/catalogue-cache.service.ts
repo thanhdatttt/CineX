@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type Redis from 'ioredis';
 import { openRedis } from '../common/redis';
+import { countSignal } from '../common/operational-metrics';
 
 const prefix = 'cinex:catalogue:v1';
 const generationKey = `${prefix}:generation`;
@@ -88,6 +89,7 @@ export class CatalogueCache implements OnModuleDestroy {
   }
 
   private warn() {
+    countSignal('redis.catalogue.error');
     const now = Date.now();
     if (now < this.nextWarningAt) return;
     this.nextWarningAt = now + ttlMs;

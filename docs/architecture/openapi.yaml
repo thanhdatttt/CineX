@@ -12,6 +12,7 @@ info:
     100 KiB. Operations without a request body accept no fields in the body.
     Reservation creation, booking creation, and payment initiation each
     require Idempotency-Key.
+    The API generates a UUID for each request and returns it in X-Request-Id.
 paths:
   /:
     get:
@@ -23,7 +24,38 @@ paths:
     get:
       summary: Check API liveness
       responses:
-        '200': { description: API is running }
+        '200':
+          description: API is running
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [ok] }
+        '400': *badRequest
+  /ready:
+    get:
+      summary: Check PostgreSQL and Redis readiness
+      responses:
+        '200':
+          description: PostgreSQL is available. A configured Redis outage is reported as degraded.
+          content: &readinessContent
+            application/json:
+              schema:
+                type: object
+                required: [status, dependencies]
+                properties:
+                  status: { type: string, enum: [ok, degraded, unavailable] }
+                  dependencies:
+                    type: object
+                    required: [postgres, redis]
+                    properties:
+                      postgres: { type: string, enum: [ok, unavailable] }
+                      redis: { type: string, enum: [ok, disabled, unavailable] }
+        '503':
+          description: PostgreSQL is unavailable or did not respond within the probe deadline.
+          content: *readinessContent
         '400': *badRequest
   /auth/register:
     post:
