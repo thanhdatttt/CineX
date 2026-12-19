@@ -15,7 +15,7 @@ Use versioned REST conventions if the existing app has none, DTO validation at e
 | Tickets | `GET /tickets/:id` | Customer, scoped to booking owner |
 | Cinema staff | `GET /admin/cinemas/:id/staff`, `PUT` and `DELETE /admin/cinemas/:id/staff/:staffId` | Admin |
 | Admission | `POST /tickets/validate` | Staff scoped to cinema |
-| Admin | CRUD/publish/archive movies; manage cinemas, rooms/layouts, showtimes/pricing, vouchers | Admin-only |
+| Admin | List and read movies and cinemas across lifecycle states; create and edit catalogue records, rooms/layouts, showtimes/pricing and vouchers | Admin-only |
 | Optional TMDB support | `GET /admin/tmdb/movies?query=...`, `GET /admin/tmdb/movies/:tmdbId`, `POST /admin/movies/import-tmdb` | Admin-only; backend calls TMDB; import persists a CineX-owned movie |
 | Payment webhook | `POST /webhooks/mock-payment` | Mock provider signature, 100 KiB body limit and shared quota per source IP. |
 
@@ -40,11 +40,12 @@ Admin/staff operational reads and writes must also enforce scope on the server. 
 
 Keep TMDB credentials and outbound calls in the backend integration adapter. Search/detail results are candidate data only: importing requires an explicit admin action and creates/updates a persisted CineX movie record. Public `GET /movies` and `GET /movies/:id` read CineX persistence only and must not proxy to TMDB. If TMDB is absent or down, manual admin catalogue operations and public CineX reads remain available.
 
-### Admin catalogue reads (planned, M5-T06)
+### Admin catalogue reads (M5-T06)
 
 - `GET /admin/movies` and `GET /admin/cinemas` require `ADMIN`. Both accept `page`, `limit`, and an optional `status`. Movie statuses are `DRAFT`, `PUBLISHED`, and `ARCHIVED`. Cinema statuses are `ACTIVE`, `INACTIVE`, and `ARCHIVED`. Without a status filter, the list includes all statuses.
 - Lists use the existing `{ data, meta }` pagination envelope and order by movie title or cinema name, then ID. `GET /admin/movies/:id` and `GET /admin/cinemas/:id` return `{ data }` with persisted editable fields and lifecycle state, including for records hidden from public reads.
 - Validate query values and UUIDs with the existing error conventions. Return `404` for a missing record, `401` for an unauthenticated caller, and `403` for an authenticated caller without the admin role.
+- Admin reads query PostgreSQL and return `Cache-Control: no-store`. Each list uses one database snapshot for its records and total count. The endpoints work with TMDB disabled. Public movie and cinema reads still apply the published and active visibility rules.
 
 ### Implemented room and seat operations (M1-T04)
 

@@ -258,6 +258,32 @@ paths:
         '404': *notFound
         '429': { $ref: '#/components/responses/RateLimited' }
   /admin/movies:
+    get:
+      summary: List stored movies across lifecycle states (admin)
+      security: *bearer
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: status
+          in: query
+          description: Omit to include all movie statuses.
+          schema: &moviePublicationStatus { type: string, enum: [DRAFT, PUBLISHED, ARCHIVED] }
+      responses:
+        '200':
+          description: Stored movies ordered by title and ID
+          headers: &privateCatalogueHeaders
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Movie' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
     post:
       summary: Create a draft movie (admin)
       security: *bearer
@@ -280,6 +306,24 @@ paths:
         '415': *unsupported
   /admin/movies/{id}:
     parameters: *idParameters
+    get:
+      summary: Read a stored movie in any lifecycle state (admin)
+      security: *bearer
+      responses:
+        '200':
+          description: Persisted movie and its publication state
+          headers: *privateCatalogueHeaders
+          content: &movieResultContent
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Movie' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
     patch:
       summary: Update movie metadata (admin)
       security: *bearer
@@ -320,6 +364,31 @@ paths:
       security: *bearer
       responses: *movieStatusResponses
   /admin/cinemas:
+    get:
+      summary: List stored cinemas across lifecycle states (admin)
+      security: *bearer
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: status
+          in: query
+          description: Omit to include all cinema statuses.
+          schema: *recordStatus
+      responses:
+        '200':
+          description: Stored cinemas ordered by name and ID
+          headers: *privateCatalogueHeaders
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Cinema' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
     post:
       summary: Create a cinema (admin)
       security: *bearer
@@ -342,6 +411,24 @@ paths:
         '415': *unsupported
   /admin/cinemas/{id}:
     parameters: *idParameters
+    get:
+      summary: Read a stored cinema in any lifecycle state (admin)
+      security: *bearer
+      responses:
+        '200':
+          description: Persisted cinema and its lifecycle state
+          headers: *privateCatalogueHeaders
+          content: &cinemaResultContent
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Cinema' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
     patch:
       summary: Update a cinema (admin)
       security: *bearer
@@ -1798,7 +1885,7 @@ components:
         backdropUrl: *movieMediaUrl
         trailerUrl: *movieMediaUrl
         releaseDate: { type: string, format: date-time, nullable: true, description: Release date serialized at midnight UTC. }
-        status: { type: string, enum: [DRAFT, PUBLISHED, ARCHIVED] }
+        status: *moviePublicationStatus
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     ImportedMovie:
@@ -1875,22 +1962,10 @@ components:
               data: { $ref: '#/components/schemas/Seat' }
     MovieResult:
       description: Persisted movie
-      content:
-        application/json:
-          schema:
-            type: object
-            required: [data]
-            properties:
-              data: { $ref: '#/components/schemas/Movie' }
+      content: *movieResultContent
     CinemaResult:
       description: Persisted cinema
-      content:
-        application/json:
-          schema:
-            type: object
-            required: [data]
-            properties:
-              data: { $ref: '#/components/schemas/Cinema' }
+      content: *cinemaResultContent
     VoucherResult:
       description: Voucher definition
       content:

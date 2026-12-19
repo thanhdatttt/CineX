@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Param,
   Patch,
   Post,
@@ -21,6 +22,7 @@ import {
 } from '../integrations/tmdb/tmdb.dto';
 import {
   CreateMovieDto,
+  ListAdminMoviesQueryDto,
   ListMoviesQueryDto,
   UpdateMovieDto,
 } from './movie.dto';
@@ -48,6 +50,23 @@ export class MoviesController {
   @RateLimit('CATALOGUE')
   get(@Param() { id }: IdParamsDto) {
     return this.cache.read(['movie', id], () => this.movies.getPublic(id));
+  }
+
+  @Get('admin/movies')
+  @AcceptRequestInput('query')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @Header('Cache-Control', 'no-store')
+  listAdmin(@Query() query: ListAdminMoviesQueryDto) {
+    return this.movies.listAdmin(query);
+  }
+
+  @Get('admin/movies/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @Header('Cache-Control', 'no-store')
+  getAdmin(@Param() { id }: IdParamsDto) {
+    return this.movies.getAdmin(id);
   }
 
   @Get('admin/tmdb/movies')

@@ -169,6 +169,221 @@ suite('Room layouts against isolated PostgreSQL', () => {
     expect(response.body).toMatchObject({ dependencies: { postgres: 'ok' } });
   });
 
+  describe.each([
+    {
+      resource: 'movies',
+      titleField: 'title',
+      editable: {
+        durationMins: 125,
+        synopsis: 'Persisted synopsis',
+        genres: ['Drama'],
+      },
+      hiddenAction: 'unpublish',
+      hiddenStatus: 'DRAFT',
+      visibleAction: 'publish',
+      visibleStatus: 'PUBLISHED',
+      invalidStatus: 'ACTIVE',
+    },
+    {
+      resource: 'cinemas',
+      titleField: 'name',
+      editable: { address: 'Catalogue street', timezone: 'Asia/Ho_Chi_Minh' },
+      hiddenAction: 'deactivate',
+      hiddenStatus: 'INACTIVE',
+      visibleAction: 'activate',
+      visibleStatus: 'ACTIVE',
+      invalidStatus: 'PUBLISHED',
+    },
+  ] as const)('admin $resource catalogue reads', (catalogue) => {
+    const collection = `/admin/${catalogue.resource}`;
+
+    it('checks roles, rejects invalid input, and returns a safe not-found error', async () => {
+      const server = request(app.getHttpServer());
+      const missing = `${collection}/${randomUUID()}`;
+      for (const path of [collection, missing]) {
+        await server
+          .get(path)
+          .expect(401)
+          .expect(({ body }) => {
+            expect(body).toMatchObject({ error: { code: 'UNAUTHENTICATED' } });
+          });
+        for (const token of [customerToken, staffToken]) {
+          await server
+            .get(path)
+            .set('Authorization', token)
+            .expect(403)
+            .expect(({ body }) => {
+              expect(body).toMatchObject({ error: { code: 'FORBIDDEN' } });
+            });
+        }
+      }
+      const adminRead = (path: string) =>
+        server.get(path).set('Authorization', adminToken);
+      for (const path of [
+        `${collection}?status=${catalogue.invalidStatus}`,
+        `${collection}?status=ARCHIVED&status=${catalogue.hiddenStatus}`,
+        `${collection}?page=0`,
+        `${collection}?limit=101`,
+        `${collection}?unknown=1`,
+        `${collection}/invalid-uuid`,
+        `${missing}?status=ARCHIVED`,
+      ]) {
+        await adminRead(path)
+          .expect(400)
+          .expect(({ body }) => {
+            expect(body).toMatchObject({ error: { code: 'VALIDATION_ERROR' } });
+          });
+      }
+      await adminRead(missing)
+        .expect(404)
+        .expect(({ body }) => {
+          expect(body).toMatchObject({ error: { code: 'RESOURCE_NOT_FOUND' } });
+        });
+    });
+
+    it('reopens every lifecycle state and pages by title or name and ID with TMDB disabled', async () => {
+      const server = request(app.getHttpServer());
+      const env = jest.replaceProperty(process, 'env', {
+        ...process.env,
+        TMDB_API_READ_ACCESS_TOKEN: '',
+      });
+      const ids: string[] = [];
+      const title = `Admin read ${randomUUID()}`;
+      const create = async (label: string, action: string) => {
+        const created = await server
+          .post(collection)
+          .set('Authorization', adminToken)
+          .send({ ...catalogue.editable, [catalogue.titleField]: label })
+          .expect(201);
+        const { id } = (created.body as { data: { id: string } }).data;
+        ids.push(id);
+        await server
+          .post(`${collection}/${id}/${action}`)
+          .set('Authorization', adminToken)
+          .expect(201);
+        return id;
+      };
+      const adminRead = (path: string) =>
+        server
+          .get(path)
+          .set('Authorization', adminToken)
+          .expect('Cache-Control', 'no-store');
+      try {
+        const later = await create(`${title} Z`, catalogue.hiddenAction);
+        const first = await create(`${title} A`, catalogue.hiddenAction);
+        const second = await create(`${title} A`, catalogue.hiddenAction);
+        const archived = await create(title, 'archive');
+        const visible = await create(title, catalogue.visibleAction);
+        const expectedIds = [...[first, second].sort(), later];
+        const filteredPath = `${collection}?status=${catalogue.hiddenStatus}`;
+        const filtered = (
+          await adminRead(`${filteredPath}&limit=100`).expect(200)
+        ).body as {
+          data: Array<{ id: string; status: string }>;
+          meta: { total: number };
+        };
+        expect(
+          filtered.data.every(
+            ({ status }) => status === catalogue.hiddenStatus,
+          ),
+        ).toBe(true);
+        const firstIndex = filtered.data.findIndex(
+          ({ id }) => id === expectedIds[0],
+        );
+        expect(firstIndex).toBeGreaterThanOrEqual(0);
+        const { total } = filtered.meta;
+        for (const [offset, id] of expectedIds.entries()) {
+          const page = firstIndex + offset + 1;
+          await adminRead(`${filteredPath}&page=${page}&limit=1`)
+            .expect(200)
+            .expect(({ body }) => {
+              expect(body).toMatchObject({
+                data: [{ id }],
+                meta: { page, limit: 1, total, totalPages: total },
+              });
+            });
+        }
+        await adminRead(`${filteredPath}&page=${total + 1}&limit=1`).expect(
+          200,
+          {
+            data: [],
+            meta: { page: total + 1, limit: 1, total, totalPages: total },
+          },
+        );
+        await adminRead(collection)
+          .expect(200)
+          .expect(({ body }) => {
+            expect(body).toMatchObject({ meta: { page: 1, limit: 20 } });
+          });
+        await adminRead(`${collection}?limit=100`)
+          .expect(200)
+          .expect(({ body }) => {
+            const { data } = body as {
+              data: Array<{ id: string; status: string }>;
+            };
+            expect(data.find(({ id }) => id === first)?.status).toBe(
+              catalogue.hiddenStatus,
+            );
+            expect(data.find(({ id }) => id === archived)?.status).toBe(
+              'ARCHIVED',
+            );
+            expect(data.find(({ id }) => id === visible)?.status).toBe(
+              catalogue.visibleStatus,
+            );
+          });
+        await adminRead(`${collection}?status=ARCHIVED&limit=100`)
+          .expect(200)
+          .expect(({ body }) => {
+            const { data } = body as {
+              data: Array<{ id: string; status: string }>;
+            };
+            expect(data.map(({ id }) => id)).toContain(archived);
+            expect(data.every(({ status }) => status === 'ARCHIVED')).toBe(
+              true,
+            );
+          });
+        for (const [id, status, label] of [
+          [first, catalogue.hiddenStatus, `${title} A`],
+          [archived, 'ARCHIVED', title],
+          [visible, catalogue.visibleStatus, title],
+        ]) {
+          await adminRead(`${collection}/${id.toUpperCase()}`)
+            .expect(200)
+            .expect(({ body }) => {
+              expect(body).toMatchObject({
+                data: {
+                  id,
+                  status,
+                  [catalogue.titleField]: label,
+                  ...catalogue.editable,
+                },
+              });
+            });
+        }
+        for (const id of [first, archived])
+          await server.get(`/${catalogue.resource}/${id}`).expect(404);
+        await server.get(`/${catalogue.resource}/${visible}`).expect(200);
+        await server
+          .get(`/${catalogue.resource}?limit=100`)
+          .expect(200)
+          .expect(({ body }) => {
+            const publicIds = (
+              body as { data: Array<{ id: string }> }
+            ).data.map(({ id }) => id);
+            expect(publicIds).toContain(visible);
+            expect(publicIds).not.toContain(archived);
+            expect(publicIds).not.toContain(first);
+          });
+      } finally {
+        env.restore();
+        const where = { id: { in: ids } };
+        if (catalogue.resource === 'movies')
+          await db.movie.deleteMany({ where });
+        else await db.cinema.deleteMany({ where });
+      }
+    });
+  });
+
   it('requires admin for all management endpoints', async () => {
     const server = request(app.getHttpServer());
     const cinemaRooms = `/admin/cinemas/${cinemaId}/rooms`;

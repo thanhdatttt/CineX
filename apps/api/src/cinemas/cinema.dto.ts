@@ -1,5 +1,11 @@
-import { IsTimeZone, MaxLength, MinLength } from 'class-validator';
-import { IsText, OptionalField, Trim } from '../common/request-validation';
+import { IsEnum, IsTimeZone, MaxLength, MinLength } from 'class-validator';
+import {
+  IsText,
+  OptionalField,
+  PaginationQueryDto,
+  Trim,
+} from '../common/request-validation';
+import { RecordStatus } from '../generated/prisma/enums';
 
 export class CreateCinemaDto {
   @Trim()
@@ -44,4 +50,10 @@ export class UpdateCinemaDto {
   @MaxLength(100)
   @IsTimeZone()
   timezone?: string;
+}
+
+export class ListAdminCinemasQueryDto extends PaginationQueryDto {
+  @OptionalField()
+  @IsEnum(RecordStatus)
+  status?: RecordStatus;
 }

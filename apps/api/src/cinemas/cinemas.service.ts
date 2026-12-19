@@ -2,7 +2,11 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PaginationQueryDto } from '../common/request-validation';
 import { RecordStatus } from '../generated/prisma/enums';
 import { PrismaService } from '../database/prisma.service';
-import { CreateCinemaDto, UpdateCinemaDto } from './cinema.dto';
+import {
+  CreateCinemaDto,
+  ListAdminCinemasQueryDto,
+  UpdateCinemaDto,
+} from './cinema.dto';
 
 const cinemaFields = {
   id: true,
@@ -41,6 +45,36 @@ export class CinemasService {
   async getPublic(id: string) {
     const cinema = await this.prisma.cinema.findFirst({
       where: { id, status: RecordStatus.ACTIVE },
+      select: cinemaFields,
+    });
+    if (!cinema) throw new NotFoundException('Cinema not found.');
+    return { data: cinema };
+  }
+
+  async listAdmin({ page, limit, status }: ListAdminCinemasQueryDto) {
+    const where = status === undefined ? {} : { status };
+    const [data, total] = await this.prisma.$transaction(
+      [
+        this.prisma.cinema.findMany({
+          where,
+          select: cinemaFields,
+          orderBy: [{ name: 'asc' }, { id: 'asc' }],
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+        this.prisma.cinema.count({ where }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
+    return {
+      data,
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async getAdmin(id: string) {
+    const cinema = await this.prisma.cinema.findUnique({
+      where: { id },
       select: cinemaFields,
     });
     if (!cinema) throw new NotFoundException('Cinema not found.');

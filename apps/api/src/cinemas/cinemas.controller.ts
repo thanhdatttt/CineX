@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Param,
   Patch,
   Post,
@@ -19,7 +20,11 @@ import { RolesGuard } from '../auth/roles.guard';
 import { CatalogueCache } from '../catalogue-cache/catalogue-cache.service';
 import { RecordStatus, UserRole } from '../generated/prisma/enums';
 import { CinemasService } from './cinemas.service';
-import { CreateCinemaDto, UpdateCinemaDto } from './cinema.dto';
+import {
+  CreateCinemaDto,
+  ListAdminCinemasQueryDto,
+  UpdateCinemaDto,
+} from './cinema.dto';
 import { RateLimit } from '../rate-limit/rate-limit.interceptor';
 
 @Controller()
@@ -43,6 +48,23 @@ export class CinemasController {
   @RateLimit('CATALOGUE')
   get(@Param() { id }: IdParamsDto) {
     return this.cache.read(['cinema', id], () => this.cinemas.getPublic(id));
+  }
+
+  @Get('admin/cinemas')
+  @AcceptRequestInput('query')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @Header('Cache-Control', 'no-store')
+  listAdmin(@Query() query: ListAdminCinemasQueryDto) {
+    return this.cinemas.listAdmin(query);
+  }
+
+  @Get('admin/cinemas/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @Header('Cache-Control', 'no-store')
+  getAdmin(@Param() { id }: IdParamsDto) {
+    return this.cinemas.getAdmin(id);
   }
 
   @Post('admin/cinemas')

@@ -43,6 +43,12 @@ setup on an isolated development database. The [reservation guide](../reservatio
 records the observed PostgreSQL contention outcomes. The k6 report remains
 under [M7-T02](tasks/M7-T02-k6-contention-and-load.md).
 
+On 2026-12-19, the project owner approved [M5-T06](tasks/M5-T06-admin-catalogue-reads.md),
+completing approval of all [M5 tasks](milestones.md#m5--system-hardening). The
+admin UI can use the [catalogue read contract](../architecture/api-design.md#admin-catalogue-reads-m5-t06)
+to list and reopen movies and cinemas across lifecycle states. These reads use
+PostgreSQL directly and work with TMDB disabled.
+
 ### Foundation baseline (2026-11-11)
 
 M0 established the runnable React/TypeScript/Tailwind/Vite client and NestJS

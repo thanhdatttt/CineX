@@ -118,6 +118,14 @@ Redis profile. The [reservation guide](../reservation-and-concurrency.md)
 records observed contention results. k6 scripts and performance measurements
 remain under [M7-T02](tasks/M7-T02-k6-contention-and-load.md).
 
+**Acceptance (2026-12-19).** The project owner approved [M5-T06](tasks/M5-T06-admin-catalogue-reads.md),
+completing approval of all six M5 tasks. The final verification passed 84 unit
+and 178 E2E tests on disposable PostgreSQL 18.7 and Redis 7.4.12 with no skips.
+It confirmed admin access to stored records in all lifecycle states with TMDB
+disabled, stable pagination and public visibility through Redis cache
+invalidation. The [admin catalogue contract](../architecture/api-design.md#admin-catalogue-reads-m5-t06)
+supplies the read endpoints required by M6-T06.
+
 ## M6 — CineX web UI
 
 M6 covers the frontend work originally planned under M5. Start each slice as its API dependencies become available. Read [DESIGN.md](../UI_reference/cinematic_prestige/DESIGN.md) and use the relevant [screenshots and HTML samples](../UI_reference/) for visual guidance. Use [the product requirements](../requirements.md#13-frontend-requirements) and the [API contract](../architecture/api-design.md) for application behavior.

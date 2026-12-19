@@ -4,6 +4,10 @@ CineX is a movie ticket booking system designed to demonstrate transactional sea
 
 The [OpenAPI contract](docs/architecture/openapi.yaml) lists the implemented endpoints, request constraints, authentication, idempotency and response schemas. See the [API design](docs/architecture/api-design.md#request-and-response-rules) and [security design](docs/architecture/security-design.md) for the corresponding behavior and safeguards.
 
+Admins can list and reopen movies and cinemas across their lifecycle states,
+including archived records, through the [admin catalogue read API](docs/architecture/api-design.md#admin-catalogue-reads-m5-t06).
+These endpoints read CineX data and work with TMDB disabled.
+
 ## Project layout
 
 - `apps/web/` — React, TypeScript, Tailwind CSS, and Vite client.
