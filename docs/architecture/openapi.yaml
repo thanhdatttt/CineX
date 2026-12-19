@@ -4,26 +4,69 @@ info:
   version: 0.1.0
   description: |
     Contract for the routes currently implemented. Query parameters are single
-    values. Unknown fields and unexpected query parameters return 400.
+    values. Unknown fields (including nested fields) and unexpected query
+    parameters return 400 VALIDATION_ERROR.
     Numeric path and query parameters use decimal digits only. JSON body
     integers use numbers except where a field is explicitly defined as a string.
     Movie and cinema text fields reject NUL characters.
     Bodies use application/json and are limited to
     100 KiB. Operations without a request body accept no fields in the body.
-    Reservation creation, booking creation, and payment initiation each
-    require Idempotency-Key.
+    Reservation creation, booking creation, booking cancellation, and payment
+    initiation each require Idempotency-Key. The key is scoped to the caller
+    and operation and retained for seven days. A different request with the
+    same key returns 409 IDEMPOTENCY_KEY_REUSED.
+    The API generates a UUID for each request and returns it in X-Request-Id.
+    API errors use the Error schema. The dependency status response from /ready
+    uses its own schema regardless of status code.
 paths:
   /:
     get:
       summary: API greeting
       responses:
-        '200': { description: Plain text API greeting }
+        '200':
+          description: Plain text API greeting
+          headers: &requestIdHeader
+            X-Request-Id: &requestId { $ref: '#/components/headers/RequestId' }
+          content:
+            text/plain:
+              schema: { type: string }
         '400': &badRequest { $ref: '#/components/responses/Validation' }
   /health:
     get:
       summary: Check API liveness
       responses:
-        '200': { description: API is running }
+        '200':
+          description: API is running
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [ok] }
+        '400': *badRequest
+  /ready:
+    get:
+      summary: Check PostgreSQL and Redis readiness
+      responses:
+        '200':
+          description: PostgreSQL is available. A configured Redis outage is reported as degraded.
+          content: &readinessContent
+            application/json:
+              schema:
+                type: object
+                required: [status, dependencies]
+                properties:
+                  status: { type: string, enum: [ok, degraded, unavailable] }
+                  dependencies:
+                    type: object
+                    required: [postgres, redis]
+                    properties:
+                      postgres: { type: string, enum: [ok, unavailable] }
+                      redis: { type: string, enum: [ok, disabled, unavailable] }
+        '503':
+          description: PostgreSQL is unavailable or did not respond within the probe deadline.
+          content: *readinessContent
         '400': *badRequest
   /auth/register:
     post:
@@ -47,6 +90,8 @@ paths:
         '400': *badRequest
         '413': &tooLarge { $ref: '#/components/responses/PayloadTooLarge' }
         '415': &unsupported { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/RateLimitUnavailable' }
   /auth/login:
     post:
       summary: Authenticate a user
@@ -56,11 +101,17 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/Login' }
       responses:
-        '200': { description: User and issued tokens }
+        '200': &tokenResult
+          description: User and issued tokens
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenPair' }
         '400': *badRequest
         '401': &unauthenticated { $ref: '#/components/responses/Unauthenticated' }
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/RateLimitUnavailable' }
   /auth/refresh:
     post:
       summary: Rotate a refresh token
@@ -70,26 +121,42 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/RefreshToken' }
       responses:
-        '200': { description: Rotated tokens }
+        '200': *tokenResult
         '400': *badRequest
         '401': *unauthenticated
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/RateLimitUnavailable' }
   /auth/logout:
     post:
       summary: Revoke the refresh token family
       requestBody: *refreshBody
       responses:
-        '200': { description: Logout acknowledged }
+        '200':
+          description: Logout acknowledged
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success]
+                properties:
+                  success: { type: boolean, enum: [true] }
         '400': *badRequest
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/RateLimitUnavailable' }
   /auth/me:
     get:
       summary: Read the authenticated identity
       security: &bearer [{ bearerAuth: [] }]
       responses:
-        '200': { description: Current user identity }
+        '200':
+          description: Current user identity
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthenticatedUser' }
         '400': *badRequest
         '401': *unauthenticated
   /users/{id}:
@@ -98,7 +165,18 @@ paths:
       summary: Read a user profile as the owner or an admin
       security: *bearer
       responses:
-        '200': { description: User profile }
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/AuthenticatedUser'
+                  - type: object
+                    required: [status, createdAt]
+                    properties:
+                      status: &recordStatus { type: string, enum: [ACTIVE, INACTIVE, ARCHIVED] }
+                      createdAt: { type: string, format: date-time }
         '400': *badRequest
         '401': *unauthenticated
         '403': &forbidden { $ref: '#/components/responses/Forbidden' }
@@ -108,7 +186,15 @@ paths:
       summary: Verify admin access
       security: *bearer
       responses:
-        '200': { description: Admin access confirmed }
+        '200':
+          description: Admin access confirmed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [authorized] }
         '400': *badRequest
         '401': *unauthenticated
         '403': *forbidden
@@ -122,16 +208,27 @@ paths:
           in: query
           schema: { type: string, enum: [nowShowing, comingSoon] }
       responses:
-        '200': { description: Movie list with page metadata }
+        '200':
+          description: Published movies ordered by release date, title and ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Movie' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
         '400': *badRequest
+        '429': { $ref: '#/components/responses/RateLimited' }
   /movies/{id}:
     parameters: *idParameters
     get:
       summary: Read a published CineX movie
       responses:
-        '200': { description: Movie details }
+        '200': &movieResult { $ref: '#/components/responses/MovieResult' }
         '400': *badRequest
         '404': *notFound
+        '429': { $ref: '#/components/responses/RateLimited' }
   /cinemas:
     get:
       summary: List active cinemas
@@ -139,17 +236,54 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
       responses:
-        '200': { description: Cinema list with page metadata }
+        '200':
+          description: Active cinemas ordered by name and ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Cinema' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
         '400': *badRequest
+        '429': { $ref: '#/components/responses/RateLimited' }
   /cinemas/{id}:
     parameters: *idParameters
     get:
       summary: Read an active cinema
       responses:
-        '200': { description: Cinema details }
+        '200': &cinemaResult { $ref: '#/components/responses/CinemaResult' }
         '400': *badRequest
         '404': *notFound
+        '429': { $ref: '#/components/responses/RateLimited' }
   /admin/movies:
+    get:
+      summary: List stored movies across lifecycle states (admin)
+      security: *bearer
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: status
+          in: query
+          description: Omit to include all movie statuses.
+          schema: &moviePublicationStatus { type: string, enum: [DRAFT, PUBLISHED, ARCHIVED] }
+      responses:
+        '200':
+          description: Stored movies ordered by title and ID
+          headers: &privateCatalogueHeaders
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Movie' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
     post:
       summary: Create a draft movie (admin)
       security: *bearer
@@ -163,8 +297,8 @@ paths:
                 - type: object
                   required: [title, durationMins]
             example: { title: CineX Movie, durationMins: 90 }
-      responses: &adminCreateResponses
-        '201': { description: Created catalogue record }
+      responses:
+        '201': *movieResult
         '400': *badRequest
         '401': *unauthenticated
         '403': *forbidden
@@ -172,6 +306,24 @@ paths:
         '415': *unsupported
   /admin/movies/{id}:
     parameters: *idParameters
+    get:
+      summary: Read a stored movie in any lifecycle state (admin)
+      security: *bearer
+      responses:
+        '200':
+          description: Persisted movie and its publication state
+          headers: *privateCatalogueHeaders
+          content: &movieResultContent
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Movie' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
     patch:
       summary: Update movie metadata (admin)
       security: *bearer
@@ -180,8 +332,8 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/MovieFields' }
-      responses: &adminUpdateResponses
-        '200': { description: Updated catalogue record }
+      responses:
+        '200': *movieResult
         '400': *badRequest
         '401': *unauthenticated
         '403': *forbidden
@@ -193,8 +345,8 @@ paths:
     post:
       summary: Publish a movie (admin)
       security: *bearer
-      responses: &adminStatusResponses
-        '201': { description: Catalogue record with its new status }
+      responses: &movieStatusResponses
+        '201': *movieResult
         '400': *badRequest
         '401': *unauthenticated
         '403': *forbidden
@@ -204,14 +356,39 @@ paths:
     post:
       summary: Return a movie to draft (admin)
       security: *bearer
-      responses: *adminStatusResponses
+      responses: *movieStatusResponses
   /admin/movies/{id}/archive:
     parameters: *idParameters
     post:
       summary: Archive a movie (admin)
       security: *bearer
-      responses: *adminStatusResponses
+      responses: *movieStatusResponses
   /admin/cinemas:
+    get:
+      summary: List stored cinemas across lifecycle states (admin)
+      security: *bearer
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: status
+          in: query
+          description: Omit to include all cinema statuses.
+          schema: *recordStatus
+      responses:
+        '200':
+          description: Stored cinemas ordered by name and ID
+          headers: *privateCatalogueHeaders
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Cinema' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
     post:
       summary: Create a cinema (admin)
       security: *bearer
@@ -225,9 +402,33 @@ paths:
                 - type: object
                   required: [name, address, timezone]
             example: { name: CineX Cinema, address: 123 Example Street, timezone: Asia/Ho_Chi_Minh }
-      responses: *adminCreateResponses
+      responses:
+        '201': *cinemaResult
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '413': *tooLarge
+        '415': *unsupported
   /admin/cinemas/{id}:
     parameters: *idParameters
+    get:
+      summary: Read a stored cinema in any lifecycle state (admin)
+      security: *bearer
+      responses:
+        '200':
+          description: Persisted cinema and its lifecycle state
+          headers: *privateCatalogueHeaders
+          content: &cinemaResultContent
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Cinema' }
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
     patch:
       summary: Update a cinema (admin)
       security: *bearer
@@ -236,25 +437,37 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/CinemaFields' }
-      responses: *adminUpdateResponses
+      responses:
+        '200': *cinemaResult
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
+        '413': *tooLarge
+        '415': *unsupported
   /admin/cinemas/{id}/activate:
     parameters: *idParameters
     post:
       summary: Activate a cinema (admin)
       security: *bearer
-      responses: *adminStatusResponses
+      responses: &cinemaStatusResponses
+        '201': *cinemaResult
+        '400': *badRequest
+        '401': *unauthenticated
+        '403': *forbidden
+        '404': *notFound
   /admin/cinemas/{id}/deactivate:
     parameters: *idParameters
     post:
       summary: Deactivate a cinema (admin)
       security: *bearer
-      responses: *adminStatusResponses
+      responses: *cinemaStatusResponses
   /admin/cinemas/{id}/archive:
     parameters: *idParameters
     post:
       summary: Archive a cinema (admin)
       security: *bearer
-      responses: *adminStatusResponses
+      responses: *cinemaStatusResponses
   /admin/tmdb/movies:
     get:
       summary: Search TMDB candidates (admin)
@@ -269,7 +482,22 @@ paths:
           in: query
           schema: { type: integer, minimum: 1, maximum: 500, default: 1 }
       responses:
-        '200': { description: TMDB candidates with page metadata }
+        '200':
+          description: TMDB candidates with upstream page metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/TmdbCandidate' } }
+                  meta:
+                    type: object
+                    required: [page, totalPages, totalResults]
+                    properties:
+                      page: { type: integer, minimum: 1 }
+                      totalPages: { type: integer, minimum: 0 }
+                      totalResults: { type: integer, minimum: 0 }
         '400': *badRequest
         '401': *unauthenticated
         '403': *forbidden
@@ -285,7 +513,11 @@ paths:
           required: true
           schema: &tmdbId { type: integer, minimum: 1, maximum: 2147483647 }
       responses:
-        '200': { description: TMDB candidate metadata }
+        '200':
+          description: TMDB candidate metadata
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TmdbMetadata' }
         '400': *badRequest
         '401': *unauthenticated
         '403': *forbidden
@@ -308,12 +540,20 @@ paths:
                 movieId: &id { type: string, format: uuid }
             example: { tmdbId: 123 }
       responses:
-        '201': { description: Imported or updated CineX movie and source reference }
+        '201':
+          description: Imported or updated CineX movie and source reference
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, sourceUrl, action]
+                properties:
+                  data: { $ref: '#/components/schemas/ImportedMovie' }
+                  sourceUrl: { type: string, format: uri }
+                  action: { type: string, enum: [updated, synced] }
         '400':
           description: Invalid input (VALIDATION_ERROR) or upstream runtime missing for a new movie (TMDB_RUNTIME_REQUIRED)
-          headers:
-            X-Request-Id:
-              schema: { type: string, format: uuid }
+          headers: *requestIdHeader
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -334,7 +574,16 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
       responses:
-        '200': { description: Paginated rooms }
+        '200':
+          description: Paginated rooms ordered by name and ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Room' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
         '400': *badRequest
         '401': *unauthenticated
         '403': *forbidden
@@ -348,7 +597,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/CreateRoom' }
       responses:
-        '201': { description: Created room }
+        '201': &roomResult { $ref: '#/components/responses/RoomResult' }
         '400': *badRequest
         '401': *unauthenticated
         '403': *forbidden
@@ -363,7 +612,7 @@ paths:
       summary: Read a room and its layout lock state (admin)
       security: *bearer
       responses:
-        '200': { description: Room details }
+        '200': *roomResult
         '400': *badRequest
         '401': *unauthenticated
         '403': *forbidden
@@ -377,7 +626,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/RoomFields' }
       responses:
-        '200': { description: Updated room }
+        '200': *roomResult
         '400': *badRequest
         '401': *unauthenticated
         '403': *forbidden
@@ -405,7 +654,16 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
       responses:
-        '200': { description: Paginated seats }
+        '200':
+          description: Paginated seats ordered by row label and seat number
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Seat' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
         '400': *badRequest
         '401': *unauthenticated
         '403': *forbidden
@@ -419,7 +677,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/CreateSeat' }
       responses:
-        '201': { description: Created seat }
+        '201': &seatResult { $ref: '#/components/responses/SeatResult' }
         '400': *badRequest
         '401': *unauthenticated
         '403': *forbidden
@@ -435,7 +693,7 @@ paths:
       summary: Read a physical seat in a room (admin)
       security: *bearer
       responses:
-        '200': { description: Seat details }
+        '200': *seatResult
         '400': *badRequest
         '401': *unauthenticated
         '403': *forbidden
@@ -449,7 +707,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/SeatFields' }
       responses:
-        '200': { description: Updated seat }
+        '200': *seatResult
         '400': *badRequest
         '401': *unauthenticated
         '403': *forbidden
@@ -501,6 +759,7 @@ paths:
                       totalPages: { type: integer, minimum: 0 }
         '400': *badRequest
         '404': *notFound
+        '429': { $ref: '#/components/responses/RateLimited' }
   /showtimes/{id}:
     parameters: *idParameters
     get:
@@ -517,6 +776,7 @@ paths:
                   data: { $ref: '#/components/schemas/PublicShowtime' }
         '400': *badRequest
         '404': *notFound
+        '429': { $ref: '#/components/responses/RateLimited' }
   /showtimes/{id}/seats:
     parameters: *idParameters
     get:
@@ -537,6 +797,7 @@ paths:
                   data: { $ref: '#/components/schemas/PublicSeatMap' }
         '400': *badRequest
         '404': *notFound
+        '429': { $ref: '#/components/responses/RateLimited' }
   /reservations:
     post:
       summary: Atomically hold seats for the authenticated customer
@@ -599,6 +860,9 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': &idempotentTransactionUnavailable
+          $ref: '#/components/responses/IdempotentTransactionUnavailable'
   /reservations/{id}:
     parameters: *idParameters
     get:
@@ -648,6 +912,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/RateLimitUnavailable' }
   /admin/showtimes:
     get:
       summary: List showtimes (admin)
@@ -766,6 +1032,7 @@ paths:
         '201': { $ref: '#/components/responses/VoucherResult' }
         '400': &voucherValidation
           description: VALIDATION_ERROR, INVALID_VOUCHER_WINDOW, or INVALID_VOUCHER_DISCOUNT
+          headers: *requestIdHeader
           content: &milestone3Error
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -773,6 +1040,7 @@ paths:
         '403': *forbidden
         '409':
           description: VOUCHER_CODE_EXISTS
+          headers: *requestIdHeader
           content: *milestone3Error
         '413': *tooLarge
         '415': *unsupported
@@ -805,6 +1073,7 @@ paths:
         '404': *notFound
         '409':
           description: VOUCHER_CODE_EXISTS or VOUCHER_LIMIT_BELOW_USAGE
+          headers: *requestIdHeader
           content: *milestone3Error
         '413': *tooLarge
         '415': *unsupported
@@ -871,15 +1140,19 @@ paths:
         '403': *forbidden
         '404':
           description: RESOURCE_NOT_FOUND for a missing or foreign reservation, or VOUCHER_NOT_FOUND
+          headers: *requestIdHeader
           content: *milestone3Error
         '409':
           description: >-
             RESERVATION_EXPIRED, CONFLICT, SHOWTIME_CLOSED, SEAT_UNAVAILABLE,
             BOOKING_ALREADY_EXISTS, VOUCHER_INACTIVE, VOUCHER_MINIMUM_SPEND,
             VOUCHER_EXHAUSTED, IDEMPOTENCY_KEY_REUSED, or IDEMPOTENCY_IN_PROGRESS
+          headers: *requestIdHeader
           content: *milestone3Error
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': *idempotentTransactionUnavailable
   /bookings/{id}:
     get:
       summary: Read a customer's booking, ticket references and latest payment result
@@ -941,9 +1214,12 @@ paths:
         '404': *notFound
         '409':
           description: CANCELLATION_NOT_ALLOWED, IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_IN_PROGRESS
+          headers: *requestIdHeader
           content: *milestone3Error
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': *idempotentTransactionUnavailable
   /admin/cinemas/{id}/staff:
     get:
       summary: List staff assignments for a cinema (admin)
@@ -1037,13 +1313,17 @@ paths:
         '401': *unauthenticated
         '403':
           description: FORBIDDEN for wrong role, missing assignment or another cinema's ticket
+          headers: *requestIdHeader
           content: *milestone3Error
         '404': *notFound
         '409':
           description: TICKET_ALREADY_USED, TICKET_INVALID or ADMISSION_WINDOW_CLOSED
+          headers: *requestIdHeader
           content: *milestone3Error
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/RateLimitUnavailable' }
   /tickets/{id}:
     get:
       summary: Read an issued ticket owned by the authenticated customer
@@ -1112,6 +1392,7 @@ paths:
                   data: { $ref: '#/components/schemas/PaymentStart' }
         '400':
           description: VALIDATION_ERROR or MOCK_SCENARIO_NOT_APPLICABLE
+          headers: *requestIdHeader
           content: *milestone3Error
         '401': *unauthenticated
         '403': *forbidden
@@ -1120,11 +1401,16 @@ paths:
           description: >-
             RESERVATION_EXPIRED, PAYMENT_NOT_STARTABLE, SHOWTIME_CLOSED, SEAT_UNAVAILABLE,
             PAYMENT_TOTAL_INVALID, IDEMPOTENCY_KEY_REUSED, or IDEMPOTENCY_IN_PROGRESS
+          headers: *requestIdHeader
           content: *milestone3Error
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
         '503':
-          description: PAYMENT_GATEWAY_UNAVAILABLE
+          description: PAYMENT_GATEWAY_UNAVAILABLE or SERVICE_UNAVAILABLE (transaction or Redis rate limiter unavailable)
+          headers: &retryResponseHeaders
+            X-Request-Id: *requestId
+            Retry-After: { $ref: '#/components/headers/RateLimitRetryAfter' }
           content: *milestone3Error
   /webhooks/mock-payment:
     post:
@@ -1173,29 +1459,40 @@ paths:
                   received: { type: boolean, enum: [true] }
         '400':
           description: VALIDATION_ERROR, WEBHOOK_PAYLOAD_INVALID, or WEBHOOK_PAYMENT_MISMATCH
+          headers: *requestIdHeader
           content: *milestone3Error
         '401':
           description: Missing or invalid webhook signature (WEBHOOK_SIGNATURE_INVALID)
+          headers: *requestIdHeader
           content: *milestone3Error
         '413': *tooLarge
         '415': *unsupported
+        '429': { $ref: '#/components/responses/RateLimited' }
         '503':
-          description: Mock gateway configuration is unavailable (PAYMENT_GATEWAY_UNAVAILABLE)
+          description: Mock gateway configuration is unavailable (PAYMENT_GATEWAY_UNAVAILABLE) or SERVICE_UNAVAILABLE (Redis rate limiter unavailable)
+          headers: *retryResponseHeaders
           content: *milestone3Error
 components:
+  headers:
+    RequestId:
+      description: UUID generated by the API for the request. It matches requestId in an error envelope.
+      schema: { type: string, format: uuid }
+    RateLimitRetryAfter:
+      description: Whole seconds to wait before retrying the request.
+      schema: { type: integer, minimum: 1 }
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Send one Authorization header with a CineX access token.
+      description: Send one Authorization header with a CineX access JWT. The JWT has an expiry and a UUID subject. The API checks the account's current status and role.
   parameters:
     IdempotencyKey:
       name: Idempotency-Key
       in: header
       required: true
       description: One value with visible ASCII characters, excluding commas.
-      schema: { type: string, minLength: 1, maxLength: 255 }
+      schema: { type: string, minLength: 1, maxLength: 255, pattern: '^(?!.*,)[!-~]{1,255}$' }
     Id:
       name: id
       in: path
@@ -1225,6 +1522,24 @@ components:
       required: true
       schema: *id
   schemas:
+    AuthenticatedUser:
+      type: object
+      required: [id, email, role]
+      properties:
+        id: *id
+        email: { type: string, format: email }
+        role: { type: string, enum: [CUSTOMER, STAFF, ADMIN] }
+    TokenPair:
+      type: object
+      additionalProperties: false
+      required: [accessToken, refreshToken, tokenType, accessTokenExpiresIn, refreshTokenExpiresIn, user]
+      properties:
+        accessToken: { type: string, description: CineX access JWT. }
+        refreshToken: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+        tokenType: { type: string, enum: [Bearer] }
+        accessTokenExpiresIn: { type: integer, minimum: 1, maximum: 86400, description: Seconds. }
+        refreshTokenExpiresIn: { type: integer, minimum: 86400, maximum: 7776000, description: Seconds. }
+        user: { $ref: '#/components/schemas/AuthenticatedUser' }
     PageMeta:
       type: object
       required: [page, limit, total, totalPages]
@@ -1473,15 +1788,40 @@ components:
       properties:
         name: *roomName
         status: { type: string, enum: [ACTIVE, INACTIVE, ARCHIVED] }
+    Room:
+      type: object
+      required: [id, cinemaId, name, status, layoutLocked, createdAt, updatedAt]
+      additionalProperties: false
+      properties:
+        id: *id
+        cinemaId: *id
+        name: *roomName
+        status: *recordStatus
+        layoutLocked: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
     SeatFields:
       type: object
       additionalProperties: false
       description: After inventory generation only changes to isEnabled are allowed.
       properties:
-        rowLabel: { type: string, minLength: 1, maxLength: 10, description: Trimmed case-sensitive row label. }
-        seatNumber: { type: integer, minimum: 1, maximum: 2147483647 }
-        seatType: { type: string, enum: [STANDARD, VIP, COUPLE] }
+        rowLabel: &seatRow { type: string, minLength: 1, maxLength: 10, description: Trimmed case-sensitive row label. }
+        seatNumber: &seatNumber { type: integer, minimum: 1, maximum: 2147483647 }
+        seatType: &seatType { type: string, enum: [STANDARD, VIP, COUPLE] }
         isEnabled: { type: boolean }
+    Seat:
+      type: object
+      required: [id, roomId, rowLabel, seatNumber, seatType, isEnabled, createdAt, updatedAt]
+      additionalProperties: false
+      properties:
+        id: *id
+        roomId: *id
+        rowLabel: *seatRow
+        seatNumber: *seatNumber
+        seatType: *seatType
+        isEnabled: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
     CreateSeat:
       allOf:
         - $ref: '#/components/schemas/SeatFields'
@@ -1531,18 +1871,101 @@ components:
         name: { type: string, minLength: 1, maxLength: 200 }
         address: { type: string, minLength: 1, maxLength: 500 }
         timezone: { type: string, minLength: 1, maxLength: 100, description: Valid IANA time zone. }
+    Movie:
+      type: object
+      required: [id, title, synopsis, durationMins, ageRating, genres, posterUrl, backdropUrl, trailerUrl, releaseDate, status, createdAt, updatedAt]
+      properties:
+        id: *id
+        title: { type: string }
+        synopsis: { type: string, nullable: true }
+        durationMins: { type: integer }
+        ageRating: { type: string, nullable: true }
+        genres: { type: array, items: { type: string } }
+        posterUrl: &movieMediaUrl { type: string, format: uri, nullable: true }
+        backdropUrl: *movieMediaUrl
+        trailerUrl: *movieMediaUrl
+        releaseDate: { type: string, format: date-time, nullable: true, description: Release date serialized at midnight UTC. }
+        status: *moviePublicationStatus
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ImportedMovie:
+      allOf:
+        - $ref: '#/components/schemas/Movie'
+        - type: object
+          required: [tmdbId]
+          properties:
+            tmdbId: *tmdbId
+    TmdbCandidate:
+      type: object
+      required: [tmdbId, title, synopsis, releaseDate, posterUrl, backdropUrl, sourceUrl]
+      properties:
+        tmdbId: *tmdbId
+        title: { type: string }
+        synopsis: { type: string, nullable: true }
+        releaseDate: { type: string, format: date, nullable: true }
+        posterUrl: *movieMediaUrl
+        backdropUrl: *movieMediaUrl
+        sourceUrl: { type: string, format: uri }
+    TmdbMetadata:
+      allOf:
+        - $ref: '#/components/schemas/TmdbCandidate'
+        - type: object
+          required: [durationMins, ageRating, genres, trailerUrl]
+          properties:
+            durationMins: { type: integer, nullable: true }
+            ageRating: { type: string, nullable: true }
+            genres: { type: array, items: { type: string } }
+            trailerUrl: *movieMediaUrl
+    Cinema:
+      type: object
+      additionalProperties: false
+      required: [id, name, address, timezone, status, createdAt, updatedAt]
+      properties:
+        id: *id
+        name: { type: string }
+        address: { type: string }
+        timezone: { type: string, description: Cinema-local IANA time zone. }
+        status: *recordStatus
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
     Error:
       type: object
+      additionalProperties: false
       required: [error]
       properties:
         error:
           type: object
+          additionalProperties: false
           required: [code, message, requestId]
           properties:
             code: { type: string }
             message: { type: string }
             requestId: { type: string, format: uuid }
   responses:
+    RoomResult:
+      description: Persisted room
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/Room' }
+    SeatResult:
+      description: Persisted physical seat
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/Seat' }
+    MovieResult:
+      description: Persisted movie
+      content: *movieResultContent
+    CinemaResult:
+      description: Persisted cinema
+      content: *cinemaResultContent
     VoucherResult:
       description: Voucher definition
       content:
@@ -1554,9 +1977,7 @@ components:
               data: { $ref: '#/components/schemas/Voucher' }
     Validation:
       description: Malformed JSON or invalid request fields (VALIDATION_ERROR)
-      headers: &requestIdHeader
-        X-Request-Id:
-          schema: { type: string, format: uuid }
+      headers: *requestIdHeader
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -1592,6 +2013,18 @@ components:
     Unavailable:
       description: TMDB is disabled or unavailable (SERVICE_UNAVAILABLE)
       headers: *requestIdHeader
+      content: *errorContent
+    RateLimited:
+      description: The applicable quota or login cooldown has been reached (RATE_LIMITED).
+      headers: *retryResponseHeaders
+      content: *errorContent
+    RateLimitUnavailable:
+      description: The shared rate limiter is unavailable (SERVICE_UNAVAILABLE).
+      headers: *retryResponseHeaders
+      content: *errorContent
+    IdempotentTransactionUnavailable:
+      description: Transaction acquisition or the shared rate limiter is unavailable (SERVICE_UNAVAILABLE). Redis errors include Retry-After.
+      headers: *retryResponseHeaders
       content: *errorContent
     RoomConflict:
       description: Layout is immutable (ROOM_LAYOUT_LOCKED), room has seats or showtimes (ROOM_IN_USE), or label/name already exists (CONFLICT)

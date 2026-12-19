@@ -14,6 +14,7 @@ import {
 import { TmdbService } from '../integrations/tmdb/tmdb.service';
 import {
   CreateMovieDto,
+  ListAdminMoviesQueryDto,
   ListMoviesQueryDto,
   UpdateMovieDto,
 } from './movie.dto';
@@ -183,6 +184,36 @@ export class MoviesService {
   async getPublic(id: string) {
     const movie = await this.prisma.movie.findFirst({
       where: { id, status: PublicationStatus.PUBLISHED },
+      select: movieFields,
+    });
+    if (!movie) throw new NotFoundException('Movie not found.');
+    return { data: movie };
+  }
+
+  async listAdmin({ page, limit, status }: ListAdminMoviesQueryDto) {
+    const where = status === undefined ? {} : { status };
+    const [data, total] = await this.prisma.$transaction(
+      [
+        this.prisma.movie.findMany({
+          where,
+          select: movieFields,
+          orderBy: [{ title: 'asc' }, { id: 'asc' }],
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+        this.prisma.movie.count({ where }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
+    return {
+      data,
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async getAdmin(id: string) {
+    const movie = await this.prisma.movie.findUnique({
+      where: { id },
       select: movieFields,
     });
     if (!movie) throw new NotFoundException('Movie not found.');

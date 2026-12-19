@@ -2,6 +2,12 @@
 
 CineX is a movie ticket booking system designed to demonstrate transactional seat booking, idempotent payment handling, and recoverable background work. The API implements identity, catalogue browsing and scheduling, atomic seat holds, server-priced bookings, voucher redemption, and mock payment reconciliation. The web app is still a starter shell. The payment worker issues tickets at confirmation. Assigned staff can admit tickets once at their cinema. See the [admission API](docs/architecture/api-design.md#staff-assignments-and-admission).
 
+The [OpenAPI contract](docs/architecture/openapi.yaml) lists the implemented endpoints, request constraints, authentication, idempotency and response schemas. See the [API design](docs/architecture/api-design.md#request-and-response-rules) and [security design](docs/architecture/security-design.md) for the corresponding behavior and safeguards.
+
+Admins can list and reopen movies and cinemas across their lifecycle states,
+including archived records, through the [admin catalogue read API](docs/architecture/api-design.md#admin-catalogue-reads-m5-t06).
+These endpoints read CineX data and work with TMDB disabled.
+
 ## Project layout
 
 - `apps/web/` — React, TypeScript, Tailwind CSS, and Vite client.
@@ -59,6 +65,8 @@ In Neon Console, open the database branch and choose **Connect**. This repositor
 | `RESERVATION_HOLD_MINUTES` | `5` | Active seat-hold duration. |
 | `PAYMENT_RECONCILIATION_TIMEOUT_MINUTES` | `30` | Accepted range is 1–10079 minutes, shorter than the seven-day idempotency replay window. Deadline before an unresolved payment requires manual reconciliation, per ADR-003. |
 | `TMDB_API_READ_ACCESS_TOKEN` | optional | Backend-only TMDB read token for admin movie search/import. Leave blank to disable TMDB; never expose it to the browser. |
+| `REDIS_URL` | unset | Redis 7+ URL for the API's public catalogue cache and shared rate limits. Sensitive operations covered by the limiter require Redis. A host-run BullMQ worker also requires it. |
+| `TRUSTED_PROXY_CIDRS` | unset | Comma-separated trusted proxy IPs/CIDRs. A blank setting ignores `X-Forwarded-For`. |
 
 The API validates required settings and positive integer values at startup, and reports configuration errors without printing the connection string. Money is stored as integer VND đồng; floating-point arithmetic is not used for prices.
 
@@ -113,6 +121,32 @@ Admission opens 30 minutes before showtime and closes exactly 15 minutes after
 the scheduled start. Only a successful first scan grants entry. A repeat
 returns `409 TICKET_ALREADY_USED`, including after a lost success response.
 
+### Demo accounts on an isolated development database
+
+The development seed creates a published sample movie, a cinema, one room
+and two seats. Register accounts and schedule a future showtime to try a
+complete booking. Use the [OpenAPI request schemas](docs/architecture/openapi.yaml)
+for account registration, scheduling and staff assignment.
+
+1. Set `REDIS_URL` for the local API and start Redis and the worker. Register
+   three separate accounts with `POST /auth/register` using locally chosen
+   emails and passwords. Each registration creates a `CUSTOMER` account.
+   Use `POST /auth/login` to obtain that account's access token and user ID.
+2. With the API development database selected, open Prisma Studio using
+   `npm run db:studio --prefix apps/api`. In `users` (`User` in the Prisma
+   schema), change only the two intended demo accounts to `ADMIN` and `STAFF`
+   by their IDs. Leave the booking account as `CUSTOMER`. Use this setup step
+   only on the isolated development database.
+3. Log in as the demo admin. Use `GET /cinemas` to find the seeded cinema,
+   then `GET /admin/cinemas/{cinemaId}/rooms` to find the room. Use
+   `POST /admin/showtimes` with the seeded movie, a future time and prices
+   for all three seat types. Assign the staff account using the endpoint
+   in [staff access](#staff-access-for-m4-t02).
+4. Use the customer account to hold a seat and follow the [mock payment
+   flow](#internal-mock-payment-adapter). After confirmation, read the
+   customer's ticket and use the staff account to try admission at the
+   assigned cinema within the documented window.
+
 ### Copy an existing PostgreSQL database to Neon
 
 Prisma Migrate transfers the schema, not existing rows. If you already have data in another PostgreSQL database, create the Neon database/branch, take a dump from the source, and restore it into the Neon target using PostgreSQL's `pg_dump` and `pg_restore` tools. Verify the target URL and backup before restoring; a restore can overwrite objects in the destination. For a schema-only setup with no existing data, use the Prisma migration commands above instead.
@@ -158,13 +192,13 @@ The containers are named `cinex-api` and `cinex-web`. The web app is available a
 docker compose -f infrastructure/docker/compose.yml ps
 ```
 
-To run automatic reservation expiry, payment reconciliation and simulated booking notifications, start the Redis profile. It includes Redis and the BullMQ worker:
+To enable shared rate limits, catalogue caching, automatic reservation expiry, payment reconciliation and simulated booking notifications, set `REDIS_URL=redis://redis:6379` in `apps/api/.env` and start the Redis profile. It includes Redis and the BullMQ worker:
 
 ```sh
 docker compose -f infrastructure/docker/compose.yml --profile redis up --build
 ```
 
-For a host-run worker set `REDIS_URL` (for example `redis://127.0.0.1:6379`) and the same development `DATABASE_URL` and mock environment settings as the API, then run `npm run start:expiry --prefix apps/api`. Use a dedicated Redis instance or logical database per CineX environment.
+For a host-run API or worker, set `REDIS_URL` (for example `redis://127.0.0.1:6379`). To start the worker, use the same development `DATABASE_URL` and mock environment settings as the API and run `npm run start:expiry --prefix apps/api`. Use a dedicated Redis instance or logical database per CineX environment. With Redis unavailable, public browsing continues through PostgreSQL and rate-limited sensitive operations return `503`. See [rate-limit operations](docs/operations.md#shared-rate-limits) and [catalogue cache operations](docs/operations.md#catalogue-cache).
 
 BullMQ schedules a scan every five seconds in the `cinex-reservation-expiry` queue. Each scan reads up to 100 due active holds from PostgreSQL. Overdue work survives worker downtime in PostgreSQL. Detail reads report effective expiry even while processing is paused. A failed scan gets up to three attempts with exponential backoff and jitter. The queue retains the last 100 failed scans. The failed reason includes a sanitized diagnostic code (for example `P2010/40001` for a raw-query serialization failure). Worker logs correlate this code with the job ID and attempt. Unrecognized errors use `UNKNOWN`. For repeated failures inspect worker logs and service connectivity, correct the cause, then restart the worker. Startup registers the schedule and subsequent scans recover remaining holds.
 
@@ -192,6 +226,22 @@ To recreate only the app dependency volumes after changing package dependencies,
 
 Compose has API and web health checks and no PostgreSQL service. Redis is optional and is not the authority for seat ownership or payment state.
 
+The API uses `/health` for liveness and `/ready` for PostgreSQL and Redis
+readiness. Run `curl -i http://localhost:3000/ready` to inspect dependency states.
+The API and worker send structured JSON logs to their normal container streams.
+See [health and observability](docs/operations.md#health-and-observability) for
+probe status codes and how to interpret the metrics.
+
+## Troubleshooting
+
+| Symptom | Check and recover |
+| --- | --- |
+| API does not start or `/ready` returns `503` | Check the startup log, the required API settings, the selected PostgreSQL connection and migration status. The target must be the intended isolated database for development or tests. |
+| `/ready` returns `degraded`, or login/booking returns `503` with `Retry-After: 2` | Check Redis configuration and connectivity. Use `redis://redis:6379` inside Compose and the published Redis address for a host-run API. Check `/ready` and retry once Redis is available. |
+| `POST /bookings` returns `503` without `Retry-After` | The API can return this when both attempts to acquire a PostgreSQL transaction time out. Check `/ready`, database connectivity and connection pool saturation. Once recovered, retry with the original `Idempotency-Key` and request body. See [transaction acquisition behavior](docs/architecture/api-design.md#idempotency-and-errors). |
+| Holds or pending payments stop progressing | Check worker logs and restart the worker after restoring dependencies. Follow the [scan recovery steps](docs/operations.md#recover-reservation-and-payment-scans). |
+| Simulated booking notifications build up | Build the API and run `npm run outbox --prefix apps/api -- status` against the intended database. Follow the [outbox recovery and replay guide](docs/operations.md#recovery-and-replay). |
+
 ## Quality commands
 
 Run from the repository root:
@@ -208,10 +258,14 @@ npm run build
 
 To include worker restart, failure diagnostics, and scheduled payment reconciliation in E2E, build the API with `npm run build --prefix apps/api` and set `CINEX_EXPIRY_TEST_REDIS_URL` to a disposable loopback Redis instance in addition to the selected PostgreSQL test target.
 
+Set `CINEX_RATE_LIMIT_TEST_REDIS_URL` to a disposable loopback Redis to exercise shared quota, cooldown, trusted-proxy behavior and Redis readiness. With the isolated PostgreSQL target also set, the suite covers throttled payment and webhook retries. Run `npm run test:e2e -- rate-limit` to select the rate-limit and readiness HTTP tests. The reservation contention suite isolates PostgreSQL behavior from HTTP quotas.
+
 To run only the 1,000-request single-seat contention test against the selected PostgreSQL test database, run:
 
 ```sh
 NODE_OPTIONS=--experimental-vm-modules npm run test:e2e -- -t '1000 concurrent customers'
 ```
 
-The test expects one `201`, 999 `409 SEAT_UNAVAILABLE` responses, and exactly one active owner in PostgreSQL. See the [M2 verification record](docs/planning/tasks/M2-T05-reservation-correctness-evidence.md) for the results with Redis running and stopped.
+The test expects one `201`, 999 `409 SEAT_UNAVAILABLE` responses, and exactly
+one active owner in PostgreSQL. See [reservation and concurrency](docs/reservation-and-concurrency.md#observed-contention-results)
+for observed runs, their environment and the scope of the correctness evidence.

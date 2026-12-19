@@ -9,31 +9,57 @@ Money uses integer VND minor units and timestamps use UTC.
 
 ## Entities and ownership
 
-The PostgreSQL schema and migrations are in `apps/api/prisma/`. All IDs are UUIDs, all instants use `TIMESTAMPTZ` (UTC), and money uses integer minor units with an explicit three-character currency. `users.normalized_email` stores `lower(trim(email))`; its unique constraint and migration check make email normalization an enforced invariant. Physical `seats` contain only reusable layout data. Availability and ownership live on `showtime_seats`, uniquely keyed by `(showtime_id, seat_id)`. Refresh-token rows store only SHA-256 token hashes and a family ID for atomic rotation and replay revocation.
+The [Prisma schema](../../apps/api/prisma/schema.prisma) declares the model.
+The [SQL migrations](../../apps/api/prisma/migrations/) also enforce checks,
+triggers and partial indexes. Domain record IDs are UUIDs, instants use
+`TIMESTAMPTZ`, and date-only movie releases use `DATE`. Money uses integer
+minor units with an explicit three-character currency. The unique key and
+normalization check on `users.normalized_email` keep account lookup consistent.
+Refresh-token rows store token hashes and a family ID for atomic rotation and
+replay revocation.
 
 Historical rows use `ON DELETE RESTRICT`: movies and rooms referenced by showtimes, seats referenced by inventory, inventory referenced by reservation/booking lines, and booking/payment/ticket records cannot be removed through cascading deletes. Price is captured on showtime inventory and copied to reservation and booking line snapshots. Change a room layout by creating a new room when showtime inventory already exists (ADR-007). Booking totals use PostgreSQL `BIGINT` to hold the exact sum of up to ten `INTEGER` seat prices. The currency and line prices are stored on the booking and its items.
 
 | Group | Records and key relationships |
 |---|---|
-| Identity | `User(id, normalized_email, password_hash, role, status)`; role is customer/staff/admin. |
+| Identity and scope | `User` stores credentials, role and status. `RefreshToken -> User` belongs to a rotation family. `StaffCinema -> User, Cinema` scopes staff admission. |
 | Catalogue | `Movie`; `Cinema(timezone)`; `CinemaRoom -> Cinema`; `Seat -> CinemaRoom` with row/number/type. A physical seat has no availability state. |
 | Schedule | `Showtime -> Movie, CinemaRoom` with start/end/status; `ShowtimeSeat -> Showtime, Seat` with current state, owner reference, version and price. Generate one inventory row per eligible seat. |
-| Hold/sale | `Reservation -> User, Showtime`; `ReservationItem -> Reservation, ShowtimeSeat` with price snapshot; `Booking -> User, Reservation`; `BookingItem -> Booking, ShowtimeSeat` with charged price snapshot. |
+| Hold/sale | `Reservation -> User, Showtime`; `ReservationItem -> Reservation, ShowtimeSeat` with price snapshot; `Booking -> User, Reservation, Showtime`; `BookingItem -> Booking, ShowtimeSeat` with charged price snapshot. `BookingCancellation` stores the original payment, refund decision and actor. |
 | Money | `VoucherRedemption -> Voucher, Booking, User` with an exact amount, rule snapshot and release timestamp. `Payment -> Booking` with provider reference, integer `BIGINT` amount, current status, separate start status, dispatch claim and next reconciliation time. `PaymentWebhook` links verified receipts to the attempt and stores a globally unique provider event ID. Quarantined deliveries use a separate unique digest-based key. |
-| Admission/reliability | `Ticket -> BookingItem` with opaque unique code, status and validation fields; `IdempotencyKey` with scope/key/fingerprint/status/resource response; `OutboxEvent` with aggregate, event type, payload, publish status and timestamps. |
+| Admission/reliability | `Ticket -> BookingItem` with opaque unique code, status and validation fields; `IdempotencyKey` with scope, fingerprint and replay response; `OutboxEvent` with aggregate, event type, payload and delivery state. `BookingNotification -> OutboxEvent, Booking` is the durable simulated delivery receipt. |
 
-The first inventory insert sets `cinema_rooms.layout_locked` in the same transaction. The migration also locks layouts with existing inventory. PostgreSQL triggers reject changes to structural room/seat fields and deletion after the lock is set. Inventory seats must belong to the showtime room, and a showtime cannot change rooms while it has inventory. Room status and seat eligibility affect future scheduling only. Room layout writes take a room row lock before reading or editing seats. M1-T05 inventory generation must acquire the same room lock (`FOR NO KEY UPDATE`) before reading eligible seats, then generate inventory in that transaction. Scheduling must enforce cinema context and prevent overlapping room schedules (including configured turnover buffer).
+The first inventory insert sets `cinema_rooms.layout_locked` in the same
+transaction. PostgreSQL triggers protect structural room and seat fields and
+prevent deletion after the lock is set. Inventory seats must belong to the
+showtime room. Layout writes and inventory generation lock the room
+`FOR NO KEY UPDATE`. Scheduling checks both cinema membership and overlaps
+with the configured turnover buffer before inserting a showtime and its
+inventory. Room status and seat eligibility affect future scheduling.
 
 ## Invariants and indexes
 
 - Unique `ShowtimeSeat(showtime_id, seat_id)`, normalized user email, normalized voucher code, ticket code, provider event ID, and `(principal, operation, idempotency_key)`.
 - Required foreign keys; nonnegative money/quantity; valid start/end and state values. Avoid deleting records needed to interpret bookings, payments, webhooks, or audit history.
 - At most one active reservation or confirmed booking owns an inventory row. Encode ownership explicitly (reservation/booking reference plus state) and use conditional transitions/row locks; stale release must match the current owner. A booked seat cannot become available through a new hold.
-- Useful indexes: `Showtime(room_id, starts_at, ends_at)` and cinema/date lookup; `ShowtimeSeat(showtime_id, status)`; `Reservation(status, expires_at)`; `Booking(user_id, created_at)`; `Payment(booking_id)` and provider reference; `PaymentWebhook(provider_event_id)` unique; `OutboxEvent(published_at, created_at)`; idempotency scope/key unique and expiry lookup.
+- Scheduling and inventory use `showtimes(room_id, starts_at, ends_at)` and
+  `showtime_seats(showtime_id, status)`. Due holds use
+  `reservations(status, expires_at)`, and booking history uses
+  `bookings(user_id, created_at)`.
+- The worker reads receipts by `(status, received_at)`, payment attempts by
+  `(next_reconciliation_at, id)` and outbox work by
+  `(published_at, failed_at, next_attempt_at, id)`. The outbox partial unique
+  index prevents duplicate `booking.confirmed.v1` events for one booking.
 
 ## Transaction boundaries
 
-1. **Reservation:** lock all requested `ShowtimeSeat` rows in ascending ID order; after locking, verify showtime open, exact seat membership, current state/owner and hold expiry. Claim all rows and insert reservation/items/price snapshots/idempotency result in one transaction. Roll back all if any seat fails. Reject duplicate seat IDs before persistence.
+1. **Reservation:** acquire the scoped idempotency advisory lock, then the
+   showtime row and affected inventory rows in ascending `showtime_seats.seat_id`
+   order. This is the physical seat ID.
+   Recheck showtime eligibility, exact seat membership, current owner and hold
+   expiry. Claim all requested rows and persist reservation, item prices and
+   replay response in one transaction. See the
+   [contention and expiry sequences](../reservation-and-concurrency.md).
 
    Idempotent operations allow up to ten seconds to acquire a transaction connection. This wait occurs before the transaction execution timeout starts. A savepoint lets the API roll back domain writes and commit a replayable business error in the same transaction. A transient failure rolls back the entire attempt. On retry with the original fingerprint, the helper can replace a legacy transient failure record.
 

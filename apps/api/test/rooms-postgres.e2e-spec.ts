@@ -1,3 +1,5 @@
+import { RateLimitService } from '../src/rate-limit/rate-limit.service';
+import { allowRequests } from './rate-limit.fixture';
 import { Logger } from '@nestjs/common';
 import { Queue, QueueEvents } from 'bullmq';
 import { startExpiryWorker } from '../src/jobs/reservation-expiry.worker';
@@ -8,6 +10,7 @@ import { resolve } from 'node:path';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import type { Request } from 'express';
 import { sign } from 'jsonwebtoken';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
@@ -33,6 +36,7 @@ import {
 } from '../src/outbox/outbox';
 import * as issuance from '../src/tickets/ticket-issuance';
 import { SeatType, UserRole } from '../src/generated/prisma/enums';
+import { ShowtimesService } from '../src/showtimes/showtimes.service';
 import {
   MockPaymentGateway,
   mockPaymentReference,
@@ -41,6 +45,7 @@ import {
 const localDatabaseUrl = process.env.CINEX_ROOM_TEST_DATABASE_URL;
 const neonDatabaseUrl = process.env.CINEX_NEON_TEST_DATABASE_URL;
 const databaseUrl = neonDatabaseUrl ?? localDatabaseUrl;
+const rateLimitRedisUrl = process.env.CINEX_RATE_LIMIT_TEST_REDIS_URL;
 const suite = databaseUrl ? describe : describe.skip;
 const secret = 'room-layout-e2e-test-secret-more-than-32-bytes';
 
@@ -92,6 +97,8 @@ suite('Room layouts against isolated PostgreSQL', () => {
     }
 
     const fixture = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(RateLimitService)
+      .useValue(allowRequests)
       .overrideProvider(PrismaService)
       .useValue(db)
       .overrideProvider(AUTH_SETTINGS)
@@ -153,6 +160,228 @@ suite('Room layouts against isolated PostgreSQL', () => {
   afterAll(async () => {
     if (app) await app.close();
     else await db?.$disconnect();
+  });
+
+  it('checks the isolated PostgreSQL database from the readiness endpoint', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/ready')
+      .expect(200);
+    expect(response.body).toMatchObject({ dependencies: { postgres: 'ok' } });
+  });
+
+  describe.each([
+    {
+      resource: 'movies',
+      titleField: 'title',
+      editable: {
+        durationMins: 125,
+        synopsis: 'Persisted synopsis',
+        genres: ['Drama'],
+      },
+      hiddenAction: 'unpublish',
+      hiddenStatus: 'DRAFT',
+      visibleAction: 'publish',
+      visibleStatus: 'PUBLISHED',
+      invalidStatus: 'ACTIVE',
+    },
+    {
+      resource: 'cinemas',
+      titleField: 'name',
+      editable: { address: 'Catalogue street', timezone: 'Asia/Ho_Chi_Minh' },
+      hiddenAction: 'deactivate',
+      hiddenStatus: 'INACTIVE',
+      visibleAction: 'activate',
+      visibleStatus: 'ACTIVE',
+      invalidStatus: 'PUBLISHED',
+    },
+  ] as const)('admin $resource catalogue reads', (catalogue) => {
+    const collection = `/admin/${catalogue.resource}`;
+
+    it('checks roles, rejects invalid input, and returns a safe not-found error', async () => {
+      const server = request(app.getHttpServer());
+      const missing = `${collection}/${randomUUID()}`;
+      for (const path of [collection, missing]) {
+        await server
+          .get(path)
+          .expect(401)
+          .expect(({ body }) => {
+            expect(body).toMatchObject({ error: { code: 'UNAUTHENTICATED' } });
+          });
+        for (const token of [customerToken, staffToken]) {
+          await server
+            .get(path)
+            .set('Authorization', token)
+            .expect(403)
+            .expect(({ body }) => {
+              expect(body).toMatchObject({ error: { code: 'FORBIDDEN' } });
+            });
+        }
+      }
+      const adminRead = (path: string) =>
+        server.get(path).set('Authorization', adminToken);
+      for (const path of [
+        `${collection}?status=${catalogue.invalidStatus}`,
+        `${collection}?status=ARCHIVED&status=${catalogue.hiddenStatus}`,
+        `${collection}?page=0`,
+        `${collection}?limit=101`,
+        `${collection}?unknown=1`,
+        `${collection}/invalid-uuid`,
+        `${missing}?status=ARCHIVED`,
+      ]) {
+        await adminRead(path)
+          .expect(400)
+          .expect(({ body }) => {
+            expect(body).toMatchObject({ error: { code: 'VALIDATION_ERROR' } });
+          });
+      }
+      await adminRead(missing)
+        .expect(404)
+        .expect(({ body }) => {
+          expect(body).toMatchObject({ error: { code: 'RESOURCE_NOT_FOUND' } });
+        });
+    });
+
+    it('reopens every lifecycle state and pages by title or name and ID with TMDB disabled', async () => {
+      const server = request(app.getHttpServer());
+      const env = jest.replaceProperty(process, 'env', {
+        ...process.env,
+        TMDB_API_READ_ACCESS_TOKEN: '',
+      });
+      const ids: string[] = [];
+      const title = `Admin read ${randomUUID()}`;
+      const create = async (label: string, action: string) => {
+        const created = await server
+          .post(collection)
+          .set('Authorization', adminToken)
+          .send({ ...catalogue.editable, [catalogue.titleField]: label })
+          .expect(201);
+        const { id } = (created.body as { data: { id: string } }).data;
+        ids.push(id);
+        await server
+          .post(`${collection}/${id}/${action}`)
+          .set('Authorization', adminToken)
+          .expect(201);
+        return id;
+      };
+      const adminRead = (path: string) =>
+        server
+          .get(path)
+          .set('Authorization', adminToken)
+          .expect('Cache-Control', 'no-store');
+      try {
+        const later = await create(`${title} Z`, catalogue.hiddenAction);
+        const first = await create(`${title} A`, catalogue.hiddenAction);
+        const second = await create(`${title} A`, catalogue.hiddenAction);
+        const archived = await create(title, 'archive');
+        const visible = await create(title, catalogue.visibleAction);
+        const expectedIds = [...[first, second].sort(), later];
+        const filteredPath = `${collection}?status=${catalogue.hiddenStatus}`;
+        const filtered = (
+          await adminRead(`${filteredPath}&limit=100`).expect(200)
+        ).body as {
+          data: Array<{ id: string; status: string }>;
+          meta: { total: number };
+        };
+        expect(
+          filtered.data.every(
+            ({ status }) => status === catalogue.hiddenStatus,
+          ),
+        ).toBe(true);
+        const firstIndex = filtered.data.findIndex(
+          ({ id }) => id === expectedIds[0],
+        );
+        expect(firstIndex).toBeGreaterThanOrEqual(0);
+        const { total } = filtered.meta;
+        for (const [offset, id] of expectedIds.entries()) {
+          const page = firstIndex + offset + 1;
+          await adminRead(`${filteredPath}&page=${page}&limit=1`)
+            .expect(200)
+            .expect(({ body }) => {
+              expect(body).toMatchObject({
+                data: [{ id }],
+                meta: { page, limit: 1, total, totalPages: total },
+              });
+            });
+        }
+        await adminRead(`${filteredPath}&page=${total + 1}&limit=1`).expect(
+          200,
+          {
+            data: [],
+            meta: { page: total + 1, limit: 1, total, totalPages: total },
+          },
+        );
+        await adminRead(collection)
+          .expect(200)
+          .expect(({ body }) => {
+            expect(body).toMatchObject({ meta: { page: 1, limit: 20 } });
+          });
+        await adminRead(`${collection}?limit=100`)
+          .expect(200)
+          .expect(({ body }) => {
+            const { data } = body as {
+              data: Array<{ id: string; status: string }>;
+            };
+            expect(data.find(({ id }) => id === first)?.status).toBe(
+              catalogue.hiddenStatus,
+            );
+            expect(data.find(({ id }) => id === archived)?.status).toBe(
+              'ARCHIVED',
+            );
+            expect(data.find(({ id }) => id === visible)?.status).toBe(
+              catalogue.visibleStatus,
+            );
+          });
+        await adminRead(`${collection}?status=ARCHIVED&limit=100`)
+          .expect(200)
+          .expect(({ body }) => {
+            const { data } = body as {
+              data: Array<{ id: string; status: string }>;
+            };
+            expect(data.map(({ id }) => id)).toContain(archived);
+            expect(data.every(({ status }) => status === 'ARCHIVED')).toBe(
+              true,
+            );
+          });
+        for (const [id, status, label] of [
+          [first, catalogue.hiddenStatus, `${title} A`],
+          [archived, 'ARCHIVED', title],
+          [visible, catalogue.visibleStatus, title],
+        ]) {
+          await adminRead(`${collection}/${id.toUpperCase()}`)
+            .expect(200)
+            .expect(({ body }) => {
+              expect(body).toMatchObject({
+                data: {
+                  id,
+                  status,
+                  [catalogue.titleField]: label,
+                  ...catalogue.editable,
+                },
+              });
+            });
+        }
+        for (const id of [first, archived])
+          await server.get(`/${catalogue.resource}/${id}`).expect(404);
+        await server.get(`/${catalogue.resource}/${visible}`).expect(200);
+        await server
+          .get(`/${catalogue.resource}?limit=100`)
+          .expect(200)
+          .expect(({ body }) => {
+            const publicIds = (
+              body as { data: Array<{ id: string }> }
+            ).data.map(({ id }) => id);
+            expect(publicIds).toContain(visible);
+            expect(publicIds).not.toContain(archived);
+            expect(publicIds).not.toContain(first);
+          });
+      } finally {
+        env.restore();
+        const where = { id: { in: ids } };
+        if (catalogue.resource === 'movies')
+          await db.movie.deleteMany({ where });
+        else await db.cinema.deleteMany({ where });
+      }
+    });
   });
 
   it('requires admin for all management endpoints', async () => {
@@ -1038,6 +1267,80 @@ suite('Room layouts against isolated PostgreSQL', () => {
       await reserve(other.showtime.id, [other.seats[0].seatId], key).expect(
         201,
       );
+    });
+
+    it('retries a transaction start timeout before holding seats', async () => {
+      const {
+        showtime,
+        seats: [target],
+      } = await reservationLayout();
+      const transaction = jest.spyOn(db, '$transaction');
+      transaction.mockRejectedValueOnce(transactionStartTimeout());
+      try {
+        await reserve(showtime.id, [target.seatId]).expect(201);
+        expect(transaction).toHaveBeenCalledTimes(2);
+      } finally {
+        transaction.mockRestore();
+      }
+      expect(
+        await db.reservation.count({ where: { showtimeId: showtime.id } }),
+      ).toBe(1);
+    });
+
+    it('returns a retryable 503 when both attempts to start a hold time out', async () => {
+      const {
+        showtime,
+        seats: [target],
+      } = await reservationLayout();
+      const key = randomUUID();
+      const transaction = jest.spyOn(db, '$transaction');
+      transaction
+        .mockRejectedValueOnce(transactionStartTimeout())
+        .mockRejectedValueOnce(transactionStartTimeout());
+      try {
+        const response = await reserve(
+          showtime.id,
+          [target.seatId],
+          key,
+        ).expect(503);
+        expect(response.body).toMatchObject({
+          error: { code: 'SERVICE_UNAVAILABLE' },
+        });
+        expect(transaction).toHaveBeenCalledTimes(2);
+      } finally {
+        transaction.mockRestore();
+      }
+      expect(
+        await db.reservation.count({ where: { showtimeId: showtime.id } }),
+      ).toBe(0);
+      expect(await db.idempotencyKey.count({ where: { key } })).toBe(0);
+      await reserve(showtime.id, [target.seatId], key).expect(201);
+    });
+
+    it('does not restart a hold after the transaction callback has run', async () => {
+      const {
+        showtime,
+        seats: [target],
+      } = await reservationLayout();
+      const key = randomUUID();
+      const lock = jest.spyOn(app.get(ShowtimesService), 'lockForReservation');
+      lock.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError(
+          'Transaction already closed.',
+          {
+            code: 'P2028',
+            clientVersion: 'test',
+          },
+        ),
+      );
+      try {
+        await reserve(showtime.id, [target.seatId], key).expect(500);
+        expect(lock).toHaveBeenCalledTimes(1);
+      } finally {
+        lock.mockRestore();
+      }
+      expect(await db.idempotencyKey.count({ where: { key } })).toBe(0);
+      await reserve(showtime.id, [target.seatId], key).expect(201);
     });
 
     it('grants exactly one hold to 1000 concurrent customers requesting one seat', async () => {
@@ -2952,10 +3255,11 @@ suite('Room layouts against isolated PostgreSQL', () => {
           .send({ reservationId })
           .expect(201);
         const bookingId = (booking.body as { data: { id: string } }).data.id;
+        const paymentKey = randomUUID();
         await server
           .post(`/bookings/${bookingId}/payment`)
           .set('Authorization', customerToken)
-          .set('Idempotency-Key', randomUUID())
+          .set('Idempotency-Key', paymentKey)
           .send({})
           .expect(201);
         const payment = await db.payment.findFirstOrThrow({
@@ -2973,7 +3277,14 @@ suite('Room layouts against isolated PostgreSQL', () => {
           submittedAt: payment.createdAt,
         });
         const eventId = `mock_${payment.id}_succeeded`;
-        return { eventId, payment, reservationId, event, duplicate };
+        return {
+          eventId,
+          payment,
+          paymentKey,
+          reservationId,
+          event,
+          duplicate,
+        };
       }
 
       function deliver(rawBody: string, signature: string, target = app) {
@@ -2989,6 +3300,92 @@ suite('Room layouts against isolated PostgreSQL', () => {
           .update(rawBody)
           .digest('hex');
       }
+
+      (rateLimitRedisUrl ? it : it.skip)(
+        'keeps payment idempotency and webhook deduplication after a throttled retry',
+        async () => {
+          const url = new URL(rateLimitRedisUrl!);
+          if (
+            url.protocol !== 'redis:' ||
+            !['127.0.0.1', 'localhost'].includes(url.hostname)
+          ) {
+            throw new Error(
+              'Use a disposable loopback Redis for rate-limit tests.',
+            );
+          }
+          process.env.REDIS_URL = rateLimitRedisUrl;
+          process.env.RATE_LIMIT_PAYMENT = '1/4';
+          process.env.RATE_LIMIT_WEBHOOK = '1/4';
+          const limiter = new RateLimitService({
+            jwtSecret: randomUUID(),
+            jwtAccessTokenTtlSeconds: 600,
+            jwtRefreshTokenTtlDays: 7,
+          });
+          try {
+            const sample = { ip: '192.0.2.254' } as Request;
+            let ready = false;
+            for (let attempt = 0; attempt < 40; attempt++) {
+              if (
+                (await limiter.consume('REGISTER', sample)) !== 'unavailable'
+              ) {
+                ready = true;
+                break;
+              }
+              await new Promise((resolve) => setTimeout(resolve, 50));
+            }
+            expect(ready).toBe(true);
+            const consume = allowRequests.consume;
+            jest
+              .spyOn(allowRequests, 'consume')
+              .mockImplementation((policy, req) =>
+                policy === 'PAYMENT' || policy === 'WEBHOOK'
+                  ? limiter.consume(policy, req)
+                  : consume(policy, req),
+              );
+            const { payment, paymentKey, eventId, event, duplicate } =
+              await attemptWithEvent();
+            const retryPayment = () =>
+              request(app.getHttpServer())
+                .post(`/bookings/${payment.bookingId}/payment`)
+                .set('Authorization', customerToken)
+                .set('Idempotency-Key', paymentKey)
+                .send({});
+
+            const limitedPayment = await retryPayment().expect(429);
+            await deliver(event.rawBody, event.signature).expect(200);
+            const limitedWebhook = await deliver(
+              duplicate.rawBody,
+              duplicate.signature,
+            ).expect(429);
+            const retryAfter = Math.max(
+              Number(limitedPayment.headers['retry-after']),
+              Number(limitedWebhook.headers['retry-after']),
+            );
+            expect(retryAfter).toBeGreaterThan(0);
+            await new Promise((resolve) =>
+              setTimeout(resolve, retryAfter * 1000),
+            );
+            const replay = await retryPayment().expect(201);
+            expect(replay.body).toMatchObject({ data: { id: payment.id } });
+            await deliver(duplicate.rawBody, duplicate.signature).expect(200, {
+              received: true,
+            });
+            expect(
+              await db.payment.count({
+                where: { bookingId: payment.bookingId },
+              }),
+            ).toBe(1);
+            expect(
+              await db.paymentWebhook.count({
+                where: { providerEventId: eventId },
+              }),
+            ).toBe(1);
+          } finally {
+            limiter.onModuleDestroy();
+          }
+        },
+        15_000,
+      );
 
       it('commits one receipt for concurrent duplicate deliveries without applying the payment', async () => {
         const { event, duplicate, eventId, payment, reservationId } =
@@ -3217,6 +3614,8 @@ suite('Room layouts against isolated PostgreSQL', () => {
           const fixture = await Test.createTestingModule({
             imports: [AppModule],
           })
+            .overrideProvider(RateLimitService)
+            .useValue(allowRequests)
             .overrideProvider(PrismaService)
             .useValue(restartedDb)
             .overrideProvider(AUTH_SETTINGS)
@@ -4672,6 +5071,13 @@ suite('Room layouts against isolated PostgreSQL', () => {
         15_000,
       );
     });
+
+    function transactionStartTimeout() {
+      return new Prisma.PrismaClientKnownRequestError(
+        'Unable to start a transaction in the given time.',
+        { code: 'P2028', clientVersion: 'test' },
+      );
+    }
 
     function reserve(
       showtimeId: string,

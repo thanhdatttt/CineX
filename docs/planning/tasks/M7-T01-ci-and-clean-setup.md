@@ -4,7 +4,7 @@
 
 **Requirements references.** `requirements.md` §1.1, §12.4, §14, §17.
 
-**Dependencies.** M0-T01, M0-T02, M0-T03, M5-T06.
+**Dependencies.** M0-T01, M0-T02, M0-T03, M5-T04.
 
 **Files/modules affected.** GitHub Actions; README/setup scripts; test/build configuration.
 

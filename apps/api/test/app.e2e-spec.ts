@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument */
+import { RateLimitService } from '../src/rate-limit/rate-limit.service';
+import { allowRequests } from './rate-limit.fixture';
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -100,6 +102,8 @@ describe('AppController (e2e)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
+      .overrideProvider(RateLimitService)
+      .useValue(allowRequests)
       .overrideProvider(PrismaService)
       .useValue(prismaMock)
       .compile();
@@ -112,10 +116,11 @@ describe('AppController (e2e)', () => {
     await app.init();
   });
 
-  it('/ (GET)', () => {
+  it('returns the API greeting as plain text', () => {
     return request(app.getHttpServer())
       .get('/')
       .expect(200)
+      .expect('Content-Type', /^text\/plain;\s*charset=utf-8$/i)
       .expect('Hello World!');
   });
 

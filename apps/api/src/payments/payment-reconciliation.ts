@@ -1,4 +1,5 @@
 import { loadMockPaymentConfig } from '../config';
+import { countSignal } from '../common/operational-metrics';
 import type { PrismaService } from '../database/prisma.service';
 import type { Payment, Prisma } from '../generated/prisma/client';
 import {
@@ -49,7 +50,7 @@ async function applyReceipt(
   receiptId: string,
   paymentId: string | null,
 ) {
-  await db.$transaction(async (tx) => {
+  const applied = await db.$transaction(async (tx) => {
     const payment = paymentId
       ? await lockPaymentForApplication(tx, paymentId)
       : null;
@@ -71,7 +72,9 @@ async function applyReceipt(
         ...event,
         amountMinor: BigInt(event.amountMinor),
       });
-    if (matches) await applyPaymentResult(tx, payment, event.status, now);
+    const result = matches
+      ? await applyPaymentResult(tx, payment, event.status, now)
+      : undefined;
 
     await tx.paymentWebhook.updateMany({
       where: { id: receiptId, status: WebhookProcessingStatus.RECEIVED },
@@ -82,7 +85,9 @@ async function applyReceipt(
         processedAt: now,
       },
     });
+    return result;
   });
+  if (applied) countSignal(`payment.apply.${applied}`);
 }
 
 async function lookupMock(
@@ -117,7 +122,8 @@ async function reconcileAttempt(
   paymentId: string,
   outcome: GatewayResult | null,
 ) {
-  await db.$transaction(async (tx) => {
+  let timedOut = false;
+  const applied = await db.$transaction(async (tx) => {
     const payment = await lockPaymentForApplication(tx, paymentId);
     if (!payment?.nextReconciliationAt) return;
     const now = await databaseClock(tx);
@@ -128,16 +134,14 @@ async function reconcileAttempt(
       payment.providerReference === `internal_${payment.id}` &&
       payment.startStatus === PaymentStartStatus.SUCCEEDED
     ) {
-      await applyPaymentResult(tx, payment, 'SUCCEEDED', now);
-      return;
+      return applyPaymentResult(tx, payment, 'SUCCEEDED', now);
     }
 
     const status = validGatewayResult(payment, outcome)
       ? outcome.status
       : undefined;
     if (status === 'SUCCEEDED' || status === 'FAILED') {
-      await applyPaymentResult(tx, payment, status, now);
-      return;
+      return applyPaymentResult(tx, payment, status, now);
     }
 
     const deadlineReached =
@@ -147,20 +151,31 @@ async function reconcileAttempt(
       payment.dispatchStartedAt !== null &&
       payment.dispatchStartedAt.getTime() + gatewayTimeoutMs <= now.getTime() &&
       !payment.startStatus;
+    const nextStatus =
+      deadlineReached || interruptedDispatch || status === 'OUTCOME_UNKNOWN'
+        ? PaymentStatus.TIMED_OUT
+        : payment.status;
+    timedOut =
+      nextStatus === PaymentStatus.TIMED_OUT && payment.status !== nextStatus;
     await tx.payment.update({
       where: { id: payment.id },
       data: {
         nextReconciliationAt: new Date(now.getTime() + scanIntervalMs),
-        status:
-          deadlineReached || interruptedDispatch || status === 'OUTCOME_UNKNOWN'
-            ? PaymentStatus.TIMED_OUT
-            : payment.status,
+        status: nextStatus,
         reconciliation: deadlineReached
           ? PaymentReconciliation.MANUAL_REVIEW_REQUIRED
           : payment.reconciliation,
       },
     });
+    if (
+      deadlineReached &&
+      payment.reconciliation !== PaymentReconciliation.MANUAL_REVIEW_REQUIRED
+    ) {
+      return 'MANUAL_REVIEW_REQUIRED';
+    }
   });
+  if (timedOut) countSignal('payment.apply.TIMED_OUT');
+  if (applied) countSignal(`payment.apply.${applied}`);
 }
 
 async function databaseClock(db: Pick<Prisma.TransactionClient, '$queryRaw'>) {

@@ -109,7 +109,7 @@ export async function applyPaymentResult(
       await releaseHeldResources(tx, booking.showtimeId, [reservation.id], now);
     }
     await recordResult(tx, payment.id, PaymentStatus.FAILED, null, now);
-    return;
+    return 'FAILED';
   }
 
   const expectedSeats = new Set(
@@ -135,8 +135,7 @@ export async function applyPaymentResult(
     );
 
   if (!fulfillable || !nextReservation) {
-    await recordUnfulfillableSuccess(tx, payment, now);
-    return;
+    return recordUnfulfillableSuccess(tx, payment, now);
   }
 
   const seatIds = Prisma.join(
@@ -159,8 +158,7 @@ export async function applyPaymentResult(
     SELECT (SELECT open FROM availability) AS open, count(*)::int AS count FROM changed
   `;
   if (!claim.open) {
-    await recordUnfulfillableSuccess(tx, payment, now);
-    return;
+    return recordUnfulfillableSuccess(tx, payment, now);
   }
   if (claim.count !== expectedSeats.size)
     throw new Error('Protected seat ownership changed while applying payment.');
@@ -175,22 +173,26 @@ export async function applyPaymentResult(
   await issueTickets(tx, items);
   await recordBookingConfirmation(tx, booking.id);
   await recordResult(tx, payment.id, PaymentStatus.SUCCEEDED, null, now);
+  return 'SUCCEEDED';
 }
 
-function recordUnfulfillableSuccess(
+async function recordUnfulfillableSuccess(
   tx: Prisma.TransactionClient,
   payment: Payment,
   now: Date,
 ) {
-  return recordResult(
+  const reconciliation =
+    payment.amountMinor > 0n
+      ? PaymentReconciliation.COMPENSATION_REQUIRED
+      : PaymentReconciliation.MANUAL_REVIEW_REQUIRED;
+  await recordResult(
     tx,
     payment.id,
     PaymentStatus.SUCCEEDED,
-    payment.amountMinor > 0n
-      ? PaymentReconciliation.COMPENSATION_REQUIRED
-      : PaymentReconciliation.MANUAL_REVIEW_REQUIRED,
+    reconciliation,
     now,
   );
+  return reconciliation;
 }
 
 async function recordResult(

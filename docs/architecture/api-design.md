@@ -6,6 +6,7 @@ Use versioned REST conventions if the existing app has none, DTO validation at e
 
 | Area | Operations | Access |
 |---|---|---|
+| Health | `GET /health`, `GET /ready` | Public probes, exempt from rate limits |
 | Auth | `POST /auth/register`, `POST /auth/login` | Public; throttled |
 | Catalogue | `GET /movies`, `GET /movies/:id`, `GET /cinemas`, `GET /cinemas/:id/showtimes`, `GET /showtimes/:id`, `GET /showtimes/:id/seats` | Public; only published/appropriate data |
 | Reservation | `POST /reservations`, `GET /reservations/:id`, `POST /reservations/:id/release` | Customer; owner checked |
@@ -14,9 +15,16 @@ Use versioned REST conventions if the existing app has none, DTO validation at e
 | Tickets | `GET /tickets/:id` | Customer, scoped to booking owner |
 | Cinema staff | `GET /admin/cinemas/:id/staff`, `PUT` and `DELETE /admin/cinemas/:id/staff/:staffId` | Admin |
 | Admission | `POST /tickets/validate` | Staff scoped to cinema |
-| Admin | CRUD/publish/archive movies; manage cinemas, rooms/layouts, showtimes/pricing, vouchers | Admin-only |
+| Admin | List and read movies and cinemas across lifecycle states; create and edit catalogue records, rooms/layouts, showtimes/pricing and vouchers | Admin-only |
 | Optional TMDB support | `GET /admin/tmdb/movies?query=...`, `GET /admin/tmdb/movies/:tmdbId`, `POST /admin/movies/import-tmdb` | Admin-only; backend calls TMDB; import persists a CineX-owned movie |
-| Payment webhook | `POST /webhooks/mock-payment` | Mock provider signature and 100 KiB body limit. Shared rate limits are planned in M5-T02. |
+| Payment webhook | `POST /webhooks/mock-payment` | Mock provider signature, 100 KiB body limit and shared quota per source IP. |
+
+`GET /health` checks application liveness. `GET /ready` returns `503` when
+PostgreSQL is unavailable and `200` with `status: degraded` when PostgreSQL
+responds and configured Redis is unavailable. The response contains dependency
+states only and has `Cache-Control: no-store`. The API generates the
+`X-Request-Id` UUID for every response and uses that value in error envelopes
+and correlated logs. See the [operations guide](../operations.md#health-and-observability).
 
 ### Implemented catalogue operations (M1-T03)
 
@@ -32,11 +40,12 @@ Admin/staff operational reads and writes must also enforce scope on the server. 
 
 Keep TMDB credentials and outbound calls in the backend integration adapter. Search/detail results are candidate data only: importing requires an explicit admin action and creates/updates a persisted CineX movie record. Public `GET /movies` and `GET /movies/:id` read CineX persistence only and must not proxy to TMDB. If TMDB is absent or down, manual admin catalogue operations and public CineX reads remain available.
 
-### Admin catalogue reads (planned, M5-T08)
+### Admin catalogue reads (M5-T06)
 
 - `GET /admin/movies` and `GET /admin/cinemas` require `ADMIN`. Both accept `page`, `limit`, and an optional `status`. Movie statuses are `DRAFT`, `PUBLISHED`, and `ARCHIVED`. Cinema statuses are `ACTIVE`, `INACTIVE`, and `ARCHIVED`. Without a status filter, the list includes all statuses.
 - Lists use the existing `{ data, meta }` pagination envelope and order by movie title or cinema name, then ID. `GET /admin/movies/:id` and `GET /admin/cinemas/:id` return `{ data }` with persisted editable fields and lifecycle state, including for records hidden from public reads.
 - Validate query values and UUIDs with the existing error conventions. Return `404` for a missing record, `401` for an unauthenticated caller, and `403` for an authenticated caller without the admin role.
+- Admin reads query PostgreSQL and return `Cache-Control: no-store`. Each list uses one database snapshot for its records and total count. The endpoints work with TMDB disabled. Public movie and cinema reads still apply the published and active visibility rules.
 
 ### Implemented room and seat operations (M1-T04)
 
@@ -62,14 +71,18 @@ Keep TMDB credentials and outbound calls in the backend integration adapter. Sea
 
 ## Request and response rules
 
-[OpenAPI contract for implemented endpoints](openapi.yaml) covers auth, users, catalogue, optional TMDB, rooms, seats, public and admin showtimes, and reservation creation, detail and release.
+The [OpenAPI contract](openapi.yaml) documents the implemented HTTP endpoints,
+including health probes, auth and profiles, catalogue and optional TMDB,
+showtime and inventory administration, reservations, bookings and payment,
+staff assignments, ticket admission and the mock payment webhook.
 
 - `POST /auth/register` returns `202 { "accepted": true }` for a valid request whether or not the normalized email is already registered. The client calls `POST /auth/login` to get tokens.
 
-- The API validates JSON bodies, path parameters, and query parameters with DTOs before invoking business services. Undeclared properties, unexpected query keys, and repeated scalar parameters return `400 VALIDATION_ERROR`. Routes without body fields accept an omitted body or an empty JSON object.
+- The API validates JSON bodies, path parameters, query parameters, and required application headers before invoking business services. Undeclared properties, including nested ones, unexpected query keys, and repeated scalar parameters return `400 VALIDATION_ERROR`. Routes without body fields accept an omitted body or an empty JSON object. Showtime and voucher timestamps include `Z` or a numeric UTC offset.
 - Send request bodies as `application/json`. Invalid JSON and non-object bodies return 400, bodies larger than 100 KiB return 413, and unsupported body media types return 415 on routes with body DTOs.
 - Integer fields in JSON require numbers; integer path/query values use decimal digits. UUIDs are normalized to lowercase. A movie PATCH may clear nullable metadata with `null`; movie title, runtime, genres, cinema fields, and optional TMDB movie IDs may be omitted but reject `null`.
-- Protected routes require a single Bearer authorization header. Missing or malformed credentials return 401, and insufficient permissions return 403. Services continue to enforce ownership, business rules, current state and transaction rules.
+- Protected routes require a single Bearer authorization header. Missing or invalid credentials return `401 UNAUTHENTICATED`, and insufficient permissions return `403 FORBIDDEN`. Services enforce ownership and scope after authentication. Foreign customer reservations, bookings and tickets return `404 RESOURCE_NOT_FOUND`.
+- Reservation creation, booking creation, booking cancellation and payment initiation require one `Idempotency-Key` header of 1–255 visible ASCII characters excluding comma. The principal and operation scope the key. Reusing it with a different normalized request returns `409 IDEMPOTENCY_KEY_REUSED`. Requests blocked by a shared quota return `429 RATE_LIMITED` with `Retry-After`.
 - Invalid requests return `{ "error": { "code": "VALIDATION_ERROR", "message": "Request data is invalid.", "requestId": "..." } }`. The same ID is sent in `X-Request-Id`. Error responses omit request values, parser errors, stack traces and database or provider details. A valid TMDB import request can still return `400 TMDB_RUNTIME_REQUIRED` if creating a movie requires runtime metadata that TMDB did not supply.
 - Reservation body identifies showtime and seat IDs only; reject duplicate IDs. Server returns reservation ID/status, held seat IDs and authoritative price summary, plus `expiresAt`. A conflict holds none of the requested seats.
 - Booking/payment inputs carry reservation or booking reference, voucher code where applicable, and mock scenario selection only where the development simulator exposes it. Client-submitted price, discount, booking-paid status, and redirect results are never trusted.
@@ -168,8 +181,17 @@ Keep TMDB credentials and outbound calls in the backend integration adapter. Sea
 
 Require `Idempotency-Key` on reservation creation, booking/payment initiation, and cancellation/refund mutations where retries can repeat effects. Scope to principal + operation; persist request fingerprint, in-progress/completed state, result/resource reference, and retention longer than retry/reconciliation windows. Concurrent same-key requests converge. Same key with different body returns 409 `IDEMPOTENCY_KEY_REUSED` and does not execute.
 
+Reservation creation, booking creation and cancellation, and payment initiation retry once if PostgreSQL transaction acquisition times out before the operation starts. Each acquisition attempt waits up to 10 seconds. If both attempts time out, the API returns `503 SERVICE_UNAVAILABLE`. The client can retry with the original idempotency key and payload.
+
 Use one error body, for example `{ "error": { "code": "SEAT_UNAVAILABLE", "message": "...", "requestId": "..." } }`. Map validation to 400, unauthenticated to 401, forbidden to 403, missing resource to 404, business/idempotency conflict to 409, and throttling to 429 with `Retry-After`. Include codes: `UNAUTHENTICATED`, `FORBIDDEN`, `RESOURCE_NOT_FOUND`, `VALIDATION_ERROR`, `SEAT_UNAVAILABLE`, `RESERVATION_EXPIRED`, `RESERVATION_NOT_OWNED`, `IDEMPOTENCY_KEY_REUSED`, `PAYMENT_OUTCOME_UNKNOWN`, `PAYMENT_FAILED`, `SHOWTIME_CLOSED`, `CANCELLATION_NOT_ALLOWED`, and `RATE_LIMITED`.
 
 ## Cache and limits
 
-Seat-map responses are snapshots and may be stale. A reservation command always checks PostgreSQL. Cache catalogue/showtime data with documented TTLs and invalidate/version after admin changes; invalidate seat-map display data after committed inventory transitions. Use atomic Redis rate-limit operations across backend instances, not controller-local counters. Define Redis-outage fallback per route and emit metrics. Limits do not substitute for auth, idempotency, or database constraints.
+Public movie, cinema and showtime lists and details can be cached for up to 30 seconds when Redis is configured. Committed catalogue, schedule and price changes invalidate the shared cache generation. The API reads PostgreSQL when Redis is unavailable. Seat-map responses continue to use committed PostgreSQL snapshots, including the latest prices and seat states at the time of the query. A reservation command always revalidates against PostgreSQL. See [catalogue cache operations](../operations.md#catalogue-cache).
+
+Shared Redis quotas apply across API instances. With Redis unavailable, public
+catalogue requests continue and the scoped sensitive routes return `503 SERVICE_UNAVAILABLE`
+with `Retry-After`. Over-quota requests return `429 RATE_LIMITED` and a
+`Retry-After` header. Rate-limited retries can be sent again with their original
+idempotency key. See [rate-limit operations](../operations.md#shared-rate-limits)
+for the endpoint matrix and default quotas.

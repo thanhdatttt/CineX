@@ -17,6 +17,7 @@ import { AcceptRequestInput, IdParamsDto } from '../common/request-validation';
 import { ValidateTicketDto } from './ticket-admission';
 import { UserRole } from '../generated/prisma/enums';
 import { TicketsService } from './tickets.service';
+import { RateLimit } from '../rate-limit/rate-limit.interceptor';
 
 @Controller('tickets')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -31,6 +32,7 @@ export class TicketsController {
   }
 
   @Post('validate')
+  @RateLimit('TICKET')
   @Roles(UserRole.STAFF)
   @AcceptRequestInput('body')
   @HttpCode(200)

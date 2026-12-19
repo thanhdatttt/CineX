@@ -18,6 +18,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { PublicationStatus } from '../generated/prisma/enums';
 
 export class CreateMovieDto {
   @Trim()
@@ -137,4 +138,10 @@ export class ListMoviesQueryDto extends PaginationQueryDto {
   @OptionalField()
   @IsEnum({ nowShowing: 'nowShowing', comingSoon: 'comingSoon' })
   filter?: 'nowShowing' | 'comingSoon';
+}
+
+export class ListAdminMoviesQueryDto extends PaginationQueryDto {
+  @OptionalField()
+  @IsEnum(PublicationStatus)
+  status?: PublicationStatus;
 }

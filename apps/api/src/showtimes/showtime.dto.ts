@@ -9,6 +9,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import {
+  OffsetInstant,
   OptionalField,
   PaginationQueryDto,
   Uuid,
@@ -48,10 +49,10 @@ export class CreateShowtimeDto {
   @Uuid()
   movieId!: string;
 
-  @IsDateString({ strict: true })
+  @OffsetInstant()
   startsAt!: string;
 
-  @IsDateString({ strict: true })
+  @OffsetInstant()
   endsAt!: string;
 
   @IsObject()
@@ -66,11 +67,11 @@ export class UpdateShowtimeDto {
   movieId?: string;
 
   @OptionalField()
-  @IsDateString({ strict: true })
+  @OffsetInstant()
   startsAt?: string;
 
   @OptionalField()
-  @IsDateString({ strict: true })
+  @OffsetInstant()
   endsAt?: string;
 
   @OptionalField()

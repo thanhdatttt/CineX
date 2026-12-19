@@ -6,6 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { verify } from 'jsonwebtoken';
+import { isUUID } from 'class-validator';
 import type { Request } from 'express';
 import { PrismaService } from '../database/prisma.service';
 import { AUTH_SETTINGS } from './auth.settings';
@@ -43,8 +44,13 @@ export class JwtAuthGuard implements CanActivate {
         audience: 'cinex-client',
         maxAge: this.settings.jwtAccessTokenTtlSeconds,
       });
-      if (typeof claims === 'string' || typeof claims.sub !== 'string') {
-        throw new Error('Invalid subject');
+      if (
+        typeof claims === 'string' ||
+        typeof claims.sub !== 'string' ||
+        !isUUID(claims.sub) ||
+        !Number.isSafeInteger(claims.exp)
+      ) {
+        throw new UnauthorizedException('Authentication required.');
       }
       subject = claims.sub;
     } catch {

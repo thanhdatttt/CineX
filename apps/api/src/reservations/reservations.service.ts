@@ -8,6 +8,7 @@ import { InventoryStatus, ReservationStatus } from '../generated/prisma/enums';
 import { ShowtimesService } from '../showtimes/showtimes.service';
 import type { CreateReservationDto } from './create-reservation.dto';
 import { runIdempotently } from '../common/idempotency';
+import { countSignal } from '../common/operational-metrics';
 import {
   expireActiveReservations,
   releaseHeldResources,
@@ -21,19 +22,39 @@ export class ReservationsService {
     private readonly showtimes: ShowtimesService,
   ) {}
 
-  create(userId: string, key: string, input: CreateReservationDto) {
+  async create(userId: string, key: string, input: CreateReservationDto) {
     const { showtimeId } = input;
     const seatIds = [...input.seatIds].sort();
     const requestHash = createHash('sha256')
       .update(JSON.stringify({ showtimeId, seatIds }))
       .digest('hex');
-    return runIdempotently(
-      this.db,
-      { principal: userId, operation: 'reservation.create', key },
-      requestHash,
-      (tx) => this.hold(tx, userId, showtimeId, seatIds),
-      { RESOURCE_NOT_FOUND: 404, SHOWTIME_CLOSED: 409, SEAT_UNAVAILABLE: 409 },
-    );
+    countSignal('reservation.attempt');
+    let expired = 0;
+    try {
+      const result = await runIdempotently(
+        this.db,
+        { principal: userId, operation: 'reservation.create', key },
+        requestHash,
+        async (tx) => {
+          const hold = await this.hold(tx, userId, showtimeId, seatIds);
+          expired = hold.expired;
+          return hold.response;
+        },
+        {
+          RESOURCE_NOT_FOUND: 404,
+          SHOWTIME_CLOSED: 409,
+          SEAT_UNAVAILABLE: 409,
+        },
+      );
+      countSignal('reservation.success');
+      countSignal('reservation.expired', expired);
+      return result;
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'SEAT_UNAVAILABLE') {
+        countSignal('reservation.conflict');
+      }
+      throw error;
+    }
   }
 
   detail(userId: string, id: string) {
@@ -119,7 +140,7 @@ export class ReservationsService {
       throw new ApiError(409, 'SHOWTIME_CLOSED', 'Showtime is closed.');
     }
 
-    await expireActiveReservations(
+    const expired = await expireActiveReservations(
       tx,
       showtimeId,
       due.map(({ id }) => id),
@@ -199,7 +220,7 @@ export class ReservationsService {
         'One or more seats are unavailable.',
       );
     }
-    return {
+    const response = {
       data: {
         id: reservation.id,
         status: reservation.status,
@@ -215,6 +236,7 @@ export class ReservationsService {
         },
       },
     };
+    return { response, expired };
   }
 }
 

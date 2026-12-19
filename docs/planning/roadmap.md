@@ -15,6 +15,40 @@ follows [ADR-005](../architecture/decisions/ADR-005-cancellation-and-refunds.md)
 The accepted retest passed 238 tests without skips, including regressions
 for the exact cutoff and concurrent admission and showtime locking.
 
+On 2026-12-17, the project owner approved [M5-T01](tasks/M5-T01-redis-cache.md).
+Public movie, cinema and showtime reads use Redis when configured and fall
+back to PostgreSQL when Redis is unavailable. Seat maps and reservation
+decisions continue to read PostgreSQL. See the [M5 progress record](milestones.md#m5--system-hardening).
+
+The project owner also approved [M5-T02](tasks/M5-T02-shared-rate-limits.md) on
+2026-12-17. API instances share Redis-backed quotas and return `429` with
+`Retry-After` when a quota is reached. During a Redis outage, scoped sensitive
+routes return `503` and public catalogue reads continue under [ADR-006](../architecture/decisions/ADR-006-redis-rate-limit-outage-policy.md).
+
+On 2026-12-19, the project owner approved [M5-T03](tasks/M5-T03-observability-and-health.md).
+The API provides liveness and dependency readiness probes. API and worker logs
+report request and operational metrics, including PostgreSQL outbox snapshots
+during Redis outages. See the [health and observability guide](../operations.md#health-and-observability).
+
+On 2026-12-19, the project owner approved [M5-T04](tasks/M5-T04-security-and-api-contract.md).
+The [OpenAPI contract](../architecture/openapi.yaml) documents the implemented
+routes, request constraints, authentication, idempotency and error responses.
+The API enforces nested request validation and checks access token claims
+before looking up the user's current status and role.
+
+On 2026-12-19, the project owner approved [M5-T05](tasks/M5-T05-required-architecture-docs.md).
+The architecture and operations docs describe the implemented reservation,
+expiry, payment and worker recovery flows. The README documents demo account
+setup on an isolated development database. The [reservation guide](../reservation-and-concurrency.md)
+records the observed PostgreSQL contention outcomes. The k6 report remains
+under [M7-T02](tasks/M7-T02-k6-contention-and-load.md).
+
+On 2026-12-19, the project owner approved [M5-T06](tasks/M5-T06-admin-catalogue-reads.md),
+completing approval of all [M5 tasks](milestones.md#m5--system-hardening). The
+admin UI can use the [catalogue read contract](../architecture/api-design.md#admin-catalogue-reads-m5-t06)
+to list and reopen movies and cinemas across lifecycle states. These reads use
+PostgreSQL directly and work with TMDB disabled.
+
 ### Foundation baseline (2026-11-11)
 
 M0 established the runnable React/TypeScript/Tailwind/Vite client and NestJS
@@ -33,7 +67,7 @@ acceptance evidence below for the checks recorded at the time.
 | M3 — Booking and payment | Server pricing, voucher quotas, payment adapter, verified webhooks and race recovery | M2 |
 | M4 — Tickets and operations | Ticket issuance/admission, recoverable async work, cancellation when policy is defined | M3 |
 | M5 — System hardening | Redis cache/rate limits, admin catalogue reads, observability, security and operational docs | M1–M4 |
-| M6 — CineX web UI | Customer booking flows, admin catalogue and scheduling, and staff ticket admission | Relevant API tasks in M1–M4, plus M5-T08 for the admin UI |
+| M6 — CineX web UI | Customer booking flows, admin catalogue and scheduling, and staff ticket admission | Relevant API tasks in M1–M4, plus [M5-T06](tasks/M5-T06-admin-catalogue-reads.md) for the admin UI |
 | M7 — Verified delivery | CI, Docker clean setup, concurrency/load evidence and completion report | M0–M6 for the final requirements audit |
 
 M5 and M6 can run in parallel. Each M6 task can start when its own dependencies are ready. M7 keeps its existing task dependencies, with the final requirements audit covering the UI work moved from M5 to M6.

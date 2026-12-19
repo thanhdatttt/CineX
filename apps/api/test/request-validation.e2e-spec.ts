@@ -1,4 +1,7 @@
+import { RateLimitService } from '../src/rate-limit/rate-limit.service';
+import { allowRequests } from './rate-limit.fixture';
 import type { ExecutionContext } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import type { Request } from 'express';
@@ -9,9 +12,12 @@ import { JwtAuthGuard } from '../src/auth/jwt-auth.guard';
 import { CinemasService } from '../src/cinemas/cinemas.service';
 import { ApiError } from '../src/common/api-error';
 import { configureHttp } from '../src/common/configure-http';
+import { startOperationalMetrics } from '../src/common/operational-metrics';
 import { PrismaService } from '../src/database/prisma.service';
 import { MoviesService } from '../src/movies/movies.service';
+import { ShowtimesService } from '../src/showtimes/showtimes.service';
 import { UsersService } from '../src/users/users.service';
+import { WebhooksService } from '../src/webhooks/webhooks.service';
 
 const id = '63b316d3-b197-44ed-a149-caac26a23cc4';
 const calls = {
@@ -28,6 +34,8 @@ const calls = {
   searchTmdb: jest.fn(),
   getTmdbCandidate: jest.fn(),
   importTmdbMovie: jest.fn(),
+  createShowtime: jest.fn(),
+  receiveWebhook: jest.fn(),
 };
 
 describe('Request validation (HTTP)', () => {
@@ -37,6 +45,8 @@ describe('Request validation (HTTP)', () => {
     process.env.JWT_SECRET ??=
       'e2e-test-secret-with-more-than-thirty-two-bytes';
     const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(RateLimitService)
+      .useValue(allowRequests)
       .overrideProvider(PrismaService)
       .useValue({})
       .overrideProvider(AuthService)
@@ -45,6 +55,10 @@ describe('Request validation (HTTP)', () => {
       .useValue(calls)
       .overrideProvider(MoviesService)
       .useValue(calls)
+      .overrideProvider(ShowtimesService)
+      .useValue({ create: calls.createShowtime })
+      .overrideProvider(WebhooksService)
+      .useValue({ receive: calls.receiveWebhook })
       .overrideProvider(CinemasService)
       .useValue(calls)
       .overrideGuard(JwtAuthGuard)
@@ -68,6 +82,89 @@ describe('Request validation (HTTP)', () => {
 
   beforeEach(() => jest.resetAllMocks());
   afterAll(async () => app?.close());
+
+  it('correlates safe logs on success and parser errors without recording request data', async () => {
+    const flushMetrics = startOperationalMetrics('api');
+    const log = jest
+      .spyOn(Logger.prototype, 'log')
+      .mockImplementation(() => {});
+    const errorLog = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => {});
+    const marker = 'sensitive-request-marker';
+    try {
+      const ok = await request(app.getHttpServer())
+        .get('/health')
+        .set('X-Request-Id', marker)
+        .set('Authorization', `Bearer ${marker}`)
+        .expect(200);
+      const rejected = await request(app.getHttpServer())
+        .post('/auth/login')
+        .set('Content-Type', 'application/json')
+        .set('X-Request-Id', marker)
+        .send(`{"password":"${marker}",`)
+        .expect(400);
+      calls.receiveWebhook.mockRejectedValueOnce(new Error(marker));
+      const failed = await request(app.getHttpServer())
+        .post('/webhooks/mock-payment')
+        .set('Content-Type', 'application/json')
+        .set('X-Mock-Payment-Signature', marker)
+        .send(JSON.stringify({ payment: marker }))
+        .expect(500);
+      const successId = String(ok.headers['x-request-id']);
+      const errorId = String(rejected.headers['x-request-id']);
+      const failureId = String(failed.headers['x-request-id']);
+      expect(successId).toMatch(/^[\da-f-]{36}$/);
+      expect(errorId).toMatch(/^[\da-f-]{36}$/);
+      expect(errorId).not.toBe(successId);
+      expect(rejected.body).toMatchObject({ error: { requestId: errorId } });
+      expect(log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'http_request',
+          requestId: successId,
+          route: '/health',
+          status: 200,
+        }),
+      );
+      expect(log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'http_request',
+          requestId: errorId,
+          route: 'unmatched',
+          status: 400,
+        }),
+      );
+      expect(log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'http_request',
+          requestId: failureId,
+          route: '/webhooks/mock-payment',
+          status: 500,
+        }),
+      );
+      expect(errorLog).toHaveBeenCalledWith({
+        event: 'http_error',
+        requestId: failureId,
+        status: 500,
+        code: 'INTERNAL_ERROR',
+      });
+      flushMetrics();
+      const metrics: unknown = log.mock.calls.at(-1)?.[0];
+      expect(metrics).toMatchObject({
+        event: 'operational_metrics',
+        processRole: 'api',
+        http: {
+          'POST /webhooks/mock-payment': { requests: 1, serverErrors: 1 },
+        },
+      });
+      expect(JSON.stringify(log.mock.calls)).not.toContain(marker);
+      expect(JSON.stringify(errorLog.mock.calls)).not.toContain(marker);
+    } finally {
+      flushMetrics();
+      log.mockRestore();
+      errorLog.mockRestore();
+    }
+  });
 
   it.each([
     '/health?unknown=1',
@@ -196,6 +293,34 @@ describe('Request validation (HTTP)', () => {
       await server.get('/movies').send({ title: 'unexpected' }).expect(400),
     );
     expectNoBusinessCalls();
+  });
+
+  it('rejects undeclared nested fields and offset-free showtime timestamps before the service', async () => {
+    const create = () => request(app.getHttpServer()).post('/admin/showtimes');
+    const startsAt = '2099-01-01T12:00:00+07:00';
+    const endsAt = '2099-01-01T14:00:00+07:00';
+    const prices = { STANDARD: 50_000, VIP: 80_000, COUPLE: 100_000 };
+    const body = {
+      cinemaId: id,
+      roomId: id,
+      movieId: id,
+      startsAt,
+      endsAt,
+      prices,
+    };
+    for (const invalid of [
+      { ...body, startsAt: '2099-01-01' },
+      { ...body, endsAt: '2099-01-01T14:00:00' },
+      { ...body, prices: { ...prices, extra: 1 } },
+      { ...body, prices: { ...prices, constructor: 'unexpected' } },
+    ]) {
+      expectError(await create().send(invalid).expect(400));
+    }
+    expect(calls.createShowtime).not.toHaveBeenCalled();
+
+    calls.createShowtime.mockResolvedValueOnce({ data: {} });
+    await create().send(body).expect(201, { data: {} });
+    expect(calls.createShowtime).toHaveBeenCalledWith(body);
   });
 
   it('passes normalized inputs and intentional nulls to business services', async () => {

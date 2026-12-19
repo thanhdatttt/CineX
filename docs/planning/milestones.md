@@ -80,13 +80,55 @@ All four M4 tasks have been accepted.
 
 ## M5 — System hardening
 
-Tasks: [M5-T01](tasks/M5-T01-redis-cache.md), [M5-T02](tasks/M5-T02-shared-rate-limits.md), [M5-T03](tasks/M5-T03-observability-and-health.md), [M5-T06](tasks/M5-T06-security-and-api-contract.md), [M5-T07](tasks/M5-T07-required-architecture-docs.md), [M5-T08](tasks/M5-T08-admin-catalogue-reads.md).
+Tasks: [M5-T01](tasks/M5-T01-redis-cache.md), [M5-T02](tasks/M5-T02-shared-rate-limits.md), [M5-T03](tasks/M5-T03-observability-and-health.md), [M5-T04](tasks/M5-T04-security-and-api-contract.md), [M5-T05](tasks/M5-T05-required-architecture-docs.md), [M5-T06](tasks/M5-T06-admin-catalogue-reads.md).
 
 **Exit:** Redis degradation follows ADR-006. Authorization, admin-only catalogue reads, operational signals, the API contract, and required docs are in place.
 
+**Progress (2026-12-17).** The project owner approved [M5-T01](tasks/M5-T01-redis-cache.md).
+All 82 unit tests and 164 E2E tests passed on disposable PostgreSQL 18 and
+Redis 7. Verification confirmed cache hits and invalidation across two API
+instances. With Redis stopped, 1,600 requests for one seat produced one
+successful hold and 1,599 `409 SEAT_UNAVAILABLE` responses.
+
+**Progress (2026-12-17).** The project owner approved [M5-T02](tasks/M5-T02-shared-rate-limits.md).
+After the IP normalization fix, all 82 unit tests and 169 E2E tests passed on
+disposable PostgreSQL 18 and Redis 7. Verification covered shared quotas across
+API instances, trusted proxy handling, login cooldown, and payment and webhook
+retries after throttling. When Redis stopped responding, public catalogue reads
+continued and sensitive operations returned `503`. Quota enforcement resumed
+when Redis recovered. See the [rate-limit operations guide](../operations.md#shared-rate-limits).
+
+**Progress (2026-12-19).** The project owner approved [M5-T03](tasks/M5-T03-observability-and-health.md).
+Independent verification passed 83 unit and 173 E2E tests on disposable
+PostgreSQL 18 and Redis 7. During a Redis pause, the worker continued to
+report current PostgreSQL outbox size and age. Queue counts returned after
+Redis resumed. See the [health and observability guide](../operations.md#health-and-observability).
+
+**Progress (2026-12-19).** The project owner approved [M5-T04](tasks/M5-T04-security-and-api-contract.md).
+Independent verification passed 84 unit and 174 E2E tests on disposable
+PostgreSQL 18 and Redis 7. All 62 OpenAPI operations matched the running API's
+router, and all 26 representative responses matched the contract. See the
+[OpenAPI contract](../architecture/openapi.yaml) and [security design](../architecture/security-design.md).
+
+**Progress (2026-12-19).** The project owner approved [M5-T05](tasks/M5-T05-required-architecture-docs.md).
+Independent verification confirmed that the five sequence diagrams and the
+component diagram matched the source, all 112 internal links and anchors in the
+changed documents resolved, and Docker Compose configuration passed with the
+Redis profile. The [reservation guide](../reservation-and-concurrency.md)
+records observed contention results. k6 scripts and performance measurements
+remain under [M7-T02](tasks/M7-T02-k6-contention-and-load.md).
+
+**Acceptance (2026-12-19).** The project owner approved [M5-T06](tasks/M5-T06-admin-catalogue-reads.md),
+completing approval of all six M5 tasks. The final verification passed 84 unit
+and 178 E2E tests on disposable PostgreSQL 18.7 and Redis 7.4.12 with no skips.
+It confirmed admin access to stored records in all lifecycle states with TMDB
+disabled, stable pagination and public visibility through Redis cache
+invalidation. The [admin catalogue contract](../architecture/api-design.md#admin-catalogue-reads-m5-t06)
+supplies the read endpoints required by M6-T06.
+
 ## M6 — CineX web UI
 
-M6 takes over the frontend scope from M5-T04 and M5-T05. Start each slice as its API dependencies become available. Read [DESIGN.md](../UI_reference/cinematic_prestige/DESIGN.md) and use the relevant [screenshots and HTML samples](../UI_reference/) for visual guidance. Use [the product requirements](../requirements.md#13-frontend-requirements) and the [API contract](../architecture/api-design.md) for application behavior.
+M6 covers the frontend work originally planned under M5. Start each slice as its API dependencies become available. Read [DESIGN.md](../UI_reference/cinematic_prestige/DESIGN.md) and use the relevant [screenshots and HTML samples](../UI_reference/) for visual guidance. Use [the product requirements](../requirements.md#13-frontend-requirements) and the [API contract](../architecture/api-design.md) for application behavior.
 
 Tasks
 
