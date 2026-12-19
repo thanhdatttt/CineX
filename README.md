@@ -2,6 +2,8 @@
 
 CineX is a movie ticket booking system designed to demonstrate transactional seat booking, idempotent payment handling, and recoverable background work. The API implements identity, catalogue browsing and scheduling, atomic seat holds, server-priced bookings, voucher redemption, and mock payment reconciliation. The web app is still a starter shell. The payment worker issues tickets at confirmation. Assigned staff can admit tickets once at their cinema. See the [admission API](docs/architecture/api-design.md#staff-assignments-and-admission).
 
+The [OpenAPI contract](docs/architecture/openapi.yaml) lists the implemented endpoints, request constraints, authentication, idempotency and response schemas. See the [API design](docs/architecture/api-design.md#request-and-response-rules) and [security design](docs/architecture/security-design.md) for the corresponding behavior and safeguards.
+
 ## Project layout
 
 - `apps/web/` — React, TypeScript, Tailwind CSS, and Vite client.

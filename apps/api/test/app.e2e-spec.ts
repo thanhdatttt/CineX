@@ -116,10 +116,11 @@ describe('AppController (e2e)', () => {
     await app.init();
   });
 
-  it('/ (GET)', () => {
+  it('returns the API greeting as plain text', () => {
     return request(app.getHttpServer())
       .get('/')
       .expect(200)
+      .expect('Content-Type', /^text\/plain;\s*charset=utf-8$/i)
       .expect('Hello World!');
   });
 

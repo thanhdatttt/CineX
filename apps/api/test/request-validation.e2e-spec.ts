@@ -15,6 +15,7 @@ import { configureHttp } from '../src/common/configure-http';
 import { startOperationalMetrics } from '../src/common/operational-metrics';
 import { PrismaService } from '../src/database/prisma.service';
 import { MoviesService } from '../src/movies/movies.service';
+import { ShowtimesService } from '../src/showtimes/showtimes.service';
 import { UsersService } from '../src/users/users.service';
 import { WebhooksService } from '../src/webhooks/webhooks.service';
 
@@ -33,6 +34,7 @@ const calls = {
   searchTmdb: jest.fn(),
   getTmdbCandidate: jest.fn(),
   importTmdbMovie: jest.fn(),
+  createShowtime: jest.fn(),
   receiveWebhook: jest.fn(),
 };
 
@@ -53,6 +55,8 @@ describe('Request validation (HTTP)', () => {
       .useValue(calls)
       .overrideProvider(MoviesService)
       .useValue(calls)
+      .overrideProvider(ShowtimesService)
+      .useValue({ create: calls.createShowtime })
       .overrideProvider(WebhooksService)
       .useValue({ receive: calls.receiveWebhook })
       .overrideProvider(CinemasService)
@@ -289,6 +293,34 @@ describe('Request validation (HTTP)', () => {
       await server.get('/movies').send({ title: 'unexpected' }).expect(400),
     );
     expectNoBusinessCalls();
+  });
+
+  it('rejects undeclared nested fields and offset-free showtime timestamps before the service', async () => {
+    const create = () => request(app.getHttpServer()).post('/admin/showtimes');
+    const startsAt = '2099-01-01T12:00:00+07:00';
+    const endsAt = '2099-01-01T14:00:00+07:00';
+    const prices = { STANDARD: 50_000, VIP: 80_000, COUPLE: 100_000 };
+    const body = {
+      cinemaId: id,
+      roomId: id,
+      movieId: id,
+      startsAt,
+      endsAt,
+      prices,
+    };
+    for (const invalid of [
+      { ...body, startsAt: '2099-01-01' },
+      { ...body, endsAt: '2099-01-01T14:00:00' },
+      { ...body, prices: { ...prices, extra: 1 } },
+      { ...body, prices: { ...prices, constructor: 'unexpected' } },
+    ]) {
+      expectError(await create().send(invalid).expect(400));
+    }
+    expect(calls.createShowtime).not.toHaveBeenCalled();
+
+    calls.createShowtime.mockResolvedValueOnce({ data: {} });
+    await create().send(body).expect(201, { data: {} });
+    expect(calls.createShowtime).toHaveBeenCalledWith(body);
   });
 
   it('passes normalized inputs and intentional nulls to business services', async () => {

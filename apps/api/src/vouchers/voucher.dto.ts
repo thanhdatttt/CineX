@@ -1,28 +1,24 @@
 import { applyDecorators } from '@nestjs/common';
 import {
   IsBoolean,
-  IsDateString,
   IsEnum,
   IsInt,
-  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import { IsText, OptionalField, Trim } from '../common/request-validation';
+import {
+  IsText,
+  OffsetInstant,
+  OptionalField,
+  Trim,
+} from '../common/request-validation';
 import { DiscountType } from '../generated/prisma/enums';
 
 export function VoucherCode() {
   return applyDecorators(Trim(), IsText(), MinLength(1), MaxLength(64));
-}
-
-function VoucherInstant() {
-  return applyDecorators(
-    IsDateString({ strict: true }),
-    Matches(/(?:Z|[+-]\d{2}:\d{2})$/i),
-  );
 }
 
 function VoucherInteger(minimum: number) {
@@ -56,10 +52,10 @@ export class CreateVoucherDto {
   @NullableVoucherInteger(1)
   usageLimit?: number | null;
 
-  @VoucherInstant()
+  @OffsetInstant()
   startsAt!: string;
 
-  @VoucherInstant()
+  @OffsetInstant()
   endsAt!: string;
 
   @OptionalField()
@@ -91,11 +87,11 @@ export class UpdateVoucherDto {
   usageLimit?: number | null;
 
   @OptionalField()
-  @VoucherInstant()
+  @OffsetInstant()
   startsAt?: string;
 
   @OptionalField()
-  @VoucherInstant()
+  @OffsetInstant()
   endsAt?: string;
 
   @OptionalField()

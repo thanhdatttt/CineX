@@ -30,6 +30,12 @@ The API provides liveness and dependency readiness probes. API and worker logs
 report request and operational metrics, including PostgreSQL outbox snapshots
 during Redis outages. See the [health and observability guide](../operations.md#health-and-observability).
 
+On 2026-12-19, the project owner approved [M5-T04](tasks/M5-T04-security-and-api-contract.md).
+The [OpenAPI contract](../architecture/openapi.yaml) documents the implemented
+routes, request constraints, authentication, idempotency and error responses.
+The API enforces nested request validation and checks access token claims
+before looking up the user's current status and role.
+
 ### Foundation baseline (2026-11-11)
 
 M0 established the runnable React/TypeScript/Tailwind/Vite client and NestJS

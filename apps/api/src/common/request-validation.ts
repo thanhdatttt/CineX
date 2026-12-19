@@ -12,9 +12,11 @@ import {
 import { Reflector } from '@nestjs/core';
 import { Transform } from 'class-transformer';
 import {
+  IsDateString,
   IsInt,
   IsString,
   IsUUID,
+  Matches,
   Max,
   Min,
   NotContains,
@@ -84,17 +86,25 @@ export class RequestValidationPipe extends ValidationPipe {
 
   override transform(value: unknown, metadata: ArgumentMetadata) {
     if (metadata.type !== 'custom' && metadata.data === undefined) {
-      if (!isObject(value)) throw new BadRequestException();
-
-      // Nest and class-transformer discard some keys before whitelisting.
-      if (
-        Object.keys(value).some((key) => Object.hasOwn(Object.prototype, key))
-      ) {
+      if (!isObject(value) || containsReservedKey(value)) {
         throw new BadRequestException();
       }
     }
     return super.transform(value, metadata);
   }
+}
+
+// Nest and class-transformer discard some keys before DTO whitelisting.
+function containsReservedKey(value: object): boolean {
+  const pending: object[] = [value];
+  for (const current of pending) {
+    for (const key of Object.keys(current)) {
+      if (Object.hasOwn(Object.prototype, key)) return true;
+      const child = (current as Record<string, unknown>)[key];
+      if (typeof child === 'object' && child !== null) pending.push(child);
+    }
+  }
+  return false;
 }
 
 function isObject(value: unknown): value is object {
@@ -117,6 +127,13 @@ export function IsText(options?: ValidationOptions) {
 
 export function OptionalField() {
   return ValidateIf((_, value: unknown) => value !== undefined);
+}
+
+export function OffsetInstant() {
+  return applyDecorators(
+    IsDateString({ strict: true }),
+    Matches(/(?:Z|[+-]\d{2}:\d{2})$/i),
+  );
 }
 
 export function DecimalInteger() {

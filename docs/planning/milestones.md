@@ -104,6 +104,12 @@ PostgreSQL 18 and Redis 7. During a Redis pause, the worker continued to
 report current PostgreSQL outbox size and age. Queue counts returned after
 Redis resumed. See the [health and observability guide](../operations.md#health-and-observability).
 
+**Progress (2026-12-19).** The project owner approved [M5-T04](tasks/M5-T04-security-and-api-contract.md).
+Independent verification passed 84 unit and 174 E2E tests on disposable
+PostgreSQL 18 and Redis 7. All 62 OpenAPI operations matched the running API's
+router, and all 26 representative responses matched the contract. See the
+[OpenAPI contract](../architecture/openapi.yaml) and [security design](../architecture/security-design.md).
+
 ## M6 — CineX web UI
 
 M6 covers the frontend work originally planned under M5. Start each slice as its API dependencies become available. Read [DESIGN.md](../UI_reference/cinematic_prestige/DESIGN.md) and use the relevant [screenshots and HTML samples](../UI_reference/) for visual guidance. Use [the product requirements](../requirements.md#13-frontend-requirements) and the [API contract](../architecture/api-design.md) for application behavior.
