@@ -1,7 +1,8 @@
 # Payment and idempotency
 
-Milestone 3 implements customer booking and voucher redemption, mock payment
-initiation, signed webhook receipt, and asynchronous payment application.
+CineX creates a booking from an active hold, applies vouchers, initiates a
+mock or internal payment and reconciles the outcome asynchronously. A signed
+webhook is one source of authoritative outcomes.
 See the [API contract](architecture/api-design.md#booking-creation-and-history),
 [database transaction boundaries](architecture/database-design.md#transaction-boundaries),
 [expiry decision](architecture/decisions/ADR-003-payment-and-reservation-expiry.md)
@@ -36,11 +37,13 @@ and [idempotency decision](architecture/decisions/ADR-004-idempotency-and-webhoo
 ## Request and event replay
 
 PostgreSQL scopes each `Idempotency-Key` to the authenticated customer and
-operation. `booking.create` fingerprints the normalized reservation ID
-and voucher code. `payment.start` fingerprints the booking ID and effective
-mock scenario. Within seven days, the same request replays the recorded
-result. A changed fingerprint returns `409 IDEMPOTENCY_KEY_REUSED`. A
-concurrent payment start may return `409 IDEMPOTENCY_IN_PROGRESS` until the
+operation. `reservation.create` fingerprints the showtime and sorted seat IDs.
+`booking.create` fingerprints the normalized reservation ID and voucher code.
+`payment.start` fingerprints the booking ID and effective mock scenario.
+`booking.cancel` fingerprints the booking ID and trimmed reason. Within seven
+days, the same request replays the recorded result. A changed fingerprint
+returns `409 IDEMPOTENCY_KEY_REUSED`. A concurrent payment start may return
+`409 IDEMPOTENCY_IN_PROGRESS` until the
 initiation result is saved. To see changes since the original response,
 read `GET /bookings/:id`.
 
@@ -61,7 +64,8 @@ sequenceDiagram
     participant Simulator
     participant API
     participant DB as PostgreSQL
-    participant Worker
+    participant Worker as Payment worker
+    participant Delivery as Outbox worker
     Simulator->>API: Send signed success
     API->>API: Verify raw signature and schema
     API->>DB: Match attempt and commit RECEIVED receipt
@@ -69,7 +73,8 @@ sequenceDiagram
     API-->>Simulator: 200 received
     Worker->>DB: Lock showtime then payment and recheck protected seats
     Worker->>DB: Confirm sale, book seats, issue tickets, insert outbox event and mark receipt PROCESSED atomically
-    Worker->>DB: Later, record simulated notification and mark event published atomically
+    Delivery->>DB: Reread committed event and booking
+    Delivery->>DB: Record simulated delivery and publication atomically
 ```
 
 ### Timeout followed by delayed success
@@ -90,9 +95,14 @@ sequenceDiagram
     Note over Worker,DB: Original hold expiry leaves PAYMENT_PENDING seats protected
     Worker->>Mock: Look up attempt outside the transaction
     Mock-->>Worker: Verified late success
-    Worker->>DB: Apply once if original seats and showtime are still eligible
-    Customer->>API: Read booking status
-    API-->>Customer: CONFIRMED when the sale committed
+    Worker->>DB: Lock showtime then payment and recheck original seats
+    alt Original protected seats still eligible and showtime open
+        Worker->>DB: Commit confirmation, booked seats, tickets and outbox
+        Customer->>API: Read booking status
+        API-->>Customer: CONFIRMED
+    else Paid success cannot be fulfilled
+        Worker->>DB: Save COMPENSATION_REQUIRED and preserve current ownership
+    end
 ```
 
 ### Duplicate webhook
@@ -109,7 +119,8 @@ sequenceDiagram
     Simulator->>API: Send the same event again
     API->>DB: Attempt receipt insert and keep existing row
     API-->>Simulator: 200 received
-    Worker->>DB: Apply once and mark receipt PROCESSED
+    Worker->>DB: Lock showtime then payment and reread receipt
+    Worker->>DB: Apply once and mark receipt PROCESSED in the same transaction
 ```
 
 ## Reconciliation and recovery
@@ -119,7 +130,7 @@ sequenceDiagram
 | Verified success while every protected seat is still owned and the showtime is open | Set the attempt to `SUCCEEDED`, confirm the reservation and booking, move all seats to `BOOKED` and issue one ticket per item in one transaction. Keep voucher usage. |
 | Definitive failure for a protected booking | Mark the booking `PAYMENT_FAILED`, expire the hold, release its still-owned seats, and restore voucher usage once. A late failure leaves an accepted success intact. |
 | Unknown result at the deadline | Record `MANUAL_REVIEW_REQUIRED`, keep protected seats and voucher usage, and continue scheduled lookup. The deadline defaults to 30 minutes. |
-| Verified success after ownership is lost or the showtime closes | Record `COMPENSATION_REQUIRED` for a paid attempt or `MANUAL_REVIEW_REQUIRED` for an internal no-charge attempt. Preserve current seat ownership. These markers record the need for review. Automatic compensation and operator actions are outside M3 scope. |
+| Verified success after ownership is lost or the showtime closes | Record `COMPENSATION_REQUIRED` for a paid attempt or `MANUAL_REVIEW_REQUIRED` for an internal no-charge attempt. Preserve current seat ownership. The worker records the need for review. CineX has no automatic compensation flow or operator endpoint for resolving these markers. |
 
 The reservation expiry worker also scans up to 100 received webhooks and
 100 due attempts per run. BullMQ schedules scans every five seconds.
@@ -129,6 +140,9 @@ with the same database and mock signing configuration as the API. After
 restart, check the booking detail for saved progress. If repeated scans
 fail, use the sanitized worker diagnostic code and confirm PostgreSQL and
 Redis connectivity before restarting the worker.
+
+See the [incident runbook](operations.md#recover-reservation-and-payment-scans)
+for post-restart checks and handling of unresolved payments.
 
 The [M3 acceptance record](planning/milestones.md#m3--booking-and-payment)
 links each task and its verification. The final evidence covers duplicate

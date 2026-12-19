@@ -11,7 +11,16 @@ The core invariant is one active owner at most for each `(showtime, seat)`, incl
 
 Use Neon-hosted PostgreSQL as the source of truth in every environment and Prisma for schema/migrations. Store one `ShowtimeSeat` inventory row per screening and physical seat, with unique `(showtime_id, seat_id)`. Do not put availability on the reusable physical `Seat`. Development and integration tests use isolated Neon databases/branches, never a PostgreSQL service in Docker and never production credentials/data.
 
-For a reservation, begin a short transaction, select the requested inventory rows `FOR UPDATE` in deterministic seat-ID order, verify all rows exist for the selected showtime and are available (or safely reclaimable), then update ownership/state and insert reservation/items/idempotency result. If any row fails validation, roll back the entire transaction. Use parameterized raw SQL for locking if the Prisma API in use does not provide it. Retain conditional state-and-owner updates and unique constraints as defenses on every path.
+For a reservation, begin a short transaction and acquire the scoped
+idempotency advisory lock, then lock the showtime row and affected inventory
+rows `FOR UPDATE` by ascending `showtime_seats.seat_id` (the physical seat ID).
+Verify all requested
+rows exist for the showtime and are available or safely reclaimable. Update
+ownership and write the reservation, items and idempotency result together.
+If any requested row fails validation, roll back the domain writes. A
+savepoint allows a deterministic failure response to be recorded for replay.
+Use parameterized raw SQL for locking when needed. Conditional state and owner
+updates and unique constraints also enforce this boundary.
 
 Use the same database transaction discipline for payment protection/application, voucher quota redemption, expiry/release, ticket admission, and outbox insertion. Commit the payment attempt/protected reservation before calling the gateway. A release must match the reservation currently owning a seat. A confirmed booking cannot be overwritten. Payment-pending ownership is protected through its configured reconciliation deadline; expiry alone cannot free it.
 
@@ -26,3 +35,6 @@ Use the same database transaction discipline for payment protection/application,
 Use consistent lock ordering to reduce deadlocks and keep lock transactions small. Handle database serialization/deadlock conflicts as retryable only under bounded policy and idempotency. Add PostgreSQL integration tests for multi-seat rollback, concurrent single-seat contention, expiry/new-owner race, payment-start/expiry race, duplicate webhooks, voucher final-use contention, and ticket double-scan. Provide k6 contention scripts and record environment, VUs, duration, request rate, latency, errors, and invariant results only after execution.
 
 Room layout and price changes must not alter historical sales: prevent destructive layout edits after inventory exists or version/snapshot layouts, and persist charged price snapshots on reservation/booking items.
+
+See the [reservation and concurrency guide](../../reservation-and-concurrency.md)
+for the lock order, worker expiry and observed verification results.

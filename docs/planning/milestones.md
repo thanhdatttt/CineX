@@ -110,6 +110,14 @@ PostgreSQL 18 and Redis 7. All 62 OpenAPI operations matched the running API's
 router, and all 26 representative responses matched the contract. See the
 [OpenAPI contract](../architecture/openapi.yaml) and [security design](../architecture/security-design.md).
 
+**Progress (2026-12-19).** The project owner approved [M5-T05](tasks/M5-T05-required-architecture-docs.md).
+Independent verification confirmed that the five sequence diagrams and the
+component diagram matched the source, all 112 internal links and anchors in the
+changed documents resolved, and Docker Compose configuration passed with the
+Redis profile. The [reservation guide](../reservation-and-concurrency.md)
+records observed contention results. k6 scripts and performance measurements
+remain under [M7-T02](tasks/M7-T02-k6-contention-and-load.md).
+
 ## M6 — CineX web UI
 
 M6 covers the frontend work originally planned under M5. Start each slice as its API dependencies become available. Read [DESIGN.md](../UI_reference/cinematic_prestige/DESIGN.md) and use the relevant [screenshots and HTML samples](../UI_reference/) for visual guidance. Use [the product requirements](../requirements.md#13-frontend-requirements) and the [API contract](../architecture/api-design.md) for application behavior.

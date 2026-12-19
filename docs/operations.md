@@ -132,6 +132,40 @@ expiry, webhook receipts and payment lookups. `cinex-outbox` handles simulated
 booking confirmations independently. Both schedules run every five seconds.
 There is no external mail delivery. Only new confirmations create events.
 
+## Recover reservation and payment scans
+
+1. Check `/health` for process liveness and `/ready` for database and Redis
+   status. During a Redis incident, the public catalogue can still read
+   PostgreSQL. Scoped sensitive operations can return `503` with `Retry-After`.
+   The worker needs both dependencies to process new jobs.
+2. Check the sanitized scan failure code, job ID and attempt in the worker
+   logs. Restore the selected PostgreSQL and Redis connections and resolve
+   the underlying error before restarting the worker. With the Redis
+   Compose profile, inspect logs and restart the existing service with:
+
+   ```sh
+   docker compose -f infrastructure/docker/compose.yml --profile redis logs --tail=100 expiry-worker
+   docker compose -f infrastructure/docker/compose.yml --profile redis restart expiry-worker
+   ```
+
+   If the worker container was removed, run `docker compose -f infrastructure/docker/compose.yml --profile redis up -d expiry-worker`.
+   For a host-run worker, restart it using `npm run start:expiry --prefix apps/api`
+   with the same database, Redis and mock payment configuration as the API.
+   Startup registers both recurring schedules, including after Redis data loss.
+3. Watch for fresh queue snapshots and successful scan progress. Use the
+   owner's reservation and booking detail endpoints to check affected work.
+   An overdue `ACTIVE` reservation may read as expired before its inventory
+   is reclaimed. A `PAYMENT_PENDING` reservation keeps its seats while the
+   payment outcome remains unknown. PostgreSQL retains attempts and signed
+   webhook receipts across restarts. Repeat a timed-out client mutation
+   with the original key and body once connectivity has recovered.
+4. For `MANUAL_REVIEW_REQUIRED`, reconcile using the stored booking and
+   provider reference and an authoritative payment result. Keep pending
+   ownership protected while the outcome remains unknown. Escalate a
+   `COMPENSATION_REQUIRED` result for operator handling. The outbox replay
+   command only recovers simulated notifications. See the
+   [payment outcomes](payment-and-idempotency.md#reconciliation-and-recovery).
+
 ## Event and delivery
 
 The confirmation transaction inserts one `outbox_events` row alongside the

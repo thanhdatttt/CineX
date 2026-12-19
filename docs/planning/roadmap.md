@@ -36,6 +36,13 @@ routes, request constraints, authentication, idempotency and error responses.
 The API enforces nested request validation and checks access token claims
 before looking up the user's current status and role.
 
+On 2026-12-19, the project owner approved [M5-T05](tasks/M5-T05-required-architecture-docs.md).
+The architecture and operations docs describe the implemented reservation,
+expiry, payment and worker recovery flows. The README documents demo account
+setup on an isolated development database. The [reservation guide](../reservation-and-concurrency.md)
+records the observed PostgreSQL contention outcomes. The k6 report remains
+under [M7-T02](tasks/M7-T02-k6-contention-and-load.md).
+
 ### Foundation baseline (2026-11-11)
 
 M0 established the runnable React/TypeScript/Tailwind/Vite client and NestJS

@@ -117,6 +117,32 @@ Admission opens 30 minutes before showtime and closes exactly 15 minutes after
 the scheduled start. Only a successful first scan grants entry. A repeat
 returns `409 TICKET_ALREADY_USED`, including after a lost success response.
 
+### Demo accounts on an isolated development database
+
+The development seed creates a published sample movie, a cinema, one room
+and two seats. Register accounts and schedule a future showtime to try a
+complete booking. Use the [OpenAPI request schemas](docs/architecture/openapi.yaml)
+for account registration, scheduling and staff assignment.
+
+1. Set `REDIS_URL` for the local API and start Redis and the worker. Register
+   three separate accounts with `POST /auth/register` using locally chosen
+   emails and passwords. Each registration creates a `CUSTOMER` account.
+   Use `POST /auth/login` to obtain that account's access token and user ID.
+2. With the API development database selected, open Prisma Studio using
+   `npm run db:studio --prefix apps/api`. In `users` (`User` in the Prisma
+   schema), change only the two intended demo accounts to `ADMIN` and `STAFF`
+   by their IDs. Leave the booking account as `CUSTOMER`. Use this setup step
+   only on the isolated development database.
+3. Log in as the demo admin. Use `GET /cinemas` to find the seeded cinema,
+   then `GET /admin/cinemas/{cinemaId}/rooms` to find the room. Use
+   `POST /admin/showtimes` with the seeded movie, a future time and prices
+   for all three seat types. Assign the staff account using the endpoint
+   in [staff access](#staff-access-for-m4-t02).
+4. Use the customer account to hold a seat and follow the [mock payment
+   flow](#internal-mock-payment-adapter). After confirmation, read the
+   customer's ticket and use the staff account to try admission at the
+   assigned cinema within the documented window.
+
 ### Copy an existing PostgreSQL database to Neon
 
 Prisma Migrate transfers the schema, not existing rows. If you already have data in another PostgreSQL database, create the Neon database/branch, take a dump from the source, and restore it into the Neon target using PostgreSQL's `pg_dump` and `pg_restore` tools. Verify the target URL and backup before restoring; a restore can overwrite objects in the destination. For a schema-only setup with no existing data, use the Prisma migration commands above instead.
@@ -202,6 +228,16 @@ The API and worker send structured JSON logs to their normal container streams.
 See [health and observability](docs/operations.md#health-and-observability) for
 probe status codes and how to interpret the metrics.
 
+## Troubleshooting
+
+| Symptom | Check and recover |
+| --- | --- |
+| API does not start or `/ready` returns `503` | Check the startup log, the required API settings, the selected PostgreSQL connection and migration status. The target must be the intended isolated database for development or tests. |
+| `/ready` returns `degraded`, or login/booking returns `503` with `Retry-After: 2` | Check Redis configuration and connectivity. Use `redis://redis:6379` inside Compose and the published Redis address for a host-run API. Check `/ready` and retry once Redis is available. |
+| `POST /bookings` returns `503` without `Retry-After` | The API can return this when both attempts to acquire a PostgreSQL transaction time out. Check `/ready`, database connectivity and connection pool saturation. Once recovered, retry with the original `Idempotency-Key` and request body. See [transaction acquisition behavior](docs/architecture/api-design.md#idempotency-and-errors). |
+| Holds or pending payments stop progressing | Check worker logs and restart the worker after restoring dependencies. Follow the [scan recovery steps](docs/operations.md#recover-reservation-and-payment-scans). |
+| Simulated booking notifications build up | Build the API and run `npm run outbox --prefix apps/api -- status` against the intended database. Follow the [outbox recovery and replay guide](docs/operations.md#recovery-and-replay). |
+
 ## Quality commands
 
 Run from the repository root:
@@ -226,4 +262,6 @@ To run only the 1,000-request single-seat contention test against the selected P
 NODE_OPTIONS=--experimental-vm-modules npm run test:e2e -- -t '1000 concurrent customers'
 ```
 
-The test expects one `201`, 999 `409 SEAT_UNAVAILABLE` responses, and exactly one active owner in PostgreSQL. See the [M2 verification record](docs/planning/tasks/M2-T05-reservation-correctness-evidence.md) for the results with Redis running and stopped.
+The test expects one `201`, 999 `409 SEAT_UNAVAILABLE` responses, and exactly
+one active owner in PostgreSQL. See [reservation and concurrency](docs/reservation-and-concurrency.md#observed-contention-results)
+for observed runs, their environment and the scope of the correctness evidence.
