@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Sign In — Aura Cinemas</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary": "#303037",
+            "primary-container": "#f5c518",
+            "outline": "#9a9078",
+            "secondary-container": "#c89a00",
+            "background": "#131317",
+            "surface-container-high": "#2a292e",
+            "surface-variant": "#353439",
+            "on-tertiary-container": "#55545c",
+            "secondary": "#f2c034",
+            "surface-container": "#1f1f23",
+            "secondary-fixed": "#ffdf96",
+            "outline-variant": "#4e4633",
+            "on-secondary-container": "#473500",
+            "on-primary-fixed-variant": "#584400",
+            "on-primary-container": "#695200",
+            "tertiary-container": "#cbc9d3",
+            "tertiary-fixed": "#e4e1eb",
+            "on-secondary": "#3e2e00",
+            "on-background": "#e4e1e7",
+            "on-error": "#690005",
+            "surface-container-highest": "#353439",
+            "tertiary-fixed-dim": "#c7c5ce",
+            "surface-container-low": "#1b1b1f",
+            "surface": "#131317",
+            "on-tertiary-fixed": "#1b1b22",
+            "on-surface": "#e4e1e7",
+            "on-primary-fixed": "#241a00",
+            "inverse-surface": "#e4e1e7",
+            "inverse-primary": "#745b00",
+            "inverse-on-surface": "#303034",
+            "on-primary": "#3d2f00",
+            "on-secondary-fixed": "#251a00",
+            "primary-fixed-dim": "#f0c110",
+            "surface-container-lowest": "#0e0e12",
+            "on-surface-variant": "#d1c5ac",
+            "surface-dim": "#131317",
+            "on-error-container": "#ffdad6",
+            "surface-bright": "#39393d",
+            "error-container": "#93000a",
+            "primary": "#ffe5a0",
+            "primary-fixed": "#ffe08b",
+            "on-tertiary-fixed-variant": "#46464e",
+            "secondary-fixed-dim": "#f2c034",
+            "tertiary": "#e8e5ef",
+            "error": "#ffb4ab",
+            "on-secondary-fixed-variant": "#5a4400",
+            "surface-tint": "#f0c110"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1.5rem",
+            "margin": "2rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "space-xl": "2.5rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem",
+            "gutter-sm": "1rem",
+            "margin-mobile": "1rem"
+          },
+          "fontFamily": {
+            "headline-xl-mobile": ["Space Grotesk"],
+            "headline-sm": ["Space Grotesk"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"],
+            "label-lg": ["Space Grotesk"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "headline-xl": ["Space Grotesk"],
+            "label-md": ["Space Grotesk"],
+            "headline-lg": ["Space Grotesk"],
+            "title-md": ["Plus Jakarta Sans"],
+            "label-sm": ["Space Grotesk"],
+            "headline-md": ["Space Grotesk"],
+            "headline-lg-mobile": ["Space Grotesk"]
+          },
+          "fontSize": {
+            "headline-xl-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "0em", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "26px", "fontWeight": "400" }],
+            "headline-xl": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.06em", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "title-md": ["18px", { "lineHeight": "26px", "fontWeight": "600" }],
+            "label-sm": ["10px", { "lineHeight": "14px", "letterSpacing": "0.08em", "fontWeight": "700" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.01em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .gold-glow {
+      box-shadow: 0 0 24px rgba(245, 197, 24, 0.28);
+    }
+    .gold-glow:hover {
+      box-shadow: 0 0 32px rgba(212, 165, 20, 0.48);
+    }
+    .ambient-rim {
+      box-shadow: inset 0 1px 0 rgba(245, 197, 24, 0.25);
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md min-h-screen flex flex-col antialiased selection:bg-primary-container selection:text-on-primary-fixed">
+<!-- TopNavBar -->
+<header class="sticky top-0 z-50 w-full bg-surface/85 dark:bg-surface/85 backdrop-blur-md shadow-lg dark:shadow-lg">
+<div class="flex justify-between items-center w-full max-w-7xl mx-auto px-8 py-4">
+<a class="text-headline-md font-headline-md font-bold tracking-tight text-primary dark:text-primary flex items-center gap-2.5" href="#">
+<span class="material-symbols-outlined text-primary-container text-headline-md" data-icon="theaters">theaters</span>
+<span>Aura Cinemas</span>
+</a>
+<nav class="hidden md:flex items-center gap-8">
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-surface-variant hover:text-primary dark:hover:text-primary transition-colors duration-200" href="#">Now Showing</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-surface-variant hover:text-primary dark:hover:text-primary transition-colors duration-200" href="#">Experiences</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-on-surface-variant hover:text-primary dark:hover:text-primary transition-colors duration-200" href="#">Membership</a>
+</nav>
+<div class="flex items-center gap-4">
+<a class="hidden sm:inline-flex text-label-lg font-label-lg text-on-surface-variant hover:text-primary transition-colors duration-200" href="#">Continue as Guest</a>
+<a class="inline-flex items-center justify-center rounded-full bg-primary-container text-on-primary-fixed font-label-lg text-label-lg px-5 py-2.5 gold-glow active:scale-95 transition-all duration-200" href="#">Join VIP</a>
+</div>
+</div>
+</header>
+<!-- Main Split-Screen Content -->
+<main class="flex-1 flex items-center justify-center px-4 sm:px-8 py-10 lg:py-16 relative overflow-hidden">
+<!-- Subtle Ambient Background Glow -->
+<div class="pointer-events-none absolute -top-40 -left-40 w-96 h-96 rounded-full bg-primary-container/10 blur-3xl"></div>
+<div class="pointer-events-none absolute -bottom-40 -right-40 w-96 h-96 rounded-full bg-secondary-container/10 blur-3xl"></div>
+<div class="w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+<!-- Left Column: Atmospheric Luxury Cinema Lounge & 70mm Projection Visual -->
+<div class="lg:col-span-6 relative rounded-lg overflow-hidden border border-outline-variant/30 bg-surface-container-low min-h-[420px] lg:min-h-[640px] flex flex-col justify-end group">
+<img class="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105" data-alt="An atmospheric luxury private cinema screening lounge with deep midnight dark walls, warm golden projection light beams cutting through subtle haze from a 70mm film projector, plush velvet reclining seats, and brass accents. The mood is exclusive, decadent, and cinematic, matching a dark-mode prestige aesthetic with deep charcoal shadows and radiant gold highlights." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCBsKRm3Cs66SVkx5ravM8A_svcd8jPEepvEa7mHzHvfa_5WthdAjKS_2hpaCGRyxFKLUl6mIz-1XJxiRI19LqjoRfakpef-x3TN0ZdvodQx4y2FyB_hCN1bGCKDw1fxQ_Gi0pNN_u56PygEAe9KuCzmBTwz9ZNLB74E3KyXQ9zYdX8F6OnI1zzVsFNfcPGW5AI2OrcgUYuqyVBg4_N1qcyyafAZcvT1pPWR93gPsA"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-surface-container-lowest/70 to-transparent"></div>
+<div class="relative z-10 p-6 sm:p-10 space-y-5">
+<div class="inline-flex items-center gap-2 rounded-full bg-surface-container/80 backdrop-blur-md border border-primary-container/30 px-4 py-1.5">
+<span class="material-symbols-outlined text-primary-container text-label-lg" data-icon="diamond" data-weight="fill" style="font-variation-settings: 'FILL' 1;">diamond</span>
+<span class="font-label-sm text-label-sm text-primary tracking-widest uppercase">Black Diamond VIP Club</span>
+</div>
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile lg:font-headline-lg lg:text-headline-lg text-on-surface">
+            Cinema, Elevated to an Art Form.
+          </h1>
+<p class="font-body-md text-body-md text-on-surface-variant max-w-md">
+            Step into private 70mm screenings, bespoke hospitality, and acoustic perfection reserved for our most discerning patrons.
+          </p>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+<div class="rounded-DEFAULT bg-surface-container/75 backdrop-blur-md border border-outline-variant/30 p-4 ambient-rim flex items-start gap-3">
+<span class="material-symbols-outlined text-primary-container mt-0.5" data-icon="confirmation_number">confirmation_number</span>
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">Priority IMAX</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">48-hour advance gala &amp; premiere seat reservations.</p>
+</div>
+</div>
+<div class="rounded-DEFAULT bg-surface-container/75 backdrop-blur-md border border-outline-variant/30 p-4 ambient-rim flex items-start gap-3">
+<span class="material-symbols-outlined text-primary-container mt-0.5" data-icon="room_service">room_service</span>
+<div>
+<p class="font-label-lg text-label-lg text-on-surface">In-Seat Butler</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Curated sommelier pairings &amp; artisanal dining delivered silently.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Column: Glassmorphic Sign-In Card -->
+<div class="lg:col-span-6 flex items-center justify-center">
+<div class="w-full max-w-lg rounded-lg bg-surface-container/85 backdrop-blur-xl border border-outline-variant/30 p-8 sm:p-10 shadow-2xl ambient-rim">
+<div class="space-y-2 mb-8">
+<p class="font-label-sm text-label-sm text-primary-container tracking-widest uppercase">Member Access</p>
+<h2 class="font-headline-lg-mobile text-headline-lg-mobile sm:font-headline-lg sm:text-headline-lg text-on-surface">Welcome Back</h2>
+<p class="font-body-md text-body-md text-on-surface-variant">Sign in to manage your reservations, passes, and lounge preferences.</p>
+</div>
+<form class="space-y-5" id="loginForm" novalidate="">
+<!-- Email Address -->
+<div class="space-y-2">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="email">Email Address</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-title-md pointer-events-none" data-icon="mail">mail</span>
+<input class="w-full rounded-DEFAULT bg-surface-container-low border border-outline-variant/40 pl-12 pr-4 py-3.5 text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/50 focus:border-primary-container focus:ring-2 focus:ring-primary-container/20 focus:outline-none transition-all duration-200" id="email" name="email" placeholder="patron@auracinemas.com" required="" type="email"/>
+</div>
+</div>
+<!-- Password -->
+<div class="space-y-2">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="password">Password</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-title-md pointer-events-none" data-icon="lock">lock</span>
+<input class="w-full rounded-DEFAULT bg-surface-container-low border border-outline-variant/40 pl-12 pr-12 py-3.5 text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/50 focus:border-primary-container focus:ring-2 focus:ring-primary-container/20 focus:outline-none transition-all duration-200" id="password" name="password" placeholder="••••••••••••" required="" type="password"/>
+<button aria-label="Toggle password visibility" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-primary transition-colors p-1" id="togglePassword" type="button">
+<span class="material-symbols-outlined text-title-md" data-icon="visibility" id="eyeIcon">visibility</span>
+</button>
+</div>
+</div>
+<!-- Remember Me & Forgot Password -->
+<div class="flex items-center justify-between pt-1">
+<label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+<input class="h-4 w-4 rounded border-outline-variant bg-surface-container-low text-primary-container focus:ring-primary-container/30 focus:ring-offset-0" id="remember" type="checkbox"/>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Remember me</span>
+</label>
+<a class="font-label-md text-label-md text-primary-container hover:text-primary transition-colors duration-200" href="#">Forgot password?</a>
+</div>
+<!-- Primary Sign In CTA -->
+<button class="w-full rounded-full bg-primary-container text-on-primary-fixed font-label-lg text-label-lg py-3.5 px-6 gold-glow active:scale-95 transition-all duration-200 flex items-center justify-center gap-2" type="submit">
+<span>Sign In</span>
+<span class="material-symbols-outlined text-title-md" data-icon="arrow_forward">arrow_forward</span>
+</button>
+</form>
+<!-- Divider -->
+<div class="relative my-7">
+<div class="absolute inset-0 flex items-center">
+<div class="w-full border-t border-outline-variant/30"></div>
+</div>
+<div class="relative flex justify-center">
+<span class="bg-surface-container px-4 font-label-sm text-label-sm text-on-surface-variant tracking-widest">OR CONTINUE WITH</span>
+</div>
+</div>
+<!-- Social Auth Pill Buttons -->
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+<button class="w-full rounded-full border border-outline-variant/40 bg-surface-container-low hover:bg-surface-container-high hover:border-outline/60 text-on-surface font-label-lg text-label-lg py-3 px-4 active:scale-95 transition-all duration-200 flex items-center justify-center gap-2.5" type="button">
+<span class="material-symbols-outlined text-title-md" data-icon="phone_iphone">phone_iphone</span>
+<span>Continue with Apple</span>
+</button>
+<button class="w-full rounded-full border border-outline-variant/40 bg-surface-container-low hover:bg-surface-container-high hover:border-outline/60 text-on-surface font-label-lg text-label-lg py-3 px-4 active:scale-95 transition-all duration-200 flex items-center justify-center gap-2.5" type="button">
+<span class="material-symbols-outlined text-title-md" data-icon="language">language</span>
+<span>Continue with Google</span>
+</button>
+</div>
+<!-- Footer Link -->
+<p class="mt-8 text-center font-body-md text-body-md text-on-surface-variant">
+            New to Aura Cinemas?
+            <a class="font-label-lg text-label-lg text-primary-container hover:text-primary transition-colors duration-200 ml-1" href="#">Join Black Diamond VIP</a>
+</p>
+</div>
+</div>
+</div>
+</main>
+<!-- Footer -->
+<footer class="w-full bg-surface-container-lowest dark:bg-surface-container-lowest border-t border-outline-variant/20 dark:border-outline-variant/20">
+<div class="flex flex-col md:flex-row justify-between items-center w-full max-w-7xl mx-auto px-8 py-6 gap-4">
+<p class="font-body-sm text-body-sm text-on-surface-variant dark:text-on-surface-variant">© 2025 Aura Cinemas. All rights reserved.</p>
+<div class="flex items-center gap-6">
+<a class="font-label-sm text-label-sm text-on-surface-variant dark:text-on-surface-variant hover:text-primary dark:hover:text-primary transition-colors duration-200" href="#">Privacy Policy</a>
+<a class="font-label-sm text-label-sm text-on-surface-variant dark:text-on-surface-variant hover:text-primary dark:hover:text-primary transition-colors duration-200" href="#">Terms of Service</a>
+<a class="font-label-sm text-label-sm text-on-surface-variant dark:text-on-surface-variant hover:text-primary dark:hover:text-primary transition-colors duration-200" href="#">VIP Concierge</a>
+</div>
+</div>
+</footer>
+<script>
+    const togglePassword = document.getElementById('togglePassword');
+    const passwordInput = document.getElementById('password');
+    const eyeIcon = document.getElementById('eyeIcon');
+
+    togglePassword.addEventListener('click', () => {
+      const isPassword = passwordInput.getAttribute('type') === 'password';
+      passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
+      eyeIcon.textContent = isPassword ? 'visibility_off' : 'visibility';
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+    });
+  </script>
+</body></html>

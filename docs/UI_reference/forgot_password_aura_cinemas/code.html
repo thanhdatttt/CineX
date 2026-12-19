@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Reset Your Password — Aura Cinemas</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-container": "#473500",
+            "on-primary-fixed": "#241a00",
+            "primary-container": "#f5c518",
+            "surface-bright": "#39393d",
+            "inverse-primary": "#745b00",
+            "outline-variant": "#4e4633",
+            "surface-container-highest": "#353439",
+            "tertiary-container": "#cbc9d3",
+            "surface-container-low": "#1b1b1f",
+            "surface-container-high": "#2a292e",
+            "tertiary-fixed": "#e4e1eb",
+            "on-surface": "#e4e1e7",
+            "primary": "#ffe5a0",
+            "background": "#131317",
+            "tertiary-fixed-dim": "#c7c5ce",
+            "surface": "#131317",
+            "on-surface-variant": "#d1c5ac",
+            "on-secondary-fixed-variant": "#5a4400",
+            "on-error-container": "#ffdad6",
+            "surface-container-lowest": "#0e0e12",
+            "primary-fixed": "#ffe08b",
+            "tertiary": "#e8e5ef",
+            "on-background": "#e4e1e7",
+            "secondary": "#f2c034",
+            "on-tertiary-fixed": "#1b1b22",
+            "on-primary-fixed-variant": "#584400",
+            "surface-dim": "#131317",
+            "on-error": "#690005",
+            "on-primary-container": "#695200",
+            "on-tertiary": "#303037",
+            "secondary-fixed": "#ffdf96",
+            "outline": "#9a9078",
+            "inverse-surface": "#e4e1e7",
+            "inverse-on-surface": "#303034",
+            "on-secondary": "#3e2e00",
+            "primary-fixed-dim": "#f0c110",
+            "surface-container": "#1f1f23",
+            "surface-variant": "#353439",
+            "error": "#ffb4ab",
+            "error-container": "#93000a",
+            "on-primary": "#3d2f00",
+            "on-tertiary-container": "#55545c",
+            "on-tertiary-fixed-variant": "#46464e",
+            "secondary-container": "#c89a00",
+            "on-secondary-fixed": "#251a00",
+            "secondary-fixed-dim": "#f2c034",
+            "surface-tint": "#f0c110"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "gutter": "1.5rem",
+            "margin-mobile": "1rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "gutter-sm": "1rem",
+            "space-md": "1rem",
+            "margin": "2rem",
+            "space-xl": "2.5rem"
+          },
+          "fontFamily": {
+            "label-sm": [
+              "Space Grotesk"
+            ],
+            "title-md": [
+              "Plus Jakarta Sans"
+            ],
+            "headline-sm": [
+              "Space Grotesk"
+            ],
+            "label-md": [
+              "Space Grotesk"
+            ],
+            "body-md": [
+              "Plus Jakarta Sans"
+            ],
+            "body-lg": [
+              "Plus Jakarta Sans"
+            ],
+            "body-sm": [
+              "Plus Jakarta Sans"
+            ],
+            "headline-xl": [
+              "Space Grotesk"
+            ],
+            "headline-md": [
+              "Space Grotesk"
+            ],
+            "headline-lg-mobile": [
+              "Space Grotesk"
+            ],
+            "headline-lg": [
+              "Space Grotesk"
+            ],
+            "headline-xl-mobile": [
+              "Space Grotesk"
+            ],
+            "label-lg": [
+              "Space Grotesk"
+            ]
+          },
+          "fontSize": {
+            "label-sm": [
+              "10px",
+              {
+                "lineHeight": "14px",
+                "letterSpacing": "0.08em",
+                "fontWeight": "700"
+              }
+            ],
+            "title-md": [
+              "18px",
+              {
+                "lineHeight": "26px",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-sm": [
+              "20px",
+              {
+                "lineHeight": "28px",
+                "letterSpacing": "0em",
+                "fontWeight": "600"
+              }
+            ],
+            "label-md": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "letterSpacing": "0.06em",
+                "fontWeight": "600"
+              }
+            ],
+            "body-md": [
+              "14px",
+              {
+                "lineHeight": "22px",
+                "fontWeight": "400"
+              }
+            ],
+            "body-lg": [
+              "16px",
+              {
+                "lineHeight": "26px",
+                "fontWeight": "400"
+              }
+            ],
+            "body-sm": [
+              "12px",
+              {
+                "lineHeight": "18px",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-xl": [
+              "48px",
+              {
+                "lineHeight": "56px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "700"
+              }
+            ],
+            "headline-md": [
+              "24px",
+              {
+                "lineHeight": "32px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-lg-mobile": [
+              "26px",
+              {
+                "lineHeight": "34px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-lg": [
+              "36px",
+              {
+                "lineHeight": "44px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "700"
+              }
+            ],
+            "headline-xl-mobile": [
+              "32px",
+              {
+                "lineHeight": "40px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "700"
+              }
+            ],
+            "label-lg": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "letterSpacing": "0.04em",
+                "fontWeight": "600"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .gold-glow {
+      box-shadow: 0 0 24px rgba(245, 197, 24, 0.25);
+    }
+    .gold-glow:hover {
+      box-shadow: 0 0 32px rgba(212, 165, 20, 0.45);
+    }
+    .glass-card {
+      box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.6);
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body-md text-body-md antialiased min-h-screen flex flex-col selection:bg-primary-container selection:text-on-primary-fixed">
+<main class="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-screen">
+<!-- Left Panel: Atmospheric Luxury Cinema Visual -->
+<section class="relative hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-12 overflow-hidden bg-surface-container-lowest border-r border-outline-variant/20">
+<div class="absolute inset-0 bg-cover bg-center opacity-55 scale-105 transition-transform duration-1000" data-alt="An ultra-luxury private cinema screening room bathed in deep midnight shadows and warm golden projection light. Plush obsidian velvet seats face a glowing curved screen, with subtle architectural brass accents and glassmorphism reflections. The atmosphere is decadent, exclusive, and serene, rendered in a dark mode cinematic aesthetic with rich charcoal tones and luminous gold rim lighting." style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBtNY0h0sToHv9_PgpgoEPcKvmVFOBOl_sYd9gUk3FuBKD0tE8V_V5QQV6SC5ILQAW1rV_SW8dFM_GxvKrDt9hO7svHfv_d_Q-CUgUutfvtqzjbVevpkabhodPasbeed9iBBxUKI7Y3LPxjx-qhAJF4Xgon2IrXUE28WruktcvFD6KKxusXRafuH3ONEen5asPcJc1woPQZzNrfWmSNQB7TOOPSCPajZ5EBFoXMN24')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-surface-container-lowest/70 to-surface-container-lowest/40"></div>
+<div class="absolute inset-0 bg-gradient-to-r from-surface-container-lowest/80 via-transparent to-surface-container-lowest/60"></div>
+<!-- Top Brand Anchor -->
+<div class="relative z-10 flex items-center justify-between">
+<a class="flex items-center gap-3 group" href="#">
+<div class="w-10 h-10 rounded-full bg-primary-container/15 border border-primary-container/40 flex items-center justify-center gold-glow transition-all duration-300">
+<span class="material-symbols-outlined text-primary-container text-xl" style="font-variation-settings: 'FILL' 1;">theaters</span>
+</div>
+<span class="font-headline-md text-headline-md font-bold tracking-tight text-primary">Aura Cinemas</span>
+</a>
+</div>
+<!-- Bottom Editorial Content -->
+<div class="relative z-10 max-w-xl space-y-6">
+<div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-surface-container-high/80 backdrop-blur-md border border-primary-container/30">
+<span class="material-symbols-outlined text-primary-container text-sm" style="font-variation-settings: 'FILL' 1;">diamond</span>
+<span class="font-label-sm text-label-sm text-primary tracking-widest">BLACK DIAMOND VIP CLUB</span>
+</div>
+<h1 class="font-headline-xl text-headline-xl text-on-surface">
+          Seamless Access, Restored.
+        </h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant max-w-md">
+          Your private screenings and gala reservations are protected. Our 24/7 VIP Concierge &amp; Account Security team ensures encrypted, frictionless recovery at every step.
+        </p>
+<div class="pt-4 flex items-center gap-4 border-t border-outline-variant/20">
+<div class="flex items-center gap-2 text-on-surface-variant">
+<span class="material-symbols-outlined text-primary-container text-lg">verified_user</span>
+<span class="font-label-md text-label-md">256-Bit Encrypted Recovery</span>
+</div>
+<span class="text-outline-variant">•</span>
+<div class="flex items-center gap-2 text-on-surface-variant">
+<span class="material-symbols-outlined text-primary-container text-lg">support_agent</span>
+<span class="font-label-md text-label-md">24/7 VIP Concierge</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Right Panel: Glassmorphic Recovery Card -->
+<section class="lg:col-span-6 xl:col-span-5 flex flex-col justify-center items-center p-6 sm:p-12 relative bg-background">
+<!-- Subtle Ambient Gold Glow -->
+<div class="absolute top-1/4 left-1/2 -translate-x-1/2 w-80 h-80 bg-primary-container/10 rounded-full blur-3xl pointer-events-none"></div>
+<!-- Mobile Brand Header -->
+<div class="lg:hidden w-full max-w-md mb-8 flex items-center justify-between">
+<a class="flex items-center gap-2.5" href="#">
+<div class="w-9 h-9 rounded-full bg-primary-container/15 border border-primary-container/40 flex items-center justify-center">
+<span class="material-symbols-outlined text-primary-container text-lg" style="font-variation-settings: 'FILL' 1;">theaters</span>
+</div>
+<span class="font-headline-sm text-headline-sm font-bold text-primary">Aura Cinemas</span>
+</a>
+<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-primary-container/30">
+<span class="material-symbols-outlined text-primary-container text-xs" style="font-variation-settings: 'FILL' 1;">diamond</span>
+<span class="font-label-sm text-label-sm text-primary">VIP</span>
+</div>
+</div>
+<!-- Glassmorphic Recovery Card -->
+<div class="relative z-10 w-full max-w-md bg-surface-container/85 backdrop-blur-md border border-outline-variant/30 rounded-lg p-8 sm:p-10 glass-card">
+<div id="recovery-form-container">
+<div class="space-y-3 mb-8">
+<p class="font-label-sm text-label-sm text-primary-container tracking-widest">ACCOUNT RECOVERY</p>
+<h2 class="font-headline-lg-mobile sm:font-headline-lg text-headline-lg-mobile sm:text-headline-lg text-on-surface">
+              Reset Your Password
+            </h2>
+<p class="font-body-md text-body-md text-on-surface-variant">
+              Enter the email address associated with your Aura Cinemas account and we'll send a secure reset link.
+            </p>
+</div>
+<form class="space-y-6" id="forgot-password-form">
+<div class="space-y-2">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="email">
+                Email Address
+              </label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline text-xl pointer-events-none">mail</span>
+<input class="w-full pl-12 pr-4 py-3.5 rounded-DEFAULT bg-surface-container-low border border-outline-variant/40 text-on-surface placeholder:text-outline/60 font-body-md text-body-md focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/20 transition-all duration-200" id="email" name="email" placeholder="member@auracinemas.com" required="" type="email"/>
+</div>
+</div>
+<button class="w-full py-3.5 px-6 rounded-full bg-primary-container hover:bg-primary-fixed-dim text-on-primary-fixed font-label-lg text-label-lg tracking-wide gold-glow active:scale-95 transition-all duration-200 flex items-center justify-center gap-2" type="submit">
+<span>Send Reset Link</span>
+<span class="material-symbols-outlined text-lg">arrow_forward</span>
+</button>
+</form>
+<!-- Subtle Security Note -->
+<div class="mt-6 p-4 rounded-DEFAULT bg-surface-container-low/80 border border-outline-variant/20 flex items-start gap-3">
+<span class="material-symbols-outlined text-primary-container text-lg mt-0.5">lock</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+              For your security, reset links expire after 15 minutes. Need immediate assistance? Contact <a class="text-primary hover:underline" href="#">VIP Concierge</a>.
+            </p>
+</div>
+</div>
+<!-- Confirmation State (Hidden by default) -->
+<div class="hidden text-center space-y-6 py-4" id="recovery-success-container">
+<div class="w-16 h-16 mx-auto rounded-full bg-primary-container/15 border border-primary-container/40 flex items-center justify-center gold-glow">
+<span class="material-symbols-outlined text-primary-container text-3xl" style="font-variation-settings: 'FILL' 1;">mark_email_read</span>
+</div>
+<div class="space-y-2">
+<p class="font-label-sm text-label-sm text-primary-container tracking-widest">DISPATCHED</p>
+<h2 class="font-headline-md text-headline-md text-on-surface">Check Your Inbox</h2>
+<p class="font-body-md text-body-md text-on-surface-variant">
+              We've sent a secure password reset link to <span class="text-primary font-semibold" id="sent-email-display"></span>.
+            </p>
+</div>
+<button class="w-full py-3 px-6 rounded-full bg-transparent border border-outline-variant/50 hover:border-primary/50 hover:bg-surface-container-high text-on-surface font-label-lg text-label-lg transition-all duration-200" id="resend-btn" type="button">
+            Send Again
+          </button>
+</div>
+<!-- Back to Sign In Link -->
+<div class="mt-8 pt-6 border-t border-outline-variant/20 text-center">
+<a class="inline-flex items-center gap-2 font-label-lg text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-200 group" href="#">
+<span class="material-symbols-outlined text-lg group-hover:-translate-x-1 transition-transform duration-200">arrow_back</span>
+<span>Back to Sign In</span>
+</a>
+</div>
+</div>
+</section>
+</main>
+<script>
+    const form = document.getElementById('forgot-password-form');
+    const formContainer = document.getElementById('recovery-form-container');
+    const successContainer = document.getElementById('recovery-success-container');
+    const emailInput = document.getElementById('email');
+    const sentEmailDisplay = document.getElementById('sent-email-display');
+    const resendBtn = document.getElementById('resend-btn');
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const email = emailInput.value.trim();
+      if (email) {
+        sentEmailDisplay.textContent = email;
+        formContainer.classList.add('hidden');
+        successContainer.classList.remove('hidden');
+      }
+    });
+
+    resendBtn.addEventListener('click', function () {
+      successContainer.classList.add('hidden');
+      formContainer.classList.remove('hidden');
+      emailInput.focus();
+    });
+  </script>
+</body></html>
