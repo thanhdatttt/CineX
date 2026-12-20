@@ -17,7 +17,7 @@ export function SiteHeader({ path }: { path: string }) {
     <header className="site-header">
       <div className="shell header-inner">
         <Link className="brand" href={home} aria-label="CineX home">
-          <img src="/logo.png" alt="" width="40" height="40" />
+          <img src="/favicon.svg" alt="" width="40" height="40" />
           <span>Cine<span>X</span></span>
         </Link>
         <nav className="site-nav" aria-label="Main navigation">

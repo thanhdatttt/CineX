@@ -8,7 +8,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
     <section className="auth-layout" aria-labelledby="page-title">
       <div className="cinema-panel">
         <Link className="cinema-brand" href="/" aria-label="CineX home">
-          <img src="/logo.png" alt="" width="40" height="40" />
+          <img src="/favicon.svg" alt="" width="40" height="40" />
           <span>cine<strong>X</strong></span>
         </Link>
         <div className="cinema-copy">

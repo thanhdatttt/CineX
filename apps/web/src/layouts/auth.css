@@ -20,15 +20,23 @@
 }
 
 .cinema-panel {
+  --cinema-tint: color-mix(in srgb, var(--primary) 32%, var(--canvas));
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 2.5rem;
   padding: clamp(1.5rem, 3.85vw, 4rem);
   background:
-    linear-gradient(180deg, #070d1bd9, #07122521 34%, #0c16272e 50%, #090f1dec 86%, #090f1d),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--canvas) 85%, transparent),
+      color-mix(in srgb, var(--canvas) 16%, transparent) 35%,
+      color-mix(in srgb, var(--canvas) 92%, transparent) 86%,
+      var(--canvas)
+    ),
     url('/hero.png') 69% center / cover no-repeat,
-    #090f1d;
+    var(--cinema-tint);
+  background-blend-mode: normal, luminosity;
 }
 
 .cinema-brand {
@@ -40,7 +48,7 @@
   letter-spacing: -.055em;
 }
 
-.cinema-brand strong { color: var(--accent); }
+.cinema-brand strong { color: var(--secondary); }
 .cinema-brand img { flex: none; }
 
 .cinema-kicker,
@@ -52,14 +60,14 @@
 
 .cinema-copy {
   padding-bottom: 1.625rem;
-  border-bottom: 1px solid #718bb24d;
+  border-bottom: 1px solid var(--line);
 }
 
 .cinema-kicker {
   display: flex;
   align-items: center;
   gap: .55rem;
-  color: #b4ccff;
+  color: var(--accent);
 }
 
 .cinema-kicker::before {
@@ -77,13 +85,13 @@
 
 .cinema-title span {
   display: block;
-  color: #b8d1ff;
+  color: var(--accent);
 }
 
 .cinema-description {
   max-width: 26rem;
   margin-top: 1rem;
-  color: #c4d2e7;
+  color: var(--muted);
   line-height: 1.55;
 }
 
@@ -171,6 +179,7 @@
 }
 
 .auth-input input {
+  --field-focus: var(--accent);
   width: 100%;
   min-width: 0;
   min-height: 3.375rem;
@@ -183,11 +192,21 @@
 }
 
 .auth-input input::placeholder { color: var(--muted); }
-.auth-input input[aria-invalid="true"] { border-color: var(--error); }
+.auth-input input[aria-invalid="true"] {
+  --field-focus: var(--error);
+  border-color: var(--error);
+}
 .auth-input input:focus {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  border-color: var(--field-focus);
+  box-shadow: inset 0 0 0 1px var(--field-focus);
   outline: none;
+}
+.auth-input input:autofill {
+  box-shadow: inset 0 0 0 100px var(--panel);
+  -webkit-text-fill-color: var(--text);
+}
+.auth-input input:autofill:focus {
+  box-shadow: inset 0 0 0 1px var(--field-focus), inset 0 0 0 100px var(--panel);
 }
 .password-field input { padding-right: 3rem; }
 
@@ -205,7 +224,7 @@
 .field-error { color: var(--error); font-size: .8125rem; line-height: 1.5; }
 
 .forgot-link, .auth-back, .account-switch a {
-  color: var(--link);
+  color: var(--accent);
   font-weight: 650;
   text-underline-offset: .25em;
 }
@@ -229,13 +248,13 @@
   min-height: 3.375rem;
   padding: .75rem 1.25rem;
   border-radius: .5rem;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--primary);
+  color: var(--text);
   font-size: .9375rem;
   font-weight: 750;
 }
 
-.primary-button:hover:not(:disabled) { background: var(--accent-hover); }
+.primary-button:enabled:is(:hover, :active) { background: var(--primary-hover); }
 .primary-button:disabled { opacity: .7; }
 
 .account-switch {
@@ -293,15 +312,24 @@
     min-height: clamp(10.625rem, 31.65vw, 16.5rem);
     padding: clamp(1.5rem, 4.8vw, 2.5rem);
     background:
-      linear-gradient(180deg, #080f20b0, #0b142445 45%, #0c1422ed),
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--canvas) 69%, transparent),
+        color-mix(in srgb, var(--canvas) 27%, transparent) 45%,
+        var(--canvas)
+      ),
       url('/hero.png') center 47% / cover no-repeat,
-      #090f1d;
+      var(--cinema-tint);
   }
   .cinema-copy { padding: 0; border: 0; }
   .cinema-title { margin-top: .4375rem; font-size: clamp(1.55rem, 5.15vw, 2.75rem); }
   .cinema-title span { display: inline; color: inherit; }
   .cinema-description { display: none; }
   .auth-side { padding-inline: clamp(1.5rem, 4.8vw, 2.5rem); }
+}
+
+@media (forced-colors: active) {
+  .auth-input input:focus { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 
 @media (max-width: 599px) {
