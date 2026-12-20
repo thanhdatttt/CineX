@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 
 export function SiteLayout({
   path,
@@ -12,11 +12,27 @@ export function SiteLayout({
   const main = useRef<HTMLElement>(null)
   const previousPath = useRef(path)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (previousPath.current === path) return
     previousPath.current = path
-    main.current?.focus()
+    const page = main.current
+    if (!page) return
+
+    page.focus()
     window.scrollTo(0, 0)
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    const content = page.querySelector('.auth-panel, .account-panel') ?? page
+    const animation = content.animate(
+      [
+        { opacity: 0.55, transform: 'translateY(8px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ],
+      { duration: 1000, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' },
+    )
+
+    return () => animation.cancel()
   }, [path])
 
   return (

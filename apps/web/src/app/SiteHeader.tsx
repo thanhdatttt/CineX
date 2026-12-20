@@ -3,7 +3,7 @@ import { navigate } from '../shared/lib/navigation'
 import { Link } from '../shared/ui/Link'
 import { accountPath, rolePages } from './routes'
 
-export function SiteHeader({ path, authPage }: { path: string; authPage?: 'login' | 'register' | 'recovery' }) {
+export function SiteHeader({ path }: { path: string }) {
   const user = useCurrentUser()
   const { signOut, operation } = useSignOut()
   const home = user ? accountPath(user.role) : '/'
@@ -17,7 +17,7 @@ export function SiteHeader({ path, authPage }: { path: string; authPage?: 'login
     <header className="site-header">
       <div className="shell header-inner">
         <Link className="brand" href={home} aria-label="CineX home">
-          <img src="/CineX-Logo.png" alt="" width="44" height="30" />
+          <img src="/logo.png" alt="" width="40" height="40" />
           <span>Cine<span>X</span></span>
         </Link>
         <nav className="site-nav" aria-label="Main navigation">
@@ -31,8 +31,8 @@ export function SiteHeader({ path, authPage }: { path: string; authPage?: 'login
             </>
           ) : (
             <>
-              <Link href="/login" aria-current={authPage === 'login' ? 'page' : undefined}>Sign in</Link>
-              <Link href="/register" aria-current={authPage === 'register' ? 'page' : undefined}>Sign up</Link>
+              <Link href="/login">Sign in</Link>
+              <Link href="/register">Sign up</Link>
             </>
           )}
         </nav>

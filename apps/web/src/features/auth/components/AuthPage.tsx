@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AuthIcon } from '../../../shared/ui/AuthIcon'
 import { Link } from '../../../shared/ui/Link'
 import { authApi, type User } from '../api/auth-api'
 import type { Credentials } from '../model/auth-request'
@@ -6,9 +7,9 @@ import { useAuthStore } from '../model/auth-store'
 import { AuthForm } from './AuthForm'
 
 const pageTitles = {
-  login: 'Sign in',
-  register: 'Create an account',
-  recovery: 'Forgot your password?',
+  login: 'Welcome back',
+  register: 'Create your account',
+  recovery: 'Forgot password?',
 }
 
 export function AuthPage({
@@ -40,29 +41,30 @@ export function AuthPage({
     if (user) onSignedIn(user.role)
   }
 
+  if (mode === 'recovery') {
+    return (
+      <div className="recovery-content">
+        <h1 id="page-title">{pageTitles.recovery}</h1>
+        <p className="recovery-notice"><AuthIcon name="info" />Password reset is currently unavailable.</p>
+        <Link className="auth-back" href="/login">
+          <AuthIcon name="arrow" />Back to log in
+        </Link>
+      </div>
+    )
+  }
+
   return (
     <>
       <h1 id="page-title">{pageTitles[mode]}</h1>
-      {mode === 'recovery' ? (
-        <>
-          <p className="intro">Password reset is currently unavailable.</p>
-          <Link className="primary-button standalone" href="/login">
-            Back to sign in<span aria-hidden="true">↗</span>
-          </Link>
-        </>
-      ) : (
-        <>
-          <p className="intro">{isRegister
-            ? 'Create a CineX account to book and manage your tickets.'
-            : 'Sign in to access your CineX account.'}</p>
-          {notice && !isRegister && <p className="notice" role="status">{notice}</p>}
-          <AuthForm key={mode} register={isRegister} initialEmail={registeredEmail} onSubmit={submit} />
-          <p className="account-switch">
-            {isRegister ? 'Already have an account?' : 'New to CineX?'}{' '}
-            <Link href={isRegister ? '/login' : '/register'}>{isRegister ? 'Sign in' : 'Sign up'}</Link>
-          </p>
-        </>
-      )}
+      <p className="auth-intro">{isRegister
+        ? 'Create an account to book tickets and keep track of your bookings.'
+        : 'Log in to book your next movie night.'}</p>
+      {notice && !isRegister && <p className="notice" role="status">{notice}</p>}
+      <AuthForm key={mode} register={isRegister} initialEmail={registeredEmail} onSubmit={submit} />
+      <p className="account-switch">
+        {isRegister ? 'Already have an account?' : 'New to CineX?'}{' '}
+        <Link href={isRegister ? '/login' : '/register'}>{isRegister ? 'Log in' : 'Sign up'}</Link>
+      </p>
     </>
   )
 }

@@ -54,7 +54,7 @@ function App() {
   }
 
   return (
-    <SiteLayout path={path} header={<SiteHeader path={path} authPage={user ? undefined : entryMode} />}>
+    <SiteLayout path={path} header={!user && entryMode ? null : <SiteHeader path={path} />}>
       {logoutError && user && <p className="notice notice-error" role="alert">{logoutError}</p>}
       {page}
     </SiteLayout>
