@@ -2,7 +2,7 @@
 
 **Objective.** Let customers hold and release selected seats and recover if availability changes or the hold expires.
 
-**Requirements references.** [Frontend requirements](../../requirements.md#13-frontend-requirements), [reservation creation API](../../architecture/api-design.md#reservation-creation), [reservation detail and release API](../../architecture/api-design.md#reservation-detail-and-release), and [seat-selection reference](../../UI_reference/seat_selection_booking_aura_cinemas/).
+**Requirements references.** [Frontend requirements](../../requirements.md#13-frontend-requirements), [reservation creation API](../../architecture/api-design.md#reservation-creation), and [reservation detail and release API](../../architecture/api-design.md#reservation-detail-and-release).
 
 **Dependencies.** M6-T02, M2-T03, M2-T04.
 

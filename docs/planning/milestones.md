@@ -128,7 +128,7 @@ supplies the read endpoints required by M6-T06.
 
 ## M6 — CineX web UI
 
-M6 covers the frontend work originally planned under M5. Start each slice as its API dependencies become available. Read [DESIGN.md](../UI_reference/cinematic_prestige/DESIGN.md) and use the relevant [screenshots and HTML samples](../UI_reference/) for visual guidance. Use [the product requirements](../requirements.md#13-frontend-requirements) and the [API contract](../architecture/api-design.md) for application behavior.
+M6 covers the frontend work originally planned under M5. Start each slice as its API dependencies become available. Design screens around the user flows in the [frontend requirements](../requirements.md#13-frontend-requirements) and the task briefs below. Reuse shared CineX web components and styles where they fit, and follow the [API contract](../architecture/api-design.md) for application behavior.
 
 Tasks
 
