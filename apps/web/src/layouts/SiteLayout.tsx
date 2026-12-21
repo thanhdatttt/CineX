@@ -3,10 +3,14 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react'
 export function SiteLayout({
   path,
   header,
+  footer,
+  pageClassName,
   children,
 }: {
   path: string
   header: ReactNode
+  footer?: ReactNode
+  pageClassName?: string
   children: ReactNode
 }) {
   const main = useRef<HTMLElement>(null)
@@ -37,9 +41,12 @@ export function SiteLayout({
 
   return (
     <div className="site">
-      <a className="skip-link" href="#main">Skip to main content</a>
+      <a className="skip-link" href="#main">Chuyển đến nội dung chính</a>
       {header}
-      <main id="main" ref={main} tabIndex={-1} className="shell page">{children}</main>
+      <main id="main" ref={main} tabIndex={-1} className={pageClassName ? `shell page ${pageClassName}` : 'shell page'}>
+        {children}
+      </main>
+      {footer}
     </div>
   )
 }

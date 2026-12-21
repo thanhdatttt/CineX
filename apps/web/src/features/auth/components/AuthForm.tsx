@@ -16,7 +16,7 @@ const registerFormSchema = registerRequestSchema.extend(confirmationField)
     context.addIssue({
       code: 'custom',
       path: ['confirmPassword'],
-      message: confirmPassword ? 'Passwords do not match.' : 'Re-enter your password.',
+      message: confirmPassword ? 'Mật khẩu xác nhận không khớp.' : 'Nhập lại mật khẩu.',
     })
   })
 
@@ -51,7 +51,7 @@ export function AuthForm({
   return (
     <form className="auth-form" noValidate aria-busy={isSubmitting} onSubmit={submit}>
       <div className="field">
-        <label htmlFor="email">Email address</label>
+        <label htmlFor="email">Địa chỉ email</label>
         <div className="auth-input">
           <AuthIcon name="mail" />
           <input
@@ -68,7 +68,7 @@ export function AuthForm({
         {errors.email && <p className="field-error" id="email-error">{errors.email.message}</p>}
       </div>
       <div className="field">
-        <label htmlFor="password">Password</label>
+        <label htmlFor="password">Mật khẩu</label>
         <div className="auth-input password-field">
           <AuthIcon name="lock" />
           <input
@@ -76,12 +76,12 @@ export function AuthForm({
             id="password"
             type={showPassword ? 'text' : 'password'}
             autoComplete={register ? 'new-password' : 'current-password'}
-            placeholder={register ? 'Create a password' : 'Enter your password'}
+            placeholder={register ? 'Tạo mật khẩu' : 'Nhập mật khẩu'}
             required
             aria-invalid={Boolean(errors.password)}
             aria-describedby={errors.password ? 'password-error' : undefined}
           />
-          <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)}>
+          <button type="button" aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} onClick={() => setShowPassword(!showPassword)}>
             <AuthIcon name={showPassword ? 'eyeOff' : 'eye'} />
           </button>
         </div>
@@ -89,7 +89,7 @@ export function AuthForm({
       </div>
       {register ? (
         <div className="field">
-          <label htmlFor="confirm-password">Confirm password</label>
+          <label htmlFor="confirm-password">Xác nhận mật khẩu</label>
           <div className="auth-input">
             <AuthIcon name="lock" />
             <input
@@ -107,10 +107,10 @@ export function AuthForm({
             <p className="field-error" id="confirm-password-error" role="alert">{errors.confirmPassword.message}</p>
           )}
         </div>
-      ) : <Link className="forgot-link" href="/forgot-password">Forgot password?</Link>}
+      ) : <Link className="forgot-link" href="/forgot-password">Quên mật khẩu?</Link>}
       {requestError && <p className="notice notice-error" role="alert">{requestError}</p>}
       <button className="primary-button" type="submit" disabled={isSubmitting}>
-        {isSubmitting ? 'Submitting…' : register ? 'Create account' : 'Log in'}
+        {isSubmitting ? 'Đang gửi…' : register ? 'Tạo tài khoản' : 'Đăng nhập'}
         <AuthIcon name="arrow" />
       </button>
     </form>

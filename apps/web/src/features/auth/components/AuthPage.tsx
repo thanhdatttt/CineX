@@ -7,9 +7,9 @@ import { useAuthStore } from '../model/auth-store'
 import { AuthForm } from './AuthForm'
 
 const pageTitles = {
-  login: 'Welcome back',
-  register: 'Create your account',
-  recovery: 'Forgot password?',
+  login: 'Chào mừng bạn trở lại',
+  register: 'Tạo tài khoản',
+  recovery: 'Quên mật khẩu?',
 }
 
 export function AuthPage({
@@ -26,7 +26,7 @@ export function AuthPage({
   const signIn = useAuthStore((state) => state.signIn)
   const isRegister = mode === 'register'
   const notice = registeredEmail
-    ? 'Registration request received. Sign in to continue.'
+    ? 'Đã nhận yêu cầu đăng ký. Hãy đăng nhập để tiếp tục.'
     : sessionNotice
 
   async function submit(credentials: Credentials) {
@@ -45,9 +45,9 @@ export function AuthPage({
     return (
       <div className="recovery-content">
         <h1 id="page-title">{pageTitles.recovery}</h1>
-        <p className="recovery-notice"><AuthIcon name="info" />Password reset is currently unavailable.</p>
+        <p className="recovery-notice"><AuthIcon name="info" />Tính năng đặt lại mật khẩu hiện chưa khả dụng.</p>
         <Link className="auth-back" href="/login">
-          <AuthIcon name="arrow" />Back to log in
+          <AuthIcon name="arrow" />Về trang đăng nhập
         </Link>
       </div>
     )
@@ -57,13 +57,13 @@ export function AuthPage({
     <>
       <h1 id="page-title">{pageTitles[mode]}</h1>
       <p className="auth-intro">{isRegister
-        ? 'Create an account to book tickets and keep track of your bookings.'
-        : 'Log in to book your next movie night.'}</p>
+        ? 'Tạo tài khoản để đặt vé và theo dõi các vé đã đặt.'
+        : 'Đăng nhập để đặt vé xem phim.'}</p>
       {notice && !isRegister && <p className="notice" role="status">{notice}</p>}
       <AuthForm key={mode} register={isRegister} initialEmail={registeredEmail} onSubmit={submit} />
       <p className="account-switch">
-        {isRegister ? 'Already have an account?' : 'New to CineX?'}{' '}
-        <Link href={isRegister ? '/login' : '/register'}>{isRegister ? 'Log in' : 'Sign up'}</Link>
+        {isRegister ? 'Đã có tài khoản?' : 'Bạn chưa có tài khoản?'}{' '}
+        <Link href={isRegister ? '/login' : '/register'}>{isRegister ? 'Đăng nhập' : 'Đăng ký'}</Link>
       </p>
     </>
   )

@@ -21,7 +21,7 @@ interface AuthState {
   signOut: () => Promise<boolean>
 }
 
-const expiredNotice = 'Your session has ended. Please sign in again.'
+const expiredNotice = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
 
 async function loadSession(tokens: SessionTokens, startedAt: number): Promise<Session> {
   const { accessToken, refreshToken, accessTokenExpiresIn } = tokens
@@ -63,7 +63,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       const forbidden = error instanceof ApiError && error.status === 403
       set({
         session: null,
-        notice: forbidden ? 'You no longer have access. Please sign in again.' : expiredNotice,
+        notice: forbidden ? 'Bạn không còn quyền truy cập. Vui lòng đăng nhập lại.' : expiredNotice,
         logoutError: '',
       })
     } finally {
@@ -78,14 +78,14 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({ operation: 'logout', logoutError: '' })
     try {
       await authApi.logout(session.refreshToken)
-      set({ session: null, notice: 'You have signed out.' })
+      set({ session: null, notice: 'Bạn đã đăng xuất.' })
       return true
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         set({ session: null, notice: expiredNotice })
         return true
       }
-      set({ logoutError: `Could not sign out. ${authErrorMessage(error)}` })
+      set({ logoutError: `Không thể đăng xuất. ${authErrorMessage(error)}` })
       return false
     } finally {
       set({ operation: null })

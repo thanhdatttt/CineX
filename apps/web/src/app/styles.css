@@ -1,22 +1,72 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Wix Madefor Display";
+  src: url('/fonts/wixmadefordisplay-variable.ttf') format('truetype');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Sans";
+  src: url('/fonts/instrumentsans-variable.ttf') format('truetype');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Code Pro";
+  src: url('/fonts/sourcecodepro-variable.ttf') format('truetype');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Manrope;
+  src: url('/fonts/manrope-variable.ttf') format('truetype');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
   --primary: #7c3aed;
   --primary-hover: #6d28d9;
+  --on-primary: #fff;
+  --primary-container: #3f008e;
+  --on-primary-container: #eaddff;
   --secondary: #a78bfa;
   --accent: #c4b5fd;
   --canvas: #171329;
   --panel: #27213a;
+  --surface-container-low: #1c182f;
+  --surface-container-high: #322d45;
   --text: #f5f3ff;
   --muted: #a1a1aa;
-  --line: color-mix(in srgb, var(--secondary) 20%, var(--panel));
+  --line: var(--surface-container-high);
   --input-border: color-mix(in srgb, var(--secondary) 68%, var(--panel));
   --error: #ffa8a5;
   --error-border: #774447;
   --error-surface: #2b191d;
-  --display: "Space Grotesk", "Arial", sans-serif;
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  --display: "Wix Madefor Display", system-ui, sans-serif;
+  --body: "Instrument Sans", Manrope, system-ui, sans-serif;
+  --mono: "Source Code Pro", monospace;
+  --type-display-lg: 700 3rem/3.5rem var(--display);
+  --type-display-mobile: 700 2rem/2.375rem var(--display);
+  --type-headline-lg: 700 2rem/2.5rem var(--display);
+  --type-headline-md: 600 1.5rem/2rem var(--display);
+  --type-headline-sm: 600 1.25rem/1.75rem var(--display);
+  --type-title-lg: 600 1.125rem/1.625rem var(--body);
+  --type-body-lg: 400 1rem/1.5rem var(--body);
+  --type-body-md: 400 .875rem/1.25rem var(--body);
+  --type-label-lg: 600 .875rem/1.25rem var(--body);
+  --type-label-md: 600 .75rem/1rem var(--body);
+  --type-mono-md: 600 .875rem/1.25rem var(--mono);
+  font-family: var(--body);
   background: var(--canvas);
   color: var(--text);
   accent-color: var(--primary);
@@ -52,7 +102,7 @@ button:disabled { cursor: wait; }
   left: .5rem;
   padding: .75rem 1rem;
   background: var(--primary);
-  color: var(--text);
+  color: var(--on-primary);
   transform: translateY(-150%);
 }
 

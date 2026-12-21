@@ -5,7 +5,7 @@
 }
 
 .auth-layout {
-  --auth-display: Inter, "Plus Jakarta Sans", system-ui, sans-serif;
+  --auth-display: var(--display);
   display: grid;
   grid-template-columns: 47.65% minmax(0, 1fr);
   min-height: 100svh;
@@ -51,8 +51,7 @@
 .cinema-brand strong { color: var(--secondary); }
 .cinema-brand img { flex: none; }
 
-.cinema-kicker,
-.auth-meta > :first-child {
+.cinema-kicker {
   font: 600 .64rem/1.4 ui-monospace, monospace;
   text-transform: uppercase;
   letter-spacing: .14em;
@@ -102,7 +101,6 @@
   padding-inline: clamp(1.5rem, 3.55vw, 4rem);
 }
 
-.auth-meta,
 .auth-footer {
   display: flex;
   align-items: center;
@@ -113,17 +111,24 @@
 }
 
 .auth-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   min-height: 4rem;
   border-bottom: 1px solid var(--line);
 }
 
-.auth-meta > :last-child {
-  display: inline-flex;
-  align-items: center;
-  gap: .4375rem;
+.auth-home {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: .5rem;
+  color: var(--accent);
 }
 
-.auth-meta svg { width: .8125rem; height: .8125rem; }
+.auth-home:hover { background: var(--panel); }
+.auth-home svg { width: 1.25rem; height: 1.25rem; }
 
 .auth-footer {
   min-height: 3.625rem;

@@ -8,29 +8,29 @@ interface RolePage {
 }
 
 const roleNames: Record<User['role'], string> = {
-  CUSTOMER: 'Customer',
-  ADMIN: 'Administrator',
-  STAFF: 'Cinema staff',
+  CUSTOMER: 'Khách hàng',
+  ADMIN: 'Quản trị viên',
+  STAFF: 'Nhân viên rạp',
 }
 
 export function AccountPage({ user, rolePage }: { user: User; rolePage?: RolePage }) {
   const denied = rolePage && rolePage.role !== user.role
-  const title = denied ? 'Access denied' : rolePage?.title ?? 'Account'
+  const title = denied ? 'Không có quyền truy cập' : rolePage?.title ?? 'Tài khoản'
 
   return (
     <section className="account-panel" aria-labelledby="page-title">
       <h1 id="page-title">{title}</h1>
       {denied ? (
-        <p className="intro" role="alert">Your role does not have permission to access this page.</p>
+        <p className="intro" role="alert">Tài khoản của bạn không có quyền truy cập trang này.</p>
       ) : rolePage ? (
         <p className="intro">{rolePage.detail}</p>
       ) : (
         <dl className="account-details">
           <div><dt>Email</dt><dd>{user.email}</dd></div>
-          <div><dt>Role</dt><dd>{roleNames[user.role]}</dd></div>
+          <div><dt>Vai trò</dt><dd>{roleNames[user.role]}</dd></div>
         </dl>
       )}
-      {rolePage && <Link className="text-link" href="/account">Back to account</Link>}
+      {rolePage && <Link className="text-link" href="/account">Về trang tài khoản</Link>}
     </section>
   )
 }

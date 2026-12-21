@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
 import { AccountPage, AuthPage, useCurrentUser, useLogoutError, useSessionRefresh } from '../features/auth'
+import { HomeHeader } from '../features/home/HomeHeader'
+import { HomeFooter, HomePage } from '../features/home/HomePage'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { SiteLayout } from '../layouts/SiteLayout'
 import { usePath } from '../shared/hooks/use-path'
@@ -15,11 +17,12 @@ function redirectToLogin() {
 function authMode(path: string, needsSignIn: boolean) {
   if (path === '/register') return 'register'
   if (path === '/forgot-password') return 'recovery'
-  if (path === '/' || path === '/login' || needsSignIn) return 'login'
+  if (path === '/login' || needsSignIn) return 'login'
 }
 
 function App() {
   const path = usePath()
+  const isHome = path === '/'
   const user = useCurrentUser()
   const logoutError = useLogoutError()
   const rolePage = path === '/admin' || path === '/staff' ? rolePages[path] : undefined
@@ -31,13 +34,13 @@ function App() {
 
   useEffect(() => {
     if (needsSignIn) redirectToLogin()
-    else if (user && entryMode && path !== '/') navigate(accountPath(user.role), true)
-  }, [needsSignIn, user, entryMode, path])
+    else if (user && entryMode) navigate(accountPath(user.role), true)
+  }, [needsSignIn, user, entryMode])
 
   let page = (
     <section className="account-panel" aria-labelledby="page-title">
-      <h1 id="page-title">Page not found</h1>
-      <Link className="text-link" href={user ? '/account' : '/login'}>{user ? 'Back to account' : 'Back to sign in'}</Link>
+      <h1 id="page-title">Không tìm thấy trang</h1>
+      <Link className="text-link" href={user ? '/account' : '/login'}>{user ? 'Về trang tài khoản' : 'Về trang đăng nhập'}</Link>
     </section>
   )
   if (user && (protectedPage || entryMode)) page = <AccountPage user={user} rolePage={rolePage} />
@@ -50,6 +53,14 @@ function App() {
           onSignedIn={(role) => navigate(accountPath(role), true)}
         />
       </AuthLayout>
+    )
+  }
+
+  if (isHome) {
+    return (
+      <SiteLayout path={path} header={<HomeHeader />} footer={<HomeFooter />} pageClassName="home-page">
+        <HomePage />
+      </SiteLayout>
     )
   }
 

@@ -16,23 +16,23 @@ export function SiteHeader({ path }: { path: string }) {
   return (
     <header className="site-header">
       <div className="shell header-inner">
-        <Link className="brand" href={home} aria-label="CineX home">
+        <Link className="brand" href={home} aria-label="Trang chủ CineX">
           <img src="/favicon.svg" alt="" width="40" height="40" />
           <span>Cine<span>X</span></span>
         </Link>
-        <nav className="site-nav" aria-label="Main navigation">
+        <nav className="site-nav" aria-label="Điều hướng chính">
           {user ? (
             <>
-              <Link href="/account" aria-current={path === '/account' ? 'page' : undefined}>Account</Link>
+              <Link href="/account" aria-current={path === '/account' ? 'page' : undefined}>Tài khoản</Link>
               {rolePage && <Link href={home} aria-current={path === home ? 'page' : undefined}>{rolePage.title}</Link>}
               <button type="button" onClick={handleSignOut} disabled={operation !== null}>
-                {operation === 'logout' ? 'Signing out…' : operation === 'refresh' ? 'Refreshing session…' : 'Sign out'}
+                {operation === 'logout' ? 'Đang đăng xuất…' : operation === 'refresh' ? 'Đang làm mới phiên…' : 'Đăng xuất'}
               </button>
             </>
           ) : (
             <>
-              <Link href="/login">Sign in</Link>
-              <Link href="/register">Sign up</Link>
+              <Link href="/login">Đăng nhập</Link>
+              <Link href="/register">Đăng ký</Link>
             </>
           )}
         </nav>

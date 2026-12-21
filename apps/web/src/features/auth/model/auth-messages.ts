@@ -3,14 +3,14 @@ import { ApiError } from '../../../shared/lib/http'
 export function authErrorMessage(error: unknown) {
   switch (error instanceof ApiError ? error.status : undefined) {
     case 400:
-      return 'Check the information you entered and try again.'
+      return 'Kiểm tra thông tin đã nhập rồi thử lại.'
     case 401:
-      return 'Incorrect email or password.'
+      return 'Email hoặc mật khẩu không chính xác.'
     case 403:
-      return 'You do not have permission to access this page.'
+      return 'Bạn không có quyền truy cập trang này.'
     case 429:
-      return 'Too many requests. Wait a moment and try again.'
+      return 'Có quá nhiều yêu cầu. Vui lòng đợi một lúc rồi thử lại.'
     default:
-      return 'The account service is temporarily unavailable. Try again later.'
+      return 'Dịch vụ tài khoản tạm thời không khả dụng. Vui lòng thử lại sau.'
   }
 }

@@ -1,8 +1,8 @@
 import type { User } from '../features/auth'
 
 export const rolePages = {
-  '/admin': { role: 'ADMIN', title: 'Administration', detail: 'Movie, cinema, and showtime management will be available in a future update.' },
-  '/staff': { role: 'STAFF', title: 'Ticket validation', detail: 'Ticket validation will be available in a future update.' },
+  '/admin': { role: 'ADMIN', title: 'Quản trị', detail: 'Tính năng quản lý phim, rạp và suất chiếu sẽ có trong bản cập nhật sau.' },
+  '/staff': { role: 'STAFF', title: 'Kiểm vé', detail: 'Tính năng kiểm vé sẽ có trong bản cập nhật sau.' },
 } as const
 
 const accountPaths = {
