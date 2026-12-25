@@ -12,4 +12,6 @@
 
 **Acceptance criteria.** Signed-out visitors can browse published films and active cinemas, open a movie detail, and select an eligible showtime. Loading, empty results, and unavailable showtimes have clear messages and a way to continue browsing. Public data comes from CineX even when optional TMDB support is disabled.
 
+**Header navigation.** The home and movie listing pages share the [responsive header](../../UI/DESIGN.md#home-and-movie-listing-header). Use the search form on `/movies` to search by title. Visitors can reach the listing via **Xem tất cả** in either movie section on the home page.
+
 **Homepage scope.** The public home page uses the CineX catalogue for separate Now Showing and Coming Soon sections that link to the corresponding filters on `/movies`. The listing supports title search and pagination. The hero rotates through up to four now-showing films, with pagination for direct selection. Rotation pauses on hover or keyboard focus and is disabled when reduced motion is preferred. When available, the trailer opens in the provider’s player. The cinema section shows up to three active locations in API order and loads upcoming showtimes and their seat prices on demand. Promotions shows an empty state until public offers are available. Movie detail and showtime selection remain part of the wider task.

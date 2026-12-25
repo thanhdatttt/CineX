@@ -167,6 +167,12 @@ spacing:
   page-margin: 24px
 ```
 
+### Home and movie listing header
+
+Above 64rem, the header displays inline navigation and account actions on the right. At 64rem and below, the hamburger menu centers the navigation links and account actions in a panel below the header. Signed-out visitors see **Đăng nhập** and **Đăng ký**. Signed-in visitors see **Hồ sơ của tôi**.
+
+The open panel uses a 55% black backdrop with a 6px blur. Tapping the backdrop, pressing Escape, or selecting a menu link closes the panel.
+
 ## Elevation & Depth
 
 Hierarchy is established through **Tonal Layers** and **Low-Contrast Outlines** rather than heavy drop shadows:

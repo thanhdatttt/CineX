@@ -36,9 +36,27 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
   ))
 }
 
-export function HomeHeader() {
+function AccountLinks({ onNavigate }: { onNavigate?: () => void }) {
   const user = useCurrentUser()
-  const path = usePath()
+
+  return (
+    <div className="home-auth-actions">
+      {user ? (
+        <Link className="home-button home-account-link" href={accountPath(user.role)} onClick={onNavigate}>
+          <span className="home-avatar" aria-hidden="true">{user.email.charAt(0).toUpperCase()}</span>
+          Hồ sơ của tôi
+        </Link>
+      ) : (
+        <>
+          <Link className="home-button home-account-link" href="/login" onClick={onNavigate}>Đăng nhập</Link>
+          <Link className="home-button home-button-primary home-account-link" href="/register" onClick={onNavigate}>Đăng ký</Link>
+        </>
+      )}
+    </div>
+  )
+}
+
+export function HomeHeader() {
   const mobileMenu = useRef<HTMLDetailsElement>(null)
   const menuToggle = useRef<HTMLElement>(null)
 
@@ -62,12 +80,6 @@ export function HomeHeader() {
               </svg>
               TP. Hồ Chí Minh
             </HomeLink>
-            <Link className="home-button home-search-link" href={path === '/movies' ? '#movie-search' : '/movies#movie-search'} aria-label="Tìm phim">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-                <circle cx="10.5" cy="10.5" r="6" />
-                <path d="m15 15 4.5 4.5" />
-              </svg>
-            </Link>
             <details
               ref={mobileMenu}
               className="home-mobile-menu"
@@ -80,23 +92,19 @@ export function HomeHeader() {
                   <path d="M4 6h16M4 12h16M4 18h16" />
                 </svg>
               </summary>
+              <button
+                className="home-mobile-backdrop"
+                type="button"
+                tabIndex={-1}
+                aria-label="Đóng menu điều hướng"
+                onClick={closeMenu}
+              />
               <nav className="shell home-nav" aria-label="Điều hướng trên thiết bị di động">
                 <Navigation onNavigate={closeMenu} />
+                <AccountLinks onNavigate={closeMenu} />
               </nav>
             </details>
-            <div className="home-auth-actions">
-              {user ? (
-                <Link className="home-button home-account-link" href={accountPath(user.role)}>
-                  <span className="home-avatar" aria-hidden="true">{user.email.charAt(0).toUpperCase()}</span>
-                  Hồ sơ của tôi
-                </Link>
-              ) : (
-                <>
-                  <Link className="home-button home-account-link" href="/login">Đăng nhập</Link>
-                  <Link className="home-button home-button-primary home-account-link" href="/register">Đăng ký</Link>
-                </>
-              )}
-            </div>
+            <AccountLinks />
           </div>
         </div>
       </header>
