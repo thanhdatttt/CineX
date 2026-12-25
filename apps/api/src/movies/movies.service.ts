@@ -152,6 +152,14 @@ export class MoviesService {
     today.setUTCHours(0, 0, 0, 0);
     const where = {
       status: PublicationStatus.PUBLISHED,
+      ...(query.q
+        ? {
+            title: {
+              contains: query.q.replace(/[\\%_]/g, '\\$&'),
+              mode: 'insensitive' as const,
+            },
+          }
+        : {}),
       ...(query.filter === 'nowShowing'
         ? {
             showtimes: {

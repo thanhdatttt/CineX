@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { AccountPage, AuthPage, useCurrentUser, useLogoutError, useSessionRefresh } from '../features/auth'
 import { HomeHeader } from '../features/home/HomeHeader'
-import { HomeFooter, HomePage } from '../features/home/HomePage'
+import { HomeFooter, HomePage, MovieListingPage } from '../features/home/HomePage'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { SiteLayout } from '../layouts/SiteLayout'
 import { usePath } from '../shared/hooks/use-path'
@@ -56,10 +56,10 @@ function App() {
     )
   }
 
-  if (isHome) {
+  if (isHome || path === '/movies') {
     return (
       <SiteLayout path={path} header={<HomeHeader />} footer={<HomeFooter />} pageClassName="home-page">
-        <HomePage />
+        {isHome ? <HomePage /> : <MovieListingPage />}
       </SiteLayout>
     )
   }

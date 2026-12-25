@@ -1,35 +1,24 @@
 @import "tailwindcss";
 
 @font-face {
-  font-family: "Wix Madefor Display";
-  src: url('/fonts/wixmadefordisplay-variable.ttf') format('truetype');
-  font-weight: 400 800;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Instrument Sans";
-  src: url('/fonts/instrumentsans-variable.ttf') format('truetype');
-  font-weight: 400 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Source Code Pro";
-  src: url('/fonts/sourcecodepro-variable.ttf') format('truetype');
-  font-weight: 200 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: Manrope;
-  src: url('/fonts/manrope-variable.ttf') format('truetype');
+  font-family: "Plus Jakarta Sans";
+  src: url('/fonts/plusjakartasans-variable.ttf') format('truetype');
   font-weight: 200 800;
   font-style: normal;
   font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url('/fonts/jetbrainsmono-variable.ttf') format('truetype');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme inline {
+  --font-sans: var(--body);
+  --font-mono: var(--mono);
 }
 
 :root {
@@ -52,20 +41,23 @@
   --error: #ffa8a5;
   --error-border: #774447;
   --error-surface: #2b191d;
-  --display: "Wix Madefor Display", system-ui, sans-serif;
-  --body: "Instrument Sans", Manrope, system-ui, sans-serif;
-  --mono: "Source Code Pro", monospace;
-  --type-display-lg: 700 3rem/3.5rem var(--display);
-  --type-display-mobile: 700 2rem/2.375rem var(--display);
-  --type-headline-lg: 700 2rem/2.5rem var(--display);
-  --type-headline-md: 600 1.5rem/2rem var(--display);
-  --type-headline-sm: 600 1.25rem/1.75rem var(--display);
+  --body: "Plus Jakarta Sans", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --tracking-display: -.035em;
+  --tracking-heading: -.02em;
+  --tracking-label: .02em;
+  --type-display-lg: 700 3rem/1.15 var(--body);
+  --type-display-mobile: 700 2rem/1.2 var(--body);
+  --type-headline-lg: 700 2rem/1.25 var(--body);
+  --type-headline-md: 600 1.5rem/2rem var(--body);
+  --type-headline-sm: 600 1.25rem/1.75rem var(--body);
   --type-title-lg: 600 1.125rem/1.625rem var(--body);
-  --type-body-lg: 400 1rem/1.5rem var(--body);
-  --type-body-md: 400 .875rem/1.25rem var(--body);
+  --type-body-lg: 400 1rem/1.6 var(--body);
+  --type-body-md: 400 .875rem/1.5 var(--body);
   --type-label-lg: 600 .875rem/1.25rem var(--body);
   --type-label-md: 600 .75rem/1rem var(--body);
-  --type-mono-md: 600 .875rem/1.25rem var(--mono);
+  --type-mono-md: 500 .875rem/1.5 var(--mono);
+  --type-mono-sm: 500 .75rem/1rem var(--mono);
   font-family: var(--body);
   background: var(--canvas);
   color: var(--text);
@@ -121,8 +113,8 @@ button:disabled { cursor: wait; }
   display: inline-flex;
   align-items: center;
   gap: .375rem;
-  font: 700 1.625rem/1 var(--display);
-  letter-spacing: -.065em;
+  font: 700 1.625rem/1 var(--body);
+  letter-spacing: var(--tracking-display);
 }
 
 .brand img {
@@ -138,8 +130,7 @@ button:disabled { cursor: wait; }
   align-items: center;
   min-height: 2.75rem;
   padding: .375rem .625rem;
-  font-size: .875rem;
-  font-weight: 600;
+  font: var(--type-label-lg);
   color: var(--muted);
 }
 
@@ -160,12 +151,14 @@ button:disabled { cursor: wait; }
 
 h1 {
   margin: 0;
-  font: 700 clamp(2.125rem, 4.5vw, 3.625rem)/1.08 var(--display);
-  letter-spacing: -.06em;
+  font: var(--type-display-lg);
+  font-size: clamp(2.125rem, 4.5vw, 3.625rem);
+  letter-spacing: var(--tracking-display);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
-.intro { margin: .875rem 0 1.75rem; color: var(--muted); line-height: 1.55; }
+.intro { margin: .875rem 0 1.75rem; color: var(--muted); font: var(--type-body-lg); }
 .text-link { color: var(--accent); text-underline-offset: .25em; }
 .text-link:hover { text-decoration: underline; }
 
@@ -175,7 +168,7 @@ h1 {
   padding: .75rem .875rem;
   background: var(--panel);
   color: var(--text);
-  font-size: .875rem;
+  font: var(--type-body-md);
 }
 
 .notice-error { border-color: var(--error-border); background: var(--error-surface); color: var(--error); }

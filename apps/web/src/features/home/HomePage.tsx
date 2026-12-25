@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider, useQuery, type UseQueryResult } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { AuthIcon } from '../../shared/ui/AuthIcon'
-import { HomeBrand } from './HomeHeader'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useSearch } from '../../shared/hooks/use-path'
+import { navigate } from '../../shared/lib/navigation'
+import { Link } from '../../shared/ui/Link'
+import { HomeBrand, HomeLink } from './HomeHeader'
 import { homeApi, imageUrl, type HomeCinema, type HomeMovie } from './home-api'
 import './home.css'
 
@@ -46,15 +48,22 @@ function MovieImage({ src, eager = false }: { src: string | undefined; eager?: b
 
 function Hero({ movies, loading }: { movies: HomeMovie[]; loading: boolean }) {
   const [selectedId, setSelectedId] = useState<string>()
-  const [autoplay, setAutoplay] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [hovered, setHovered] = useState(false)
-  const rotationButton = useRef<HTMLButtonElement>(null)
+  const [focused, setFocused] = useState(false)
   const index = Math.max(0, movies.findIndex((movie) => movie.id === selectedId))
   const movie = movies[index]
   const trailer = imageUrl(movie?.trailerUrl)
   const multiple = movies.length > 1
-  const rotating = multiple && autoplay && !hovered
+  const rotating = multiple && !reducedMotion && !hovered && !focused
   const nextId = multiple ? movies[(index + 1) % movies.length].id : undefined
+
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => setReducedMotion(motion.matches)
+    motion.addEventListener('change', update)
+    return () => motion.removeEventListener('change', update)
+  }, [])
 
   useEffect(() => {
     if (!rotating || !nextId) return
@@ -71,10 +80,6 @@ function Hero({ movies, loading }: { movies: HomeMovie[]; loading: boolean }) {
     }
   }, [nextId, rotating])
 
-  function move(offset: number) {
-    setSelectedId(movies[(index + offset + movies.length) % movies.length].id)
-  }
-
   return (
     <section
       className="home-hero"
@@ -82,8 +87,9 @@ function Hero({ movies, loading }: { movies: HomeMovie[]; loading: boolean }) {
       aria-roledescription="trình chiếu"
       onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHovered(true) }}
       onPointerLeave={(event) => { if (event.pointerType === 'mouse') setHovered(false) }}
-      onFocus={(event) => {
-        if (event.target !== rotationButton.current) setAutoplay(false)
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
       }}
     >
       <div className="home-hero-art" aria-hidden="true">
@@ -111,10 +117,10 @@ function Hero({ movies, loading }: { movies: HomeMovie[]; loading: boolean }) {
                 </svg>
                 Đặt vé
               </>
-            ) : <>Xem danh sách phim <AuthIcon name="arrow" /></>}
+            ) : 'Xem danh sách phim'}
           </a>
           {trailer && (
-            <a className="home-button" href={trailer} target="_blank" rel="noopener noreferrer">
+            <a className="home-button home-hero-trailer" href={trailer} target="_blank" rel="noopener noreferrer">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
                 <circle cx="12" cy="12" r="9" />
                 <path d="m10 8 6 4-6 4Z" />
@@ -126,47 +132,28 @@ function Hero({ movies, loading }: { movies: HomeMovie[]; loading: boolean }) {
       </div>
       {multiple && (
         <div
-          className="home-carousel-controls"
+          className="home-carousel-pagination"
           role="group"
           aria-label="Chọn phim"
           onKeyDown={(event) => {
             if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
             event.preventDefault()
-            setAutoplay(false)
-            move(event.key === 'ArrowLeft' ? -1 : 1)
+            const offset = event.key === 'ArrowLeft' ? -1 : 1
+            const next = (index + offset + movies.length) % movies.length
+            setSelectedId(movies[next].id)
+            event.currentTarget.querySelectorAll('button')[next]?.focus()
           }}
         >
-          <div className="home-carousel-pagination">
-            {movies.map((slide, position) => (
-              <button
-                key={slide.id}
-                className="home-carousel-dot"
-                type="button"
-                aria-label={`Xem phim ${position + 1}/${movies.length}: ${slide.title}`}
-                aria-current={position === index ? 'true' : undefined}
-                onClick={() => setSelectedId(slide.id)}
-              />
-            ))}
-          </div>
-          <div className="home-carousel-transport">
+          {movies.map((slide, position) => (
             <button
-              ref={rotationButton}
+              key={slide.id}
+              className="home-carousel-dot"
               type="button"
-              className="home-carousel-pause"
-              aria-label={autoplay ? 'Dừng tự động chuyển phim' : 'Bật tự động chuyển phim'}
-              onClick={() => setAutoplay((enabled) => !enabled)}
-            >
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d={autoplay ? 'M8 5h3v14H8zm5 0h3v14h-3z' : 'M9 5v14l11-7z'} />
-              </svg>
-            </button>
-            <button type="button" className="home-carousel-arrow home-carousel-previous" aria-label="Phim trước" onClick={() => move(-1)}>
-              <AuthIcon name="arrow" />
-            </button>
-            <button type="button" className="home-carousel-arrow" aria-label="Phim tiếp theo" onClick={() => move(1)}>
-              <AuthIcon name="arrow" />
-            </button>
-          </div>
+              aria-label={`Xem phim ${position + 1}/${movies.length}: ${slide.title}`}
+              aria-current={position === index ? 'true' : undefined}
+              onClick={() => setSelectedId(slide.id)}
+            />
+          ))}
         </div>
       )}
       {loading && <span className="sr-only" role="status">Đang tải phim…</span>}
@@ -174,17 +161,21 @@ function Hero({ movies, loading }: { movies: HomeMovie[]; loading: boolean }) {
   )
 }
 
-function HomeSection({ id, title, subtitle, children }: {
+function HomeSection({ id, title, subtitle, action, children }: {
   id: string
   title: string
   subtitle: string
+  action?: ReactNode
   children: ReactNode
 }) {
   return (
-    <section id={id} className="home-section" aria-labelledby={`${id}-title`}>
+    <section id={id} className="home-section" aria-labelledby={`${id}-title`} tabIndex={-1}>
       <div className="home-section-heading">
-        <h2 id={`${id}-title`}>{title}</h2>
-        <p className="home-section-intro">{subtitle}</p>
+        <div>
+          <h2 id={`${id}-title`}>{title}</h2>
+          <p className="home-section-intro">{subtitle}</p>
+        </div>
+        {action}
       </div>
       {children}
     </section>
@@ -192,7 +183,7 @@ function HomeSection({ id, title, subtitle, children }: {
 }
 
 function ResultList<T>({ query, description, empty, children }: {
-  query: UseQueryResult<T[]>
+  query: Pick<UseQueryResult, 'isPending' | 'isError' | 'isFetching' | 'refetch'> & { data: T[] | undefined }
   description: string
   empty: string
   children: (items: T[]) => ReactNode
@@ -235,11 +226,49 @@ function MovieCard({ movie, upcoming = false }: { movie: HomeMovie; upcoming?: b
         </div>
       )}
       {!upcoming && (
-        <a className="home-button home-button-primary" href="#cinemas">
-          Tìm suất chiếu <span className="sr-only">tại các rạp CineX</span> <AuthIcon name="arrow" />
-        </a>
+        <HomeLink className="home-button home-button-primary" href="#cinemas">
+          Tìm suất chiếu <span className="sr-only">tại các rạp CineX</span>
+        </HomeLink>
       )}
     </article>
+  )
+}
+
+const seatLabels = { STANDARD: 'Ghế thường', VIP: 'Ghế VIP', COUPLE: 'Ghế đôi' }
+const ticketMoney = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
+
+function ShowtimePrices({ showtimeId }: { showtimeId: string }) {
+  const [open, setOpen] = useState(false)
+  const prices = useQuery({
+    queryKey: ['home', 'ticket-prices', showtimeId],
+    queryFn: () => homeApi.seatPrices(showtimeId),
+    enabled: open,
+  })
+
+  return (
+    <details className="home-showtime-prices" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>{open ? 'Ẩn giá vé' : 'Xem giá vé'}</summary>
+      {open && (
+        <ResultList query={prices} description="giá vé" empty="Chưa có giá vé cho suất này.">
+          {(seats) => (
+            <dl className="home-price-list">
+              {Object.entries(seatLabels).map(([type, label]) => {
+                const amounts = seats.filter((seat) => seat.seatType === type).map((seat) => seat.priceMinor)
+                if (!amounts.length) return null
+                const low = Math.min(...amounts)
+                const high = Math.max(...amounts)
+                return (
+                  <div key={type}>
+                    <dt>{label}</dt>
+                    <dd>{low === high ? ticketMoney.format(low) : `${ticketMoney.format(low)} – ${ticketMoney.format(high)}`}</dd>
+                  </div>
+                )
+              })}
+            </dl>
+          )}
+        </ResultList>
+      )}
+    </details>
   )
 }
 
@@ -261,7 +290,7 @@ function CinemaCard({ cinema, index }: { cinema: HomeCinema; index: number }) {
         <p>{cinema.address}</p>
         <details onToggle={(event) => setShowtimesOpen(event.currentTarget.open)}>
           <summary className="home-button">
-            Suất chiếu <span className="sr-only">tại {cinema.name}</span> <AuthIcon name="arrow" />
+            {showtimesOpen ? 'Ẩn suất chiếu' : 'Xem suất chiếu'} <span className="sr-only">tại {cinema.name}</span>
           </summary>
           {showtimesOpen && (
             <ResultList query={showtimes} description="suất chiếu" empty="Rạp này chưa có suất chiếu sắp tới.">
@@ -277,6 +306,7 @@ function CinemaCard({ cinema, index }: { cinema: HomeCinema; index: number }) {
                           timeZone: showtime.room.cinema.timezone,
                         }).format(new Date(showtime.startsAt))}
                       </time>
+                      <ShowtimePrices showtimeId={showtime.id} />
                     </li>
                   ))}
                 </ul>
@@ -289,120 +319,43 @@ function CinemaCard({ cinema, index }: { cinema: HomeCinema; index: number }) {
   )
 }
 
-const movieTabs = [
-  { id: 'now-showing', title: 'Đang chiếu' },
-  { id: 'coming-soon', title: 'Sắp chiếu' },
-] as const
-
-type MovieTab = typeof movieTabs[number]['id']
-
-function MovieCatalogue({ now, soon }: {
-  now: UseQueryResult<HomeMovie[]>
-  soon: UseQueryResult<HomeMovie[]>
+function MovieGrid({ movies, upcoming, checkReleaseDate = false }: {
+  movies: HomeMovie[]
+  upcoming?: boolean
+  checkReleaseDate?: boolean
 }) {
-  const [activeTab, setActiveTab] = useState<MovieTab>(() =>
-    window.location.hash === '#coming-soon' ? 'coming-soon' : 'now-showing',
-  )
-  const tabs = useRef<HTMLDivElement>(null)
-  const lastFocusedMovie = useRef('')
-
-  useEffect(() => {
-    function followMovieLink() {
-      const hash = window.location.hash
-      if (hash === '#coming-soon') setActiveTab('coming-soon')
-      if (hash === '#now-showing' || hash.startsWith('#movie-')) setActiveTab('now-showing')
-    }
-    window.addEventListener('hashchange', followMovieLink)
-    return () => window.removeEventListener('hashchange', followMovieLink)
-  }, [])
-
-  useEffect(() => {
-    const hash = window.location.hash
-    if (activeTab !== 'now-showing' || !hash.startsWith('#movie-')) {
-      lastFocusedMovie.current = ''
-      return
-    }
-    if (lastFocusedMovie.current === hash) return
-    const card = document.getElementById(hash.slice(1))
-    if (!card) return
-    lastFocusedMovie.current = hash
-    card.focus({ preventScroll: true })
-    card.scrollIntoView({ block: 'start' })
-  }, [activeTab, now.data])
-
-  function selectTab(id: MovieTab) {
-    setActiveTab(id)
-    const hash = window.location.hash
-    if (hash === '#now-showing' || hash === '#coming-soon' || hash.startsWith('#movie-')) {
-      window.history.replaceState(window.history.state, '', `#${id}`)
-    }
-  }
-
-  function handleTabKey(event: KeyboardEvent<HTMLButtonElement>, id: MovieTab) {
-    const [first, last] = movieTabs
-    let next: MovieTab
-    switch (event.key) {
-      case 'ArrowLeft':
-      case 'ArrowRight':
-        next = id === first.id ? last.id : first.id
-        break
-      case 'Home':
-        next = first.id
-        break
-      case 'End':
-        next = last.id
-        break
-      default:
-        return
-    }
-    event.preventDefault()
-    selectTab(next)
-    tabs.current?.querySelector<HTMLButtonElement>(`#tab-${next}`)?.focus()
-  }
-
+  const today = new Date().toISOString().slice(0, 10)
   return (
-    <section className="home-section home-catalogue" id="now-showing" aria-labelledby="home-movies-title">
-      <span className="home-section-anchor" id="coming-soon" />
-      <div className="home-section-heading home-catalogue-heading">
-        <div>
-          <h2 id="home-movies-title">{activeTab === 'now-showing' ? 'Đang chiếu' : 'Sắp chiếu'}</h2>
-          <p className="home-section-intro">
-            {activeTab === 'now-showing' ? 'Khám phá các phim đang chiếu tại CineX.' : 'Xem trước các phim sắp ra mắt.'}
-          </p>
-        </div>
-        <div ref={tabs} className="home-tabs" role="tablist" aria-label="Danh sách phim theo lịch chiếu">
-          {movieTabs.map(({ id, title }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              id={`tab-${id}`}
-              aria-selected={activeTab === id}
-              aria-controls={`panel-${id}`}
-              tabIndex={activeTab === id ? 0 : -1}
-              onClick={() => selectTab(id)}
-              onKeyDown={(event) => handleTabKey(event, id)}
-            >
-              {title}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div role="tabpanel" id="panel-now-showing" aria-labelledby="tab-now-showing" hidden={activeTab !== 'now-showing'} tabIndex={0}>
-        <ResultList query={now} description="phim" empty="Hiện chưa có phim đang chiếu.">
-          {(items) => <div className="home-movie-grid">{items.map((movie) => <MovieCard key={movie.id} movie={movie} />)}</div>}
-        </ResultList>
-      </div>
-      <div role="tabpanel" id="panel-coming-soon" aria-labelledby="tab-coming-soon" hidden={activeTab !== 'coming-soon'} tabIndex={0}>
-        <ResultList query={soon} description="phim sắp chiếu" empty="Hiện chưa có phim sắp chiếu.">
-          {(items) => (
-            <div className="home-movie-grid home-upcoming-grid">
-              {items.map((movie) => <MovieCard key={movie.id} movie={movie} upcoming />)}
-            </div>
-          )}
-        </ResultList>
-      </div>
-    </section>
+    <div className="home-movie-grid">
+      {movies.map((movie) => (
+        <MovieCard
+          key={movie.id}
+          movie={movie}
+          upcoming={upcoming || (checkReleaseDate && !!movie.releaseDate && movie.releaseDate.slice(0, 10) > today)}
+        />
+      ))}
+    </div>
+  )
+}
+
+function HomeInfo() {
+  return (
+    <div className="home-info-grid">
+      <section id="about" className="home-section home-info" tabIndex={-1} aria-labelledby="about-title">
+        <h2 id="about-title">Giới thiệu CineX</h2>
+        <p>CineX giúp bạn khám phá phim, tìm rạp và xem lịch chiếu để lên kế hoạch cho buổi xem phim.</p>
+      </section>
+      <section id="ticket-prices" className="home-section home-info" tabIndex={-1} aria-labelledby="ticket-prices-title">
+        <h2 id="ticket-prices-title">Giá vé</h2>
+        <p>Giá vé được niêm yết theo suất chiếu và loại ghế. Mở lịch chiếu của rạp rồi chọn «Xem giá vé» ở suất bạn muốn xem.</p>
+        <a className="home-text-action" href="#cinemas">Xem lịch chiếu</a>
+      </section>
+      <section id="contact" className="home-section home-info" tabIndex={-1} aria-labelledby="contact-title">
+        <h2 id="contact-title">Liên hệ</h2>
+        <p>Để được hỗ trợ về suất chiếu, hãy liên hệ quầy vé của rạp. Địa chỉ từng rạp có trong danh sách bên trên.</p>
+        <a className="home-text-action" href="#cinemas">Xem địa chỉ rạp</a>
+      </section>
+    </div>
   )
 }
 
@@ -410,18 +363,42 @@ function Catalogue() {
   const now = useQuery({ queryKey: ['home', 'nowShowing'], queryFn: homeApi.nowShowing })
   const soon = useQuery({ queryKey: ['home', 'comingSoon'], queryFn: homeApi.comingSoon })
   const cinemas = useQuery({ queryKey: ['home', 'cinemas'], queryFn: homeApi.cinemas })
+  const initialMovieHash = useRef(window.location.hash)
+
+  useEffect(() => {
+    const hash = initialMovieHash.current
+    if (!now.data?.length || !hash.startsWith('#movie-')) return
+    initialMovieHash.current = ''
+    if (window.location.hash !== hash) return
+    const card = document.getElementById(hash.slice(1))
+    card?.focus({ preventScroll: true })
+    card?.scrollIntoView()
+  }, [now.data])
 
   return (
     <>
       <Hero movies={now.data ?? []} loading={now.isPending} />
-      <MovieCatalogue now={now} soon={soon} />
+      <HomeSection id="now-showing" title="Đang chiếu" subtitle="Khám phá các phim đang chiếu tại CineX."
+        action={<Link className="home-text-action" href="/movies?filter=nowShowing" aria-label="Xem tất cả phim đang chiếu">Xem tất cả</Link>}
+      >
+        <ResultList query={now} description="phim đang chiếu" empty="Hiện chưa có phim đang chiếu.">
+          {(movies) => <MovieGrid movies={movies} />}
+        </ResultList>
+      </HomeSection>
+      <HomeSection id="coming-soon" title="Sắp chiếu" subtitle="Xem trước các phim sắp ra mắt."
+        action={<Link className="home-text-action" href="/movies?filter=comingSoon" aria-label="Xem tất cả phim sắp chiếu">Xem tất cả</Link>}
+      >
+        <ResultList query={soon} description="phim sắp chiếu" empty="Hiện chưa có phim sắp chiếu.">
+          {(movies) => <MovieGrid movies={movies} upcoming />}
+        </ResultList>
+      </HomeSection>
       <HomeSection id="promotions" title="Khuyến mãi" subtitle="Ưu đãi vé xem phim và bắp nước tại CineX.">
         <div className="home-promotion">
           <img src="/home/promotions.webp" alt="" loading="lazy" />
           <div>
             <h3>Chưa có ưu đãi</h3>
             <p>Hãy quay lại để xem các ưu đãi mới.</p>
-            <a className="home-button" href="#now-showing">Xem danh sách phim <AuthIcon name="arrow" /></a>
+            <a className="home-button" href="#now-showing">Xem danh sách phim</a>
           </div>
         </div>
       </HomeSection>
@@ -434,12 +411,100 @@ function Catalogue() {
           )}
         </ResultList>
       </HomeSection>
+      <HomeInfo />
     </>
   )
 }
 
 export function HomePage() {
   return <QueryClientProvider client={homeQueries}><Catalogue /></QueryClientProvider>
+}
+
+function MovieListing() {
+  const searchInput = useRef<HTMLInputElement>(null)
+  const location = new URLSearchParams(useSearch())
+  const filters = [
+    { value: '', label: 'Tất cả phim' },
+    { value: 'nowShowing', label: 'Đang chiếu' },
+    { value: 'comingSoon', label: 'Sắp chiếu' },
+  ]
+  const filter = filters.find(({ value }) => value === location.get('filter')) ?? filters[0]
+  const term = (location.get('q') ?? '').replaceAll('\0', '').trim().slice(0, 200)
+  useEffect(() => {
+    if (searchInput.current) searchInput.current.value = term
+  }, [term])
+  const requestedPage = Number(location.get('page'))
+  const page = Number.isInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 21_474_837
+    ? requestedPage
+    : 1
+
+  function listingParams(category: string, q: string, pageNumber = 1) {
+    const params = new URLSearchParams()
+    if (category) params.set('filter', category)
+    if (q) params.set('q', q)
+    if (pageNumber > 1) params.set('page', String(pageNumber))
+    return params
+  }
+
+  function listingHref(category: string, q: string, pageNumber = 1) {
+    const search = listingParams(category, q, pageNumber).toString()
+    return search ? `/movies?${search}` : '/movies'
+  }
+
+  const movies = useQuery({
+    queryKey: ['movie-listing', filter.value, term, page],
+    queryFn: () => homeApi.movies(listingParams(filter.value, term, page)),
+  })
+  const totalPages = movies.data?.meta.totalPages ?? 0
+
+  return (
+    <section className="home-section home-listing" aria-labelledby="movie-listing-title">
+      <h1 id="movie-listing-title">{filter.label}</h1>
+      <form className="home-listing-search" role="search" action="/movies" onSubmit={(event) => {
+        event.preventDefault()
+        const query = String(new FormData(event.currentTarget).get('q') ?? '').trim()
+        navigate(listingHref(filter.value, query))
+      }}>
+        <label htmlFor="movie-search">Tìm phim theo tên</label>
+        <div>
+          <input ref={searchInput} id="movie-search" name="q" type="search" maxLength={200} defaultValue={term} placeholder="Nhập tên phim" />
+          {filter.value && <input type="hidden" name="filter" value={filter.value} />}
+          <button className="home-button home-button-primary" type="submit">Tìm phim</button>
+        </div>
+      </form>
+      <nav className="home-listing-filters" aria-label="Lọc danh sách phim">
+        {filters.map(({ value, label }) => (
+          <Link className="home-button" key={value} href={listingHref(value, term)} aria-current={filter.value === value ? 'page' : undefined}>
+            {label}
+          </Link>
+        ))}
+      </nav>
+      {term && <p className="home-section-intro" aria-live="polite">
+        {movies.data ? `${movies.data.meta.total} kết quả cho “${term}”` : `Tìm kiếm “${term}”`}
+      </p>}
+      {page > 1 && movies.data && !movies.data.data.length ? (
+        <div className="home-status">
+          <p>Trang này không có phim.</p>
+          <Link className="home-button" href={listingHref(filter.value, term)}>Về trang đầu</Link>
+        </div>
+      ) : (
+        <ResultList query={{ ...movies, data: movies.data?.data }} description="phim" empty="Không tìm thấy phim phù hợp.">
+          {(items) => <MovieGrid movies={items} upcoming={filter.value === 'comingSoon'} checkReleaseDate={!filter.value} />}
+        </ResultList>
+      )}
+      {totalPages > 1 && page <= totalPages && (
+        <nav className="home-listing-pagination" aria-label="Phân trang danh sách phim">
+          {page > 1 && <Link className="home-button" href={listingHref(filter.value, term, page - 1)}>Trang trước</Link>}
+          <span>Trang {page} / {totalPages}</span>
+          {page < totalPages && <Link className="home-button" href={listingHref(filter.value, term, page + 1)}>Trang sau</Link>}
+        </nav>
+      )}
+    </section>
+  )
+}
+
+export function MovieListingPage() {
+  return <QueryClientProvider client={homeQueries}><MovieListing /></QueryClientProvider>
 }
 
 export function HomeFooter() {
@@ -453,10 +518,10 @@ export function HomeFooter() {
         <nav className="home-footer-group" aria-labelledby="footer-discover">
           <h2 id="footer-discover">Khám phá</h2>
           <ul>
-            <li><a href="#now-showing">Đang chiếu</a></li>
-            <li><a href="#coming-soon">Sắp chiếu</a></li>
-            <li><a href="#cinemas">Rạp chiếu</a></li>
-            <li><a href="#promotions">Ưu đãi</a></li>
+            <li><HomeLink href="#now-showing">Đang chiếu</HomeLink></li>
+            <li><HomeLink href="#coming-soon">Sắp chiếu</HomeLink></li>
+            <li><HomeLink href="#cinemas">Rạp chiếu</HomeLink></li>
+            <li><HomeLink href="#promotions">Ưu đãi</HomeLink></li>
           </ul>
         </nav>
         <section className="home-footer-group" aria-labelledby="footer-account">
@@ -468,7 +533,11 @@ export function HomeFooter() {
         </section>
         <section className="home-footer-group" aria-labelledby="footer-support">
           <h2 id="footer-support">Hỗ trợ</h2>
-          <ul><li>Thông báo</li></ul>
+          <ul>
+            <li><HomeLink href="#about">Giới thiệu</HomeLink></li>
+            <li><HomeLink href="#contact">Liên hệ</HomeLink></li>
+            <li>Thông báo</li>
+          </ul>
         </section>
       </div>
       <div className="home-footer-bottom">

@@ -526,6 +526,10 @@ Passwords never appear in API responses or logs.
 -   List currently showing and coming-soon movies.
 -   Movie detail includes synopsis, duration, age rating, genres,
     trailer, and release information.
+-   Prefer Vietnamese for stored catalogue text, including movie synopses,
+    genre labels, cinema addresses, and room names. Use the official
+    Vietnamese release title when available and preserve original titles
+    and brand names where appropriate.
 -   Admin can create, update, publish/unpublish, and archive movies.
 -   Validate required fields and valid duration/status.
 -   Public catalogue endpoints expose only published/appropriate

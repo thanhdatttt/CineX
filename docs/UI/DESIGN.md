@@ -57,97 +57,95 @@ colors:
 
 ## Typography
 
-A three-font pairing balances theatrical presence with operational clarity:
-- **Wix Madefor Display** (`headline`) brings geometric poise to movie titles, hero banners, and section headers.
-- **Instrument Sans** (`body`) provides clean, open-counter legibility for synopses, showtime grids, forms, and checkout summaries.
-- **Source Code Pro** (`mono`) formats ticket IDs, QR reference codes, seat coordinates (`E7`, `E8`), and countdown timers with `tabular-nums`.
+- **Plus Jakarta Sans** is the shared family for display, headings, body copy, forms, and navigation. Use 400 for regular copy, 600 for labels and smaller titles, and 700 for display and major headings.
+- **JetBrains Mono** is used for showtimes, ticket references, seat coordinates, and countdowns. Use tabular numerals for numeric data.
 
 ```yaml
 typography:
   display-lg:
-    fontFamily: "Wix Madefor Display"
+    fontFamily: "Plus Jakarta Sans"
     fontSize: 48px
     fontWeight: 700
-    lineHeight: 56px
-    letterSpacing: -0.75px
+    lineHeight: 1.15
+    letterSpacing: -0.035em
   display-lg-mobile:
-    fontFamily: "Wix Madefor Display"
+    fontFamily: "Plus Jakarta Sans"
     fontSize: 32px
     fontWeight: 700
-    lineHeight: 38px
-    letterSpacing: -0.5px
+    lineHeight: 1.2
+    letterSpacing: -0.035em
   headline-lg:
-    fontFamily: "Wix Madefor Display"
+    fontFamily: "Plus Jakarta Sans"
     fontSize: 32px
     fontWeight: 700
-    lineHeight: 40px
-    letterSpacing: -0.4px
+    lineHeight: 1.25
+    letterSpacing: -0.02em
   headline-md:
-    fontFamily: "Wix Madefor Display"
+    fontFamily: "Plus Jakarta Sans"
     fontSize: 24px
     fontWeight: 600
     lineHeight: 32px
-    letterSpacing: -0.25px
+    letterSpacing: -0.02em
   headline-sm:
-    fontFamily: "Wix Madefor Display"
+    fontFamily: "Plus Jakarta Sans"
     fontSize: 20px
     fontWeight: 600
     lineHeight: 28px
-    letterSpacing: -0.15px
+    letterSpacing: -0.02em
   title-lg:
-    fontFamily: "Instrument Sans"
+    fontFamily: "Plus Jakarta Sans"
     fontSize: 18px
     fontWeight: 600
     lineHeight: 26px
     letterSpacing: 0px
   title-md:
-    fontFamily: "Instrument Sans"
+    fontFamily: "Plus Jakarta Sans"
     fontSize: 16px
     fontWeight: 600
     lineHeight: 24px
     letterSpacing: 0px
   body-lg:
-    fontFamily: "Instrument Sans"
+    fontFamily: "Plus Jakarta Sans"
     fontSize: 16px
     fontWeight: 400
-    lineHeight: 24px
+    lineHeight: 1.6
     letterSpacing: 0px
   body-md:
-    fontFamily: "Instrument Sans"
+    fontFamily: "Plus Jakarta Sans"
     fontSize: 14px
     fontWeight: 400
-    lineHeight: 20px
-    letterSpacing: 0.1px
+    lineHeight: 1.5
+    letterSpacing: 0px
   label-lg:
-    fontFamily: "Instrument Sans"
+    fontFamily: "Plus Jakarta Sans"
     fontSize: 14px
     fontWeight: 600
     lineHeight: 20px
-    letterSpacing: 0.1px
+    letterSpacing: 0px
   label-md:
-    fontFamily: "Instrument Sans"
+    fontFamily: "Plus Jakarta Sans"
     fontSize: 12px
     fontWeight: 600
     lineHeight: 16px
-    letterSpacing: 0.25px
+    letterSpacing: 0.02em
   label-sm:
-    fontFamily: "Instrument Sans"
+    fontFamily: "Plus Jakarta Sans"
     fontSize: 12px
     fontWeight: 500
     lineHeight: 14px
     letterSpacing: 0.3px
   mono-md:
-    fontFamily: "Source Code Pro"
+    fontFamily: "JetBrains Mono"
     fontSize: 14px
-    fontWeight: 600
-    lineHeight: 20px
-    letterSpacing: 0.25px
+    fontWeight: 500
+    lineHeight: 1.5
+    letterSpacing: 0px
   mono-sm:
-    fontFamily: "Source Code Pro"
+    fontFamily: "JetBrains Mono"
     fontSize: 12px
     fontWeight: 500
     lineHeight: 16px
-    letterSpacing: 0.25px
+    letterSpacing: 0px
 ```
 
 ## Layout & Spacing

@@ -47,7 +47,7 @@ export function AuthPage({
         <h1 id="page-title">{pageTitles.recovery}</h1>
         <p className="recovery-notice"><AuthIcon name="info" />Tính năng đặt lại mật khẩu hiện chưa khả dụng.</p>
         <Link className="auth-back" href="/login">
-          <AuthIcon name="arrow" />Về trang đăng nhập
+          Về trang đăng nhập
         </Link>
       </div>
     )

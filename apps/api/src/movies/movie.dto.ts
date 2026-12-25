@@ -138,6 +138,13 @@ export class ListMoviesQueryDto extends PaginationQueryDto {
   @OptionalField()
   @IsEnum({ nowShowing: 'nowShowing', comingSoon: 'comingSoon' })
   filter?: 'nowShowing' | 'comingSoon';
+
+  @OptionalField()
+  @Trim()
+  @IsText()
+  @MinLength(1)
+  @MaxLength(200)
+  q?: string;
 }
 
 export class ListAdminMoviesQueryDto extends PaginationQueryDto {

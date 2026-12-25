@@ -40,6 +40,7 @@ export class MoviesController {
   @RateLimit('CATALOGUE')
   @AcceptRequestInput('query')
   list(@Query() query: ListMoviesQueryDto) {
+    if (query.q) return this.movies.listPublic(query);
     return this.cache.read(
       ['movies', query.filter, query.page ?? 1, query.limit ?? 20],
       () => this.movies.listPublic(query),

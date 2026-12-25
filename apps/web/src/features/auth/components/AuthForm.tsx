@@ -111,7 +111,6 @@ export function AuthForm({
       {requestError && <p className="notice notice-error" role="alert">{requestError}</p>}
       <button className="primary-button" type="submit" disabled={isSubmitting}>
         {isSubmitting ? 'Đang gửi…' : register ? 'Tạo tài khoản' : 'Đăng nhập'}
-        <AuthIcon name="arrow" />
       </button>
     </form>
   )

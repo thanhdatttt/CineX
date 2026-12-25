@@ -5,7 +5,6 @@
 }
 
 .auth-layout {
-  --auth-display: var(--display);
   display: grid;
   grid-template-columns: 47.65% minmax(0, 1fr);
   min-height: 100svh;
@@ -44,17 +43,17 @@
   display: inline-flex;
   align-items: center;
   gap: .3rem;
-  font: 740 2rem/1 var(--auth-display);
-  letter-spacing: -.055em;
+  font: 700 2rem/1 var(--body);
+  letter-spacing: var(--tracking-display);
 }
 
 .cinema-brand strong { color: var(--secondary); }
 .cinema-brand img { flex: none; }
 
 .cinema-kicker {
-  font: 600 .64rem/1.4 ui-monospace, monospace;
+  font: var(--type-mono-sm);
   text-transform: uppercase;
-  letter-spacing: .14em;
+  letter-spacing: .08em;
 }
 
 .cinema-copy {
@@ -78,8 +77,10 @@
 
 .cinema-title {
   margin-top: .875rem;
-  font: 750 clamp(2.625rem, 5.25vw, 5.25rem)/1.02 var(--auth-display);
-  letter-spacing: -.055em;
+  font: var(--type-display-lg);
+  font-size: clamp(2.625rem, 4.75vw, 5rem);
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
 }
 
 .cinema-title span {
@@ -91,7 +92,7 @@
   max-width: 26rem;
   margin-top: 1rem;
   color: var(--muted);
-  line-height: 1.55;
+  font: var(--type-body-lg);
 }
 
 .auth-side {
@@ -107,7 +108,7 @@
   justify-content: space-between;
   gap: .5rem 1rem;
   color: var(--muted);
-  font-size: .75rem;
+  font: 400 .75rem/1rem var(--body);
 }
 
 .auth-meta {
@@ -143,15 +144,13 @@
 }
 
 .auth-panel h1 {
-  font-family: var(--auth-display);
   font-size: clamp(2rem, 4.5vw, 2.8rem);
-  letter-spacing: -.045em;
 }
 
 .auth-intro {
   margin: .625rem 0 1.5rem;
   color: var(--muted);
-  line-height: 1.55;
+  font: var(--type-body-lg);
 }
 
 .auth-panel > .notice { margin-bottom: 1rem; }
@@ -165,8 +164,7 @@
 }
 
 .auth-form label {
-  font-size: .875rem;
-  font-weight: 650;
+  font: var(--type-label-lg);
 }
 
 .auth-input {
@@ -193,7 +191,7 @@
   border-radius: .5rem;
   background: var(--panel);
   color: var(--text);
-  font-size: 1rem;
+  font: var(--type-body-lg);
 }
 
 .auth-input input::placeholder { color: var(--muted); }
@@ -226,11 +224,11 @@
 }
 
 .password-field button:hover { color: var(--text); }
-.field-error { color: var(--error); font-size: .8125rem; line-height: 1.5; }
+.field-error { color: var(--error); font: var(--type-body-md); }
 
 .forgot-link, .auth-back, .account-switch a {
   color: var(--accent);
-  font-weight: 650;
+  font-weight: 600;
   text-underline-offset: .25em;
 }
 
@@ -240,7 +238,7 @@
   align-items: center;
   min-height: 1.75rem;
   margin-top: -.375rem;
-  font-size: .875rem;
+  font: var(--type-label-lg);
 }
 
 .auth-panel a:hover { text-decoration: underline; }
@@ -255,8 +253,7 @@
   border-radius: .5rem;
   background: var(--primary);
   color: var(--text);
-  font-size: .9375rem;
-  font-weight: 750;
+  font: var(--type-label-lg);
 }
 
 .primary-button:enabled:is(:hover, :active) { background: var(--primary-hover); }
@@ -265,7 +262,7 @@
 .account-switch {
   margin-top: 1.5rem;
   color: var(--muted);
-  font-size: .875rem;
+  font: var(--type-body-md);
   text-align: center;
 }
 
@@ -283,7 +280,7 @@
   border-radius: .5rem;
   background: var(--panel);
   color: var(--muted);
-  font-size: .875rem;
+  font: var(--type-body-md);
 }
 
 .auth-back {
@@ -294,10 +291,9 @@
   width: fit-content;
   min-height: 2.75rem;
   margin: 1rem auto 0;
-  font-size: .875rem;
+  font: var(--type-label-lg);
 }
 
-.auth-back svg { transform: rotate(180deg); }
 
 @media (min-width: 1024px) {
   .cinema-panel {
@@ -327,7 +323,11 @@
       var(--cinema-tint);
   }
   .cinema-copy { padding: 0; border: 0; }
-  .cinema-title { margin-top: .4375rem; font-size: clamp(1.55rem, 5.15vw, 2.75rem); }
+  .cinema-title {
+    margin-top: .4375rem;
+    font: var(--type-display-mobile);
+    font-size: clamp(1.55rem, 5.15vw, 2.75rem);
+  }
   .cinema-title span { display: inline; color: inherit; }
   .cinema-description { display: none; }
   .auth-side { padding-inline: clamp(1.5rem, 4.8vw, 2.5rem); }

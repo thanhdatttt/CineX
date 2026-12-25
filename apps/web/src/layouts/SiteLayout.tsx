@@ -14,13 +14,22 @@ export function SiteLayout({
   children: ReactNode
 }) {
   const main = useRef<HTMLElement>(null)
-  const previousPath = useRef(path)
+  const previousPath = useRef<string>(null)
 
   useLayoutEffect(() => {
     if (previousPath.current === path) return
+    const initial = previousPath.current === null
     previousPath.current = path
     const page = main.current
     if (!page) return
+
+    const target = document.getElementById(window.location.hash.slice(1))
+    if (target) {
+      target.focus({ preventScroll: true })
+      target.scrollIntoView()
+      return
+    }
+    if (initial) return
 
     page.focus()
     window.scrollTo(0, 0)

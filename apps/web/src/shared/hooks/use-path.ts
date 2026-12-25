@@ -8,3 +8,7 @@ function subscribe(onChange: () => void) {
 export function usePath() {
   return useSyncExternalStore(subscribe, () => window.location.pathname)
 }
+
+export function useSearch() {
+  return useSyncExternalStore(subscribe, () => window.location.search)
+}
