@@ -14,6 +14,8 @@
 
 **Implementation.** Selecting a public showtime links to `/showtimes/:id/seats`. The layout follows the [seat selection reference](../../UI/seat_selection/code.html) with chair icons, a status legend, a horizontally scrollable seat map, and a booking summary. Guests can preview the map and return to the same route after signing in. Customers can hold up to ten available physical seats at a time. The client keeps the original request and idempotency key in the current browser tab until the outcome can be confirmed.
 
+VIP chairs carry a diamond marker in every state. Available VIP chairs have a distinct purple background and a matching legend entry.
+
 The hold opens at `/reservations/:id`. The client reads its current status, price, and expiry from the API. Customers can release an active hold or return to a refreshed seat map after release, expiry, or failure. The payment-pending view reads the reservation's status after the original hold deadline. Checkout and payment initiation are covered by M6-T04.
 
 **Verification.** Web production build and lint passed. Chromium verified the production build with controlled API responses for showtime handoff, access after sign-in, keyboard selection, the ten-seat limit, replay after reload, server price and expiry, release, inventory conflict, and payment-pending recovery. The seat layout fit widths of 1440, 834, 390, and 320 pixels, with horizontal scrolling contained in the map. The API reservation-state unit suite passed 7 tests. The existing PostgreSQL integration suite passed 79 tests matching `atomic reservations|public showtimes` on a disposable database with all 13 migrations applied.

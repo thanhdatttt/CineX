@@ -90,6 +90,11 @@
   color: var(--text);
   font: var(--type-mono-sm);
 }
+.seat-chair[data-seat-type='VIP'][data-state='AVAILABLE'] {
+  border-color: var(--secondary);
+  background: color-mix(in srgb, var(--primary-container) 55%, var(--surface-container-high));
+  color: var(--on-primary-container);
+}
 button.seat-chair:not(:disabled):hover { border-color: var(--accent); background: var(--primary-container); }
 button.seat-chair:disabled { cursor: default; }
 .seat-chair[data-state='SELECTED'] { background: var(--primary); color: var(--on-primary); border-color: var(--accent); }
