@@ -128,7 +128,7 @@ supplies the read endpoints required by M6-T06.
 
 ## M6 — CineX web UI
 
-M6 covers the frontend work originally planned under M5. Start each slice as its API dependencies become available. Read [DESIGN.md](../UI_reference/cinematic_prestige/DESIGN.md) and use the relevant [screenshots and HTML samples](../UI_reference/) for visual guidance. Use [the product requirements](../requirements.md#13-frontend-requirements) and the [API contract](../architecture/api-design.md) for application behavior.
+M6 covers the frontend work originally planned under M5. Start each slice as its API dependencies become available. Design screens around the user flows in the [frontend requirements](../requirements.md#13-frontend-requirements) and the task briefs below. Reuse shared CineX web components and styles where they fit, and follow the [API contract](../architecture/api-design.md) for application behavior.
 
 Tasks
 
@@ -139,6 +139,8 @@ Tasks
 - [M6-T05 — Booking history and e-tickets](tasks/M6-T05-booking-history-and-tickets.md)
 - [M6-T06 — Admin catalogue and scheduling](tasks/M6-T06-admin-catalogue-and-scheduling.md)
 - [M6-T07 — Staff ticket admission](tasks/M6-T07-staff-ticket-admission.md)
+
+**M6-T02 progress.** Public movie discovery and showtime selection are implemented in `679bf15`, including the handoff to M6-T03 seat selection. The [task verification record](tasks/M6-T02-catalogue-and-showtimes.md#verification) records the browser checks with controlled API responses and the remaining Docker API title-search retest.
 
 **Exit.** The required customer, admin, and staff flows work against CineX APIs, with evidence for input validation, authorization errors, seat conflict and expiry recovery, distinct payment outcomes, and single-use admission. Customer flows are usable on desktop and mobile and use consistent VND amounts and cinema-local showtimes.
 

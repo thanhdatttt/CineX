@@ -49,6 +49,12 @@ admin UI can use the [catalogue read contract](../architecture/api-design.md#adm
 to list and reopen movies and cinemas across lifecycle states. These reads use
 PostgreSQL directly and work with TMDB disabled.
 
+[M6-T02](tasks/M6-T02-catalogue-and-showtimes.md) implements the public
+movie listing, movie detail, and selection of a cinema, date and showtime.
+The selected showtime opens the M6-T03 seat map. Browser checks used
+controlled API responses. The live Docker API title-search retest is tracked
+in the [M6-T02 verification record](tasks/M6-T02-catalogue-and-showtimes.md#verification).
+
 ### Foundation baseline (2026-11-11)
 
 M0 established the runnable React/TypeScript/Tailwind/Vite client and NestJS

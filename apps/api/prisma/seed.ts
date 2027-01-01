@@ -23,10 +23,10 @@ async function main(): Promise<void> {
     update: {},
     create: {
       id: ids.movie,
-      title: 'CineX Development Sample',
-      synopsis: 'Deterministic catalogue record for local development.',
+      title: 'Phim mẫu CineX',
+      synopsis: 'Phim mẫu dùng trong môi trường phát triển CineX.',
       durationMins: 120,
-      genres: ['Drama'],
+      genres: ['Phim Chính Kịch'],
       status: PublicationStatus.PUBLISHED,
     },
   });
@@ -36,8 +36,8 @@ async function main(): Promise<void> {
     update: {},
     create: {
       id: ids.cinema,
-      name: 'CineX Development Cinema',
-      address: '1 Development Street, Ho Chi Minh City',
+      name: 'Rạp mẫu CineX',
+      address: 'Địa điểm minh họa, TP. Hồ Chí Minh',
       timezone: 'Asia/Ho_Chi_Minh',
       status: RecordStatus.ACTIVE,
     },
@@ -49,7 +49,7 @@ async function main(): Promise<void> {
     create: {
       id: ids.room,
       cinemaId: ids.cinema,
-      name: 'Room 1',
+      name: 'Phòng chiếu 1',
       status: RecordStatus.ACTIVE,
     },
   });

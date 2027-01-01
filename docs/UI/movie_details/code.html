@@ -1,0 +1,285 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>cineX — Solstice: Beyond the Veil</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#7C3AED',
+        'primary-hover': '#6D28D9',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#3F008E',
+        'on-primary-container': '#EADDFF',
+        'secondary': '#A78BFA',
+        'on-secondary': '#171329',
+        'accent': '#C4B5FD',
+        'on-accent': '#171329',
+        'background': '#171329',
+        'on-background': '#F5F3FF',
+        'surface': '#27213A',
+        'on-surface': '#F5F3FF',
+        'surface-container-low': '#1C182F',
+        'surface-container-high': '#322D45',
+        'surface-container-highest': '#48435C',
+        'text-primary': '#F5F3FF',
+        'text-secondary': '#A1A1AA',
+        'outline': '#605B75',
+        'outline-variant': '#322D45',
+        'success': '#10B981',
+        'on-success': '#002113',
+        'success-container': '#003824',
+        'on-success-container': '#6FFBBE',
+        'warning': '#F59E0B',
+        'on-warning': '#2A1700',
+        'warning-container': '#472A00',
+        'on-warning-container': '#FFDDB8',
+        'error': '#EF4444',
+        'on-error': '#1C1C1C',
+        'error-container': '#68000A',
+        'on-error-container': '#FFDAD7',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-background text-text-primary font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Shared App Header -->
+    <header class="sticky top-0 z-40 bg-surface-container-low border-b border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-page-margin h-[72px] flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-xl">
+          <a href="../home/Home.html" class="flex items-center gap-2.5 rounded">
+            <span class="w-9 h-9 rounded-md bg-primary flex items-center justify-center text-on-primary">
+              <span class="material-symbols-outlined text-[20px]">theaters</span>
+            </span>
+            <span class="font-headline text-headline-sm text-text-primary">cineX</span>
+          </a>
+          <nav aria-label="Main navigation" class="hidden md:flex items-center gap-gutter-lg">
+            <a href="../home/Home.html" class="font-label text-label-lg text-text-secondary hover:text-text-primary transition-colors duration-state-change">Home</a>
+            <a href="../movie-listing/MovieListing.html" aria-current="page" class="font-label text-label-lg text-accent border-b-2 border-primary py-1">Movies</a>
+            <a href="../cinema-listing/CinemaListing.html" class="font-label text-label-lg text-text-secondary hover:text-text-primary transition-colors duration-state-change">Cinemas</a>
+            <a href="../my-bookings/MyBookings.html" class="font-label text-label-lg text-text-secondary hover:text-text-primary transition-colors duration-state-change">My Bookings</a>
+          </nav>
+        </div>
+        <div class="flex items-center gap-gutter-sm md:gap-gutter-md">
+          <a href="../notifications/Notifications.html" aria-label="Notifications (3 unread)" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface border border-outline-variant text-text-primary hover:border-secondary">
+            <span class="material-symbols-outlined text-[20px]">notifications</span>
+            <span aria-hidden="true" class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary font-label text-label-sm tabular-nums">3</span>
+          </a>
+          <a href="../user-profile/UserProfile.html" aria-label="User Profile — Elena Vance" class="inline-flex items-center gap-2 p-1 pr-2.5 rounded-full bg-surface border border-outline-variant hover:border-secondary">
+            <img src="images/image_1.png" alt="Elena Vance" class="w-8 h-8 rounded-full object-cover">
+            <span class="hidden lg:inline font-label text-label-md text-text-primary">Elena</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-page-margin py-gutter-lg md:py-gutter-xl flex flex-col gap-gutter-xl">
+      <!-- Breadcrumb -->
+      <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-text-secondary font-label text-label-md">
+        <a href="../movie-listing/MovieListing.html" class="hover:text-accent inline-flex items-center gap-1">
+          <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+          <span>Movies</span>
+        </a>
+        <span>/</span>
+        <span class="text-text-primary">Solstice: Beyond the Veil</span>
+      </nav>
+
+      <!-- Movie Overview -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+        <!-- Poster -->
+        <div class="lg:col-span-4">
+          <div class="rounded-xl overflow-hidden border border-outline-variant bg-surface aspect-[2/3]">
+            <img src="images/image_2.png" alt="Solstice: Beyond the Veil poster" class="w-full h-full object-cover">
+          </div>
+        </div>
+
+        <!-- Details & Trailer -->
+        <div class="lg:col-span-8 flex flex-col gap-gutter-lg">
+          <div class="flex flex-col gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">IMAX Laser</span>
+              <span class="px-3 py-1 rounded-full bg-surface-container-high text-text-primary font-label text-label-sm">PG-13</span>
+              <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-container-high text-accent font-label text-label-sm tabular-nums">
+                <span class="material-symbols-outlined text-warning text-[14px]" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+                8.9 / 10 (14,280 reviews)
+              </span>
+            </div>
+            <h1 data-design-text-token="display-lg" class="font-headline text-display-lg-mobile md:text-display-lg text-text-primary">Solstice: Beyond the Veil</h1>
+            <p class="font-body text-body-lg text-text-secondary max-w-prose text-pretty">
+              When an unscheduled violet pulse emanates from beyond Pluto&#39;s orbit, deep-space cartographer Aria Lin leads a three-person reconnaissance vessel into a region of space where time dilates by the hour.
+            </p>
+          </div>
+
+          <!-- Metadata Grid -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-lg bg-surface border border-outline-variant">
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label text-label-sm text-text-secondary">Runtime</span>
+              <span class="font-title text-title-md text-text-primary tabular-nums">2h 22m</span>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label text-label-sm text-text-secondary">Genre</span>
+              <span class="font-title text-title-md text-text-primary">Sci-Fi · Thriller</span>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label text-label-sm text-text-secondary">Release Date</span>
+              <span class="font-title text-title-md text-text-primary">Dec 12, 2026</span>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label text-label-sm text-text-secondary">Director</span>
+              <span class="font-title text-title-md text-text-primary">Denis Mercer</span>
+            </div>
+          </div>
+
+          <!-- Trailer Preview -->
+          <div class="relative rounded-xl overflow-hidden border border-outline-variant bg-surface-container-low">
+            <img src="images/image_3.png" alt="Official trailer thumbnail" class="w-full h-56 object-cover opacity-80">
+            <div class="absolute inset-0 bg-background/50 flex items-center justify-center">
+              <button type="button" class="inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;">play_arrow</span>
+                <span>Play Official Trailer (2:18)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Cast -->
+          <div class="flex flex-col gap-3">
+            <h2 class="font-headline text-headline-sm text-text-primary">Cast &amp; Crew</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div class="p-3 rounded-lg bg-surface border border-outline-variant flex flex-col gap-0.5">
+                <span class="font-title text-title-md text-text-primary">Maya Lin</span>
+                <span class="font-body text-body-md text-text-secondary">Cmdr. Aria Lin</span>
+              </div>
+              <div class="p-3 rounded-lg bg-surface border border-outline-variant flex flex-col gap-0.5">
+                <span class="font-title text-title-md text-text-primary">Julian Vance</span>
+                <span class="font-body text-body-md text-text-secondary">Dr. Mateo Cole</span>
+              </div>
+              <div class="p-3 rounded-lg bg-surface border border-outline-variant flex flex-col gap-0.5">
+                <span class="font-title text-title-md text-text-primary">Sora Takahashi</span>
+                <span class="font-body text-body-md text-text-secondary">Lt. Kenji Mori</span>
+              </div>
+              <div class="p-3 rounded-lg bg-surface border border-outline-variant flex flex-col gap-0.5">
+                <span class="font-title text-title-md text-text-primary">Nadia Kouri</span>
+                <span class="font-body text-body-md text-text-secondary">Director Vance</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quick Showtime Selection -->
+      <section class="bg-surface border border-outline-variant rounded-xl p-6 flex flex-col gap-gutter-lg">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="font-headline text-headline-md text-text-primary">Today&#39;s Showtimes — Sun, Dec 20</h2>
+            <p class="font-body text-body-md text-text-secondary">Select a time to pick your seats, or view all dates.</p>
+          </div>
+          <a href="../showtime-selection/ShowtimeSelection.html" class="px-4 py-2 rounded bg-surface-container-high text-accent border border-outline-variant hover:border-secondary font-label text-label-md">Full Schedule</a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+          <div class="p-4 rounded-lg bg-surface-container-low border border-outline-variant flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <span class="font-title text-title-md text-text-primary">cineX Grand Metropolis · IMAX Laser</span>
+              <span class="font-mono text-mono-sm text-text-secondary">1.4 km</span>
+            </div>
+            <div class="flex flex-wrap gap-2.5">
+              <a href="../seat-selection/SeatSelection.html" class="px-4 py-2 rounded bg-surface-container-high text-text-primary border border-outline-variant hover:border-primary font-mono text-mono-md tabular-nums">14:15</a>
+              <a href="../seat-selection/SeatSelection.html" class="px-4 py-2 rounded bg-surface-container-high text-text-primary border border-outline-variant hover:border-primary font-mono text-mono-md tabular-nums">16:45</a>
+              <a href="../seat-selection/SeatSelection.html" class="px-4 py-2 rounded bg-primary text-on-primary hover:bg-primary-hover font-mono text-mono-md tabular-nums">19:30</a>
+              <a href="../seat-selection/SeatSelection.html" class="px-4 py-2 rounded bg-surface-container-high text-text-primary border border-outline-variant hover:border-primary font-mono text-mono-md tabular-nums">22:15</a>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-lg bg-surface-container-low border border-outline-variant flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <span class="font-title text-title-md text-text-primary">cineX Skyline IMAX · 70mm</span>
+              <span class="font-mono text-mono-sm text-text-secondary">3.2 km</span>
+            </div>
+            <div class="flex flex-wrap gap-2.5">
+              <a href="../seat-selection/SeatSelection.html" class="px-4 py-2 rounded bg-surface-container-high text-text-primary border border-outline-variant hover:border-primary font-mono text-mono-md tabular-nums">15:00</a>
+              <a href="../seat-selection/SeatSelection.html" class="px-4 py-2 rounded bg-surface-container-high text-text-primary border border-outline-variant hover:border-primary font-mono text-mono-md tabular-nums">18:10</a>
+              <a href="../seat-selection/SeatSelection.html" class="px-4 py-2 rounded bg-surface-container-high text-text-primary border border-outline-variant hover:border-primary font-mono text-mono-md tabular-nums">21:20</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bg-surface-container-low border-t border-outline-variant mt-section">
+      <div class="border-t border-outline-variant py-6 text-center font-body text-label-md text-text-secondary">
+        © 2026 cineX Entertainment Inc. All rights reserved.
+      </div>
+    </footer>
+  </div>
+
+
+</body></html>

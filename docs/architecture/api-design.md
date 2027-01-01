@@ -28,7 +28,7 @@ and correlated logs. See the [operations guide](../operations.md#health-and-obse
 
 ### Implemented catalogue operations (M1-T03)
 
-- `GET /movies?page=1&limit=20&filter=nowShowing|comingSoon` lists CineX-persisted published movies. `nowShowing` requires a scheduled showtime whose end is in the future; `comingSoon` selects movies with a date-only `releaseDate` after the current UTC date. Without a filter, movies with or without a release date are included. Results sort by `releaseDate`, title, then ID. `GET /movies/:id` returns only published records.
+- `GET /movies?page=1&limit=20&filter=nowShowing|comingSoon` lists CineX-persisted published movies. `nowShowing` requires a scheduled showtime whose end is in the future; `comingSoon` selects movies with a date-only `releaseDate` after the current UTC date. Without a filter, movies with or without a release date are included. The optional `q` parameter matches a literal substring of the title, case-insensitively, and accepts 1–200 characters after trimming. Results sort by `releaseDate`, title, then ID. `GET /movies/:id` returns only published records.
 - `GET /cinemas?page=1&limit=20` and `GET /cinemas/:id` return active CineX cinemas only; listings sort by name then ID.
 - `POST /admin/movies`, `PATCH /admin/movies/:id`, and `POST /admin/movies/:id/{publish,unpublish,archive}` manage locally owned movie records. New movies start as drafts.
 - `POST /admin/cinemas`, `PATCH /admin/cinemas/:id`, and `POST /admin/cinemas/:id/{activate,deactivate,archive}` manage cinemas. Public responses omit inactive and archived cinemas.

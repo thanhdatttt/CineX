@@ -526,6 +526,10 @@ Passwords never appear in API responses or logs.
 -   List currently showing and coming-soon movies.
 -   Movie detail includes synopsis, duration, age rating, genres,
     trailer, and release information.
+-   Prefer Vietnamese for stored catalogue text, including movie synopses,
+    genre labels, cinema addresses, and room names. Use the official
+    Vietnamese release title when available and preserve original titles
+    and brand names where appropriate.
 -   Admin can create, update, publish/unpublish, and archive movies.
 -   Validate required fields and valid duration/status.
 -   Public catalogue endpoints expose only published/appropriate
@@ -1208,8 +1212,9 @@ usability, but rely on backend idempotency for correctness. - Display
 payment `PENDING`/unknown distinctly from `FAILED`. - Never mark a
 booking paid based only on a frontend redirect. - Handle expired
 reservation and unavailable-seat responses with a recoverable user
-flow. - Do not store secrets in browser storage. - Display currency and
-time zone consistently.
+flow. - Do not store secrets in browser storage. - Display Vietnamese
+currency with the `VND` code, for example `79.000 VND`. Use the cinema's
+local time zone for showtimes.
 
 Validate form and selected values in the frontend before sending each
 request. Show actionable field errors and do not submit invalid data.

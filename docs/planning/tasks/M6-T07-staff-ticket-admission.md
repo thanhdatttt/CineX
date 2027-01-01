@@ -2,7 +2,7 @@
 
 **Objective.** Let cinema staff submit a ticket credential and see the admission decision.
 
-**Requirements references.** [Frontend requirements](../../requirements.md#13-frontend-requirements), [ticket API](../../architecture/api-design.md), and [Cinematic Prestige](../../UI_reference/cinematic_prestige/DESIGN.md).
+**Requirements references.** [Frontend requirements](../../requirements.md#13-frontend-requirements) and [ticket API](../../architecture/api-design.md).
 
 **Dependencies.** M6-T01, M4-T02.
 

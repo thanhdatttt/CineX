@@ -79,6 +79,24 @@ describe('MoviesService', () => {
     }
   });
 
+  it('searches published movie titles literally within the selected category', async () => {
+    await service.listPublic({
+      page: 1,
+      limit: 20,
+      filter: 'comingSoon',
+      q: '100%_Film',
+    });
+    const where = {
+      status: PublicationStatus.PUBLISHED,
+      title: { contains: '100\\%\\_Film', mode: 'insensitive' },
+      releaseDate: { gt: expect.any(Date) },
+    };
+    expect(prisma.movie.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where }),
+    );
+    expect(prisma.movie.count).toHaveBeenCalledWith({ where });
+  });
+
   it('hides unpublished movie details as not found', async () => {
     prisma.movie.findFirst.mockResolvedValue(null);
     await expect(service.getPublic('movie-id')).rejects.toBeInstanceOf(

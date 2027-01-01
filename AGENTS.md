@@ -8,7 +8,7 @@ Read this file before working in the repository. Then inspect the relevant sourc
 - `docs/requirements.md` defines product scope, invariants, functional requirements, acceptance criteria, and the final report format.
 - `docs/architecture/` and accepted ADRs define system boundaries, API/data/security design, and settled decisions. Check applicable ADRs before changing architecture.
 - `docs/planning/milestones.md`, `docs/planning/roadmap.md`, and `docs/planning/tasks/` define delivery sequence and task-specific acceptance criteria. Read the brief for the task being implemented and update its status/evidence only when justified.
-- Before building or changing the CineX UI, read [`DESIGN.md`](docs/UI_reference/cinematic_prestige/DESIGN.md) and follow its visual guidelines. Use the relevant screenshots and HTML samples in [`docs/UI_reference/`](docs/UI_reference/) as references for screen layouts, components, and responsive behavior. Follow `docs/requirements.md` for product behavior.
+- Before building or changing the CineX UI, read the [frontend requirements](docs/requirements.md#13-frontend-requirements) and the applicable task brief. Use the shared components and styles in `apps/web/src/` where they fit the user flow.
 - Source code, Prisma schema, migrations, and tests show what is implemented today. Plans and schema entities do not prove a feature is complete.
 - For delivery status, start with the [roadmap baseline](docs/planning/roadmap.md#current-baseline) and follow the milestone acceptance record for evidence.
 - For booking, voucher, or payment changes, read the [payment lifecycle and recovery guide](docs/payment-and-idempotency.md) alongside the API contract and relevant ADRs.

@@ -1,0 +1,238 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>cineX — User Profile</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#7C3AED',
+        'primary-hover': '#6D28D9',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#3F008E',
+        'on-primary-container': '#EADDFF',
+        'secondary': '#A78BFA',
+        'on-secondary': '#171329',
+        'accent': '#C4B5FD',
+        'on-accent': '#171329',
+        'background': '#171329',
+        'on-background': '#F5F3FF',
+        'surface': '#27213A',
+        'on-surface': '#F5F3FF',
+        'surface-container-low': '#1C182F',
+        'surface-container-high': '#322D45',
+        'surface-container-highest': '#48435C',
+        'text-primary': '#F5F3FF',
+        'text-secondary': '#A1A1AA',
+        'outline': '#605B75',
+        'outline-variant': '#322D45',
+        'success': '#10B981',
+        'on-success': '#002113',
+        'success-container': '#003824',
+        'on-success-container': '#6FFBBE',
+        'warning': '#F59E0B',
+        'on-warning': '#2A1700',
+        'warning-container': '#472A00',
+        'on-warning-container': '#FFDDB8',
+        'error': '#EF4444',
+        'on-error': '#1C1C1C',
+        'error-container': '#68000A',
+        'on-error-container': '#FFDAD7',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-text-primary font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Shared App Header -->
+    <header class="sticky top-0 z-40 bg-surface-container-low border-b border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-page-margin h-[72px] flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-xl">
+          <a href="../home/Home.html" class="flex items-center gap-2.5 rounded">
+            <span class="w-9 h-9 rounded-md bg-primary flex items-center justify-center text-on-primary">
+              <span class="material-symbols-outlined text-[20px]">theaters</span>
+            </span>
+            <span class="font-headline text-headline-sm text-text-primary">cineX</span>
+          </a>
+          <nav aria-label="Main navigation" class="hidden md:flex items-center gap-gutter-lg">
+            <a href="../home/Home.html" class="font-label text-label-lg text-text-secondary hover:text-text-primary">Home</a>
+            <a href="../movie-listing/MovieListing.html" class="font-label text-label-lg text-text-secondary hover:text-text-primary">Movies</a>
+            <a href="../cinema-listing/CinemaListing.html" class="font-label text-label-lg text-text-secondary hover:text-text-primary">Cinemas</a>
+            <a href="../my-bookings/MyBookings.html" class="font-label text-label-lg text-text-secondary hover:text-text-primary">My Bookings</a>
+          </nav>
+        </div>
+        <div class="flex items-center gap-gutter-sm md:gap-gutter-md">
+          <a href="../notifications/Notifications.html" aria-label="Notifications (3 unread)" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface border border-outline-variant text-text-primary">
+            <span class="material-symbols-outlined text-[20px]">notifications</span>
+            <span aria-hidden="true" class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary font-label text-label-sm tabular-nums">3</span>
+          </a>
+          <a href="../user-profile/UserProfile.html" aria-current="page" class="inline-flex items-center gap-2 p-1 pr-2.5 rounded-full bg-primary-container border border-primary">
+            <img src="images/image_1.png" alt="Elena Vance" class="w-8 h-8 rounded-full object-cover">
+            <span class="hidden lg:inline font-label text-label-md text-on-primary-container">Elena</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-4xl w-full mx-auto px-gutter-md md:px-page-margin py-gutter-lg md:py-gutter-xl flex flex-col gap-gutter-xl">
+      <!-- Identity Header -->
+      <section class="bg-surface border border-outline-variant rounded-xl p-6 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <img src="images/image_1.png" alt="Elena Vance" class="w-16 h-16 rounded-full object-cover border-2 border-primary">
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="font-headline text-headline-md text-text-primary">Elena Vance</h1>
+              <span class="px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">cineX Premiere</span>
+            </div>
+            <p class="font-body text-body-md text-text-secondary">elena.vance@cinex.io · Member since 2024</p>
+          </div>
+        </div>
+        <div class="text-right">
+          <span class="font-label text-label-sm text-text-secondary block">Wallet Balance</span>
+          <span class="font-headline text-headline-sm text-accent tabular-nums">$68.00</span>
+        </div>
+      </section>
+
+      <!-- Personal Information -->
+      <section class="bg-surface border border-outline-variant rounded-xl p-6 flex flex-col gap-5">
+        <h2 class="font-headline text-headline-sm text-text-primary">Personal Information</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-text-primary">Full Name</span>
+            <input type="text" value="Elena Vance" class="px-3.5 py-2.5 rounded bg-surface-container-low border border-outline-variant text-text-primary focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-accent font-body text-body-md">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-text-primary">Email Address</span>
+            <input type="email" value="elena.vance@cinex.io" class="px-3.5 py-2.5 rounded bg-surface-container-low border border-outline-variant text-text-primary focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-accent font-body text-body-md">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-text-primary">Phone Number</span>
+            <input type="tel" value="+1 (415) 555-0148" class="px-3.5 py-2.5 rounded bg-surface-container-low border border-outline-variant text-text-primary focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-accent font-body text-body-md">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-text-primary">Preferred Cinema</span>
+            <select class="px-3.5 py-2.5 rounded bg-surface-container-low border border-outline-variant text-text-primary focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-accent font-body text-body-md">
+              <option class="bg-surface">cineX Grand Metropolis</option>
+              <option class="bg-surface">cineX Skyline IMAX</option>
+              <option class="bg-surface">cineX Marina Bay</option>
+            </select>
+          </label>
+        </div>
+        <div class="flex justify-end">
+          <button type="button" class="px-5 py-2.5 rounded bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md">Save Changes</button>
+        </div>
+      </section>
+
+      <!-- Account Settings -->
+      <section class="bg-surface border border-outline-variant rounded-xl p-6 flex flex-col gap-4">
+        <h2 class="font-headline text-headline-sm text-text-primary">Account Settings</h2>
+        <label class="flex items-center justify-between py-2 border-b border-outline-variant cursor-pointer">
+          <div>
+            <span class="font-title text-title-md text-text-primary block">Booking &amp; Showtime Reminders</span>
+            <span class="font-body text-body-md text-text-secondary">Receive push and email alerts 2 hours before screening.</span>
+          </div>
+          <input type="checkbox" checked class="w-5 h-5 rounded text-primary bg-surface-container-low border-outline focus:ring-accent">
+        </label>
+        <label class="flex items-center justify-between py-2 cursor-pointer">
+          <div>
+            <span class="font-title text-title-md text-text-primary block">Premiere &amp; IMAX Early Access</span>
+            <span class="font-body text-body-md text-text-secondary">Notify me when tickets drop for IMAX 70mm releases.</span>
+          </div>
+          <input type="checkbox" checked class="w-5 h-5 rounded text-primary bg-surface-container-low border-outline focus:ring-accent">
+        </label>
+      </section>
+
+      <!-- Password Management -->
+      <section class="bg-surface border border-outline-variant rounded-xl p-6 flex flex-col gap-5">
+        <h2 class="font-headline text-headline-sm text-text-primary">Password Management</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-text-primary">Current Password</span>
+            <input type="password" value="••••••••••••" class="px-3.5 py-2.5 rounded bg-surface-container-low border border-outline-variant text-text-primary focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-accent">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-text-primary">New Password</span>
+            <input type="password" placeholder="Min. 12 characters" class="px-3.5 py-2.5 rounded bg-surface-container-low border border-outline-variant text-text-primary focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-accent">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-text-primary">Confirm New Password</span>
+            <input type="password" placeholder="Re-enter password" class="px-3.5 py-2.5 rounded bg-surface-container-low border border-outline-variant text-text-primary focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-accent">
+          </label>
+        </div>
+        <div class="flex justify-end">
+          <button type="button" class="px-5 py-2.5 rounded bg-surface-container-high text-text-primary border border-outline-variant hover:border-secondary font-label text-label-md">Update Password</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>

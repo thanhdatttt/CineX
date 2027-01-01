@@ -1,0 +1,491 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>cineX — Home</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#7C3AED',
+        'primary-hover': '#6D28D9',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#3F008E',
+        'on-primary-container': '#EADDFF',
+        'secondary': '#A78BFA',
+        'on-secondary': '#171329',
+        'accent': '#C4B5FD',
+        'on-accent': '#171329',
+        'background': '#171329',
+        'on-background': '#F5F3FF',
+        'surface': '#27213A',
+        'on-surface': '#F5F3FF',
+        'surface-container-low': '#1C182F',
+        'surface-container-high': '#322D45',
+        'surface-container-highest': '#48435C',
+        'text-primary': '#F5F3FF',
+        'text-secondary': '#A1A1AA',
+        'outline': '#605B75',
+        'outline-variant': '#322D45',
+        'success': '#10B981',
+        'on-success': '#002113',
+        'success-container': '#003824',
+        'on-success-container': '#6FFBBE',
+        'warning': '#F59E0B',
+        'on-warning': '#2A1700',
+        'warning-container': '#472A00',
+        'on-warning-container': '#FFDDB8',
+        'error': '#EF4444',
+        'on-error': '#1C1C1C',
+        'error-container': '#68000A',
+        'on-error-container': '#FFDAD7',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-background text-text-primary font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Shared App Header -->
+    <header class="sticky top-0 z-40 bg-surface-container-low border-b border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-page-margin h-[72px] flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-xl">
+          <a href="../home/Home.html" class="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded">
+            <span class="w-9 h-9 rounded-md bg-primary flex items-center justify-center text-on-primary">
+              <span class="material-symbols-outlined text-[20px]">theaters</span>
+            </span>
+            <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">cineX</span>
+          </a>
+          <nav aria-label="Main navigation" class="hidden md:flex items-center gap-gutter-lg">
+            <a href="../home/Home.html" aria-current="page" class="font-label text-label-lg text-accent border-b-2 border-primary py-1">Home</a>
+            <a href="../movie-listing/MovieListing.html" class="font-label text-label-lg text-text-secondary hover:text-text-primary transition-colors duration-state-change">Movies</a>
+            <a href="../cinema-listing/CinemaListing.html" class="font-label text-label-lg text-text-secondary hover:text-text-primary transition-colors duration-state-change">Cinemas</a>
+            <a href="../my-bookings/MyBookings.html" class="font-label text-label-lg text-text-secondary hover:text-text-primary transition-colors duration-state-change">My Bookings</a>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm md:gap-gutter-md">
+          <a href="../cinema-listing/CinemaListing.html" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-outline-variant text-text-primary hover:border-secondary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-secondary text-[16px]" aria-hidden="true">location_on</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">San Francisco</span>
+          </a>
+          <a href="../notifications/Notifications.html" aria-label="Notifications (3 unread)" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface border border-outline-variant text-text-primary hover:border-secondary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]">notifications</span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" aria-hidden="true" class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">3</span>
+            </span>
+          </a>
+          <a href="../user-profile/UserProfile.html" aria-label="User Profile — Elena Vance" class="inline-flex items-center gap-2 p-1 pr-2.5 rounded-full bg-surface border border-outline-variant hover:border-secondary transition-colors duration-state-change">
+            <img src="images/image_1.png" alt="Elena Vance" class="w-8 h-8 rounded-full object-cover">
+            <span data-design-text-token="label-md" class="hidden lg:inline font-label text-label-md text-text-primary">Elena</span>
+          </a>
+          <button id="mobileMenuBtn" type="button" aria-label="Toggle navigation menu" class="md:hidden inline-flex items-center justify-center w-10 h-10 rounded bg-surface border border-outline-variant text-text-primary">
+            <span class="material-symbols-outlined text-[22px]">menu</span>
+          </button>
+        </div>
+      </div>
+      <!-- Mobile Nav Drawer -->
+      <div id="mobileNav" hidden class="md:hidden bg-surface border-t border-outline-variant px-gutter-md py-gutter-md">
+        <nav class="flex flex-col gap-2">
+          <a href="../home/Home.html" class="px-3 py-2 rounded bg-primary-container text-on-primary-container font-label text-label-lg">Home</a>
+          <a href="../movie-listing/MovieListing.html" class="px-3 py-2 rounded text-text-primary hover:bg-surface-container-high font-label text-label-lg">Movies</a>
+          <a href="../cinema-listing/CinemaListing.html" class="px-3 py-2 rounded text-text-primary hover:bg-surface-container-high font-label text-label-lg">Cinemas</a>
+          <a href="../my-bookings/MyBookings.html" class="px-3 py-2 rounded text-text-primary hover:bg-surface-container-high font-label text-label-lg">My Bookings</a>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-page-margin py-gutter-lg md:py-gutter-xl flex flex-col gap-section">
+      <!-- Hero Banner -->
+      <section aria-label="Featured film" class="relative rounded-xl overflow-hidden border border-outline-variant bg-surface">
+        <img src="images/image_2.png" alt="Solstice: Beyond the Veil film still" class="w-full h-[420px] md:h-[480px] object-cover">
+        <div class="absolute inset-0 bg-gradient-to-r from-background via-background/85 to-background/20"></div>
+        <div class="absolute inset-0 flex items-center p-gutter-lg md:p-gutter-xl">
+          <div class="max-w-xl flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-center gap-2">
+              <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" class="inline-flex items-center px-3 py-1 rounded-full bg-primary-container text-on-primary-container">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Featured in IMAX Laser</span>
+              </span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high text-accent">
+                <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md tabular-nums">8.9</span>
+              </span>
+            </div>
+            <h1 data-design-text-token="display-lg" class="font-headline text-display-lg-mobile md:text-display-lg text-text-primary text-balance">
+              Solstice: Beyond the Veil
+            </h1>
+            <p data-design-text-token="body-lg" class="font-body text-body-lg text-text-secondary text-pretty">
+              Sci-Fi · 2h 22m · PG-13. A deep-space cartographer decodes a violet gravitational signal on the edge of the Kuiper belt.
+            </p>
+            <div class="flex flex-wrap items-center gap-3 pt-1">
+              <a href="../showtime-selection/ShowtimeSelection.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">confirmation_number</span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">Book Tickets</span>
+              </a>
+              <a href="../movie-details/MovieDetails.html" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded bg-surface-container-high text-text-primary border border-outline-variant hover:border-secondary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">play_circle</span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">Watch Trailer</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Featured & Now Showing -->
+      <section class="flex flex-col gap-gutter-lg">
+        <div class="flex flex-wrap items-end justify-between gap-gutter-md">
+          <div class="flex flex-col gap-1">
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-text-primary">Now Showing</h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-text-secondary">Reserve seats for today&#39;s top screenings across San Francisco.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" data-tab="now" class="tab-btn px-4 py-2 rounded-full bg-primary text-on-primary font-label text-label-md transition-colors duration-state-change">Now Showing (5)</button>
+            <button type="button" data-tab="soon" class="tab-btn px-4 py-2 rounded-full bg-surface text-text-secondary border border-outline-variant hover:text-text-primary font-label text-label-md transition-colors duration-state-change">Coming Soon (3)</button>
+            <a href="../movie-listing/MovieListing.html" class="px-3 py-2 text-accent hover:text-secondary font-label text-label-lg inline-flex items-center gap-1">
+              <span>View All</span>
+              <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Now Showing Grid -->
+        <div id="tab-now" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+          <!-- Movie 1 -->
+          <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="group bg-surface border border-outline-variant rounded-lg overflow-hidden flex flex-col justify-between hover:border-secondary transition-colors duration-state-change h-full">
+            <a href="../movie-details/MovieDetails.html" class="flex flex-col flex-1">
+              <div class="relative aspect-[2/3] bg-surface-container-low overflow-hidden">
+                <img src="images/image_3.png" alt="Solstice: Beyond the Veil poster" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-surface-enter">
+                <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-background/90 text-accent font-label text-label-sm">IMAX Laser</span>
+                <span class="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-background/90 text-text-primary font-label text-label-sm tabular-nums">
+                  <span class="material-symbols-outlined text-warning text-[14px]" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>8.9
+                </span>
+              </div>
+              <div class="p-4 flex flex-col gap-1.5 flex-1">
+                <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-text-primary group-hover:text-accent transition-colors duration-state-change">Solstice: Beyond the Veil</h3>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-text-secondary">Sci-Fi · 2h 22m · PG-13</p>
+              </div>
+            </a>
+            <div class="px-4 pb-4">
+              <a href="../showtime-selection/ShowtimeSelection.html" class="w-full inline-flex items-center justify-center py-2.5 rounded bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md transition-colors duration-state-change">Select Showtime</a>
+            </div>
+          </article>
+
+          <!-- Movie 2 -->
+          <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="group bg-surface border border-outline-variant rounded-lg overflow-hidden flex flex-col justify-between hover:border-secondary transition-colors duration-state-change h-full">
+            <a href="../movie-details/MovieDetails.html" class="flex flex-col flex-1">
+              <div class="relative aspect-[2/3] bg-surface-container-low overflow-hidden">
+                <img src="images/image_4.png" alt="Velvet Noir poster" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-surface-enter">
+                <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-background/90 text-accent font-label text-label-sm">Dolby Atmos</span>
+                <span class="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-background/90 text-text-primary font-label text-label-sm tabular-nums">
+                  <span class="material-symbols-outlined text-warning text-[14px]" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>8.4
+                </span>
+              </div>
+              <div class="p-4 flex flex-col gap-1.5 flex-1">
+                <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-text-primary group-hover:text-accent transition-colors duration-state-change">Velvet Noir</h3>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-text-secondary">Mystery · 1h 58m · R</p>
+              </div>
+            </a>
+            <div class="px-4 pb-4">
+              <a href="../showtime-selection/ShowtimeSelection.html" class="w-full inline-flex items-center justify-center py-2.5 rounded bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md transition-colors duration-state-change">Select Showtime</a>
+            </div>
+          </article>
+
+          <!-- Movie 3 -->
+          <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="group bg-surface border border-outline-variant rounded-lg overflow-hidden flex flex-col justify-between hover:border-secondary transition-colors duration-state-change h-full">
+            <a href="../movie-details/MovieDetails.html" class="flex flex-col flex-1">
+              <div class="relative aspect-[2/3] bg-surface-container-low overflow-hidden">
+                <img src="images/image_5.png" alt="Echoes of Kyoto poster" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-surface-enter">
+                <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-background/90 text-accent font-label text-label-sm">4K Laser</span>
+                <span class="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-background/90 text-text-primary font-label text-label-sm tabular-nums">
+                  <span class="material-symbols-outlined text-warning text-[14px]" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>8.7
+                </span>
+              </div>
+              <div class="p-4 flex flex-col gap-1.5 flex-1">
+                <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-text-primary group-hover:text-accent transition-colors duration-state-change">Echoes of Kyoto</h3>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-text-secondary">Drama · 2h 06m · PG</p>
+              </div>
+            </a>
+            <div class="px-4 pb-4">
+              <a href="../showtime-selection/ShowtimeSelection.html" class="w-full inline-flex items-center justify-center py-2.5 rounded bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md transition-colors duration-state-change">Select Showtime</a>
+            </div>
+          </article>
+
+          <!-- Movie 4 -->
+          <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="group bg-surface border border-outline-variant rounded-lg overflow-hidden flex flex-col justify-between hover:border-secondary transition-colors duration-state-change h-full">
+            <a href="../movie-details/MovieDetails.html" class="flex flex-col flex-1">
+              <div class="relative aspect-[2/3] bg-surface-container-low overflow-hidden">
+                <img src="images/image_6.png" alt="The Glass Symphony poster" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-surface-enter">
+                <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-background/90 text-accent font-label text-label-sm">Dolby Cinema</span>
+                <span class="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-background/90 text-text-primary font-label text-label-sm tabular-nums">
+                  <span class="material-symbols-outlined text-warning text-[14px]" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>9.0
+                </span>
+              </div>
+              <div class="p-4 flex flex-col gap-1.5 flex-1">
+                <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-text-primary group-hover:text-accent transition-colors duration-state-change">The Glass Symphony</h3>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-text-secondary">Music Drama · 2h 15m · PG</p>
+              </div>
+            </a>
+            <div class="px-4 pb-4">
+              <a href="../showtime-selection/ShowtimeSelection.html" class="w-full inline-flex items-center justify-center py-2.5 rounded bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md transition-colors duration-state-change">Select Showtime</a>
+            </div>
+          </article>
+        </div>
+
+        <!-- Coming Soon Grid (toggled via JS) -->
+        <div id="tab-soon" hidden class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
+          <article class="bg-surface border border-outline-variant rounded-lg overflow-hidden flex flex-col h-full">
+            <div class="relative aspect-[2/3] bg-surface-container-low">
+              <img src="images/image_7.png" alt="Apex Drift: Midnight Circuit poster" class="w-full h-full object-cover">
+              <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-primary text-on-primary font-label text-label-sm">Opens Dec 26</span>
+            </div>
+            <div class="p-4 flex flex-col gap-2">
+              <h3 class="font-title text-title-lg text-text-primary">Apex Drift: Midnight Circuit</h3>
+              <p class="font-body text-body-md text-text-secondary">Action · 2h 12m · PG-13 · 4DX</p>
+              <button type="button" class="mt-2 w-full py-2.5 rounded bg-surface-container-high text-accent border border-outline-variant hover:border-secondary font-label text-label-md">Notify Me on Release</button>
+            </div>
+          </article>
+          <article class="bg-surface border border-outline-variant rounded-lg overflow-hidden flex flex-col h-full">
+            <div class="relative aspect-[2/3] bg-surface-container-low">
+              <img src="images/image_3.png" alt="Obsidian Horizon poster" class="w-full h-full object-cover">
+              <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-primary text-on-primary font-label text-label-sm">Opens Jan 3</span>
+            </div>
+            <div class="p-4 flex flex-col gap-2">
+              <h3 class="font-title text-title-lg text-text-primary">Obsidian Horizon</h3>
+              <p class="font-body text-body-md text-text-secondary">Sci-Fi · 2h 05m · PG-13 · IMAX</p>
+              <button type="button" class="mt-2 w-full py-2.5 rounded bg-surface-container-high text-accent border border-outline-variant hover:border-secondary font-label text-label-md">Notify Me on Release</button>
+            </div>
+          </article>
+          <article class="bg-surface border border-outline-variant rounded-lg overflow-hidden flex flex-col h-full">
+            <div class="relative aspect-[2/3] bg-surface-container-low">
+              <img src="images/image_4.png" alt="Midnight Sonata poster" class="w-full h-full object-cover">
+              <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-primary text-on-primary font-label text-label-sm">Opens Jan 10</span>
+            </div>
+            <div class="p-4 flex flex-col gap-2">
+              <h3 class="font-title text-title-lg text-text-primary">Midnight Sonata</h3>
+              <p class="font-body text-body-md text-text-secondary">Thriller · 1h 54m · R · Dolby Atmos</p>
+              <button type="button" class="mt-2 w-full py-2.5 rounded bg-surface-container-high text-accent border border-outline-variant hover:border-secondary font-label text-label-md">Notify Me on Release</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Promotions Banner -->
+      <section class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+        <div class="bg-surface border border-outline-variant rounded-xl p-6 md:p-8 flex flex-col justify-between gap-4">
+          <div class="flex flex-col gap-2">
+            <span class="self-start px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">Midnight Premiere Offer</span>
+            <h3 data-design-text-token="headline-md" class="font-headline text-headline-md text-text-primary">$5 Off Late-Night IMAX Screenings</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-text-secondary">Apply promo code <span class="font-mono text-mono-sm text-accent">NIGHT20</span> at checkout for any screening after 21:00.</p>
+          </div>
+          <a href="../movie-listing/MovieListing.html" class="self-start inline-flex items-center gap-1.5 text-accent hover:text-secondary font-label text-label-lg">
+            <span>Browse Late Showtimes</span>
+            <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+          </a>
+        </div>
+        <div class="bg-surface border border-outline-variant rounded-xl p-6 md:p-8 flex flex-col justify-between gap-4">
+          <div class="flex flex-col gap-2">
+            <span class="self-start px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm">cineX Premiere Pass</span>
+            <h3 data-design-text-token="headline-md" class="font-headline text-headline-md text-text-primary">Zero Booking Fees + Priority Seats</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-text-secondary">Members save $3.50 on every ticket and unlock early access to opening night IMAX reservations.</p>
+          </div>
+          <a href="../user-profile/UserProfile.html" class="self-start inline-flex items-center gap-1.5 text-accent hover:text-secondary font-label text-label-lg">
+            <span>View Membership Perks</span>
+            <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Popular Cinemas -->
+      <section class="flex flex-col gap-gutter-lg">
+        <div class="flex items-end justify-between gap-gutter-md">
+          <div class="flex flex-col gap-1">
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-text-primary">Popular Cinemas Near You</h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-text-secondary">Curated auditoriums with laser projection and acoustic precision.</p>
+          </div>
+          <a href="../cinema-listing/CinemaListing.html" class="text-accent hover:text-secondary font-label text-label-lg inline-flex items-center gap-1">
+            <span>All Cinemas</span>
+            <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+          </a>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+          <a href="../cinema-details/CinemaDetails.html" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-outline-variant rounded-lg p-6 flex flex-col justify-between gap-4 hover:border-secondary transition-colors duration-state-change h-full">
+            <div class="flex flex-col gap-2">
+              <div class="flex items-start justify-between gap-3">
+                <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-text-primary">cineX Grand Metropolis</h3>
+                <span class="font-mono text-mono-sm text-accent tabular-nums">1.4 km</span>
+              </div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-text-secondary">450 Arts District Blvd · 12 Auditoriums</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <span class="px-2.5 py-1 rounded-full bg-surface-container-high text-text-primary font-label text-label-sm">IMAX Laser</span>
+              <span class="px-2.5 py-1 rounded-full bg-surface-container-high text-text-primary font-label text-label-sm">Dolby Atmos</span>
+              <span class="px-2.5 py-1 rounded-full bg-surface-container-high text-text-primary font-label text-label-sm">Recliners</span>
+            </div>
+          </a>
+
+          <a href="../cinema-details/CinemaDetails.html" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-outline-variant rounded-lg p-6 flex flex-col justify-between gap-4 hover:border-secondary transition-colors duration-state-change h-full">
+            <div class="flex flex-col gap-2">
+              <div class="flex items-start justify-between gap-3">
+                <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-text-primary">cineX Skyline IMAX</h3>
+                <span class="font-mono text-mono-sm text-accent tabular-nums">3.2 km</span>
+              </div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-text-secondary">880 Westside Plaza · 8 Auditoriums</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <span class="px-2.5 py-1 rounded-full bg-surface-container-high text-text-primary font-label text-label-sm">IMAX 70mm</span>
+              <span class="px-2.5 py-1 rounded-full bg-surface-container-high text-text-primary font-label text-label-sm">VIP Lounge</span>
+            </div>
+          </a>
+
+          <a href="../cinema-details/CinemaDetails.html" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-outline-variant rounded-lg p-6 flex flex-col justify-between gap-4 hover:border-secondary transition-colors duration-state-change h-full">
+            <div class="flex flex-col gap-2">
+              <div class="flex items-start justify-between gap-3">
+                <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-text-primary">cineX Marina Bay</h3>
+                <span class="font-mono text-mono-sm text-accent tabular-nums">4.8 km</span>
+              </div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-text-secondary">120 Embarcadero Pier · 10 Auditoriums</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <span class="px-2.5 py-1 rounded-full bg-surface-container-high text-text-primary font-label text-label-sm">4DX Motion</span>
+              <span class="px-2.5 py-1 rounded-full bg-surface-container-high text-text-primary font-label text-label-sm">Dolby Atmos</span>
+              <span class="px-2.5 py-1 rounded-full bg-surface-container-high text-text-primary font-label text-label-sm">Valet</span>
+            </div>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <!-- Shared Footer -->
+    <footer class="bg-surface-container-low border-t border-outline-variant mt-section">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-gutter-xl grid grid-cols-2 md:grid-cols-4 gap-gutter-lg">
+        <div class="col-span-2 md:col-span-1 flex flex-col gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded bg-primary flex items-center justify-center text-on-primary">
+              <span class="material-symbols-outlined text-[16px]">theaters</span>
+            </span>
+            <span class="font-headline text-title-lg text-text-primary">cineX</span>
+          </div>
+          <p class="font-body text-body-md text-text-secondary">Midnight cinema reservations with zero friction.</p>
+        </div>
+        <div class="flex flex-col gap-2">
+          <h4 class="font-label text-label-md text-text-primary">Discover</h4>
+          <a href="../movie-listing/MovieListing.html" class="font-body text-body-md text-text-secondary hover:text-accent">Now Showing</a>
+          <a href="../cinema-listing/CinemaListing.html" class="font-body text-body-md text-text-secondary hover:text-accent">Cinemas</a>
+        </div>
+        <div class="flex flex-col gap-2">
+          <h4 class="font-label text-label-md text-text-primary">Account</h4>
+          <a href="../my-bookings/MyBookings.html" class="font-body text-body-md text-text-secondary hover:text-accent">My Bookings</a>
+          <a href="../user-profile/UserProfile.html" class="font-body text-body-md text-text-secondary hover:text-accent">Profile Settings</a>
+        </div>
+        <div class="flex flex-col gap-2">
+          <h4 class="font-label text-label-md text-text-primary">Support</h4>
+          <a href="../notifications/Notifications.html" class="font-body text-body-md text-text-secondary hover:text-accent">Notifications</a>
+          <span class="font-body text-body-md text-text-secondary">help@cinex.io</span>
+        </div>
+      </div>
+      <div class="border-t border-outline-variant py-4 text-center font-body text-label-md text-text-secondary">
+        © 2026 cineX Entertainment Inc. All rights reserved.
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const mobileBtn = document.getElementById('mobileMenuBtn');
+    const mobileNav = document.getElementById('mobileNav');
+    if (mobileBtn && mobileNav) {
+      mobileBtn.addEventListener('click', () => {
+        mobileNav.hidden = !mobileNav.hidden;
+      });
+    }
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const tabNow = document.getElementById('tab-now');
+    const tabSoon = document.getElementById('tab-soon');
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        tabBtns.forEach(b => {
+          b.classList.remove('bg-primary', 'text-on-primary');
+          b.classList.add('bg-surface', 'text-text-secondary', 'border', 'border-outline-variant');
+        });
+        btn.classList.add('bg-primary', 'text-on-primary');
+        btn.classList.remove('bg-surface', 'text-text-secondary', 'border', 'border-outline-variant');
+        if (target === 'now') {
+          tabNow.hidden = false;
+          tabSoon.hidden = true;
+        } else {
+          tabNow.hidden = true;
+          tabSoon.hidden = false;
+        }
+      });
+    });
+  </script>
+
+
+</body></html>

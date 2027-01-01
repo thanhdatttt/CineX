@@ -2,7 +2,7 @@
 
 **Objective.** Let admins manage movies, cinemas, rooms, seating layouts, showtimes, and supported pricing through CineX APIs.
 
-**Requirements references.** [Frontend requirements](../../requirements.md#13-frontend-requirements), [catalogue and scheduling API](../../architecture/api-design.md), and [Cinematic Prestige](../../UI_reference/cinematic_prestige/DESIGN.md).
+**Requirements references.** [Frontend requirements](../../requirements.md#13-frontend-requirements) and [catalogue and scheduling API](../../architecture/api-design.md).
 
 **Dependencies.** M6-T01, M1-T03, M1-T04, M1-T05, M5-T06.
 
