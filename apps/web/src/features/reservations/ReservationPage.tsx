@@ -14,6 +14,10 @@ import { SeatGrid } from './SeatGrid'
 import './reservation.css'
 
 const seatLimit = 10
+const expiryRefreshIntervalMs = 2000
+const expiryRefreshWindowMs = 30_000
+
+type ExpiryRecovery = Pick<Reservation, 'showtimeId' | 'seatIds'> & { refreshUntil: number }
 
 function signInHref(path: string) {
   return `/login?${new URLSearchParams({ returnTo: path })}`
@@ -31,11 +35,20 @@ function useScreening(showtimeId: string) {
   })
 }
 
-function useSeats(showtimeId: string) {
+function useSeats(showtimeId: string, expiryRecovery?: ExpiryRecovery) {
   return useQuery({
     queryKey: ['reservation-seat-map', showtimeId],
     queryFn: ({ signal }) => reservationApi.seatMap(showtimeId, signal),
     staleTime: 0,
+    refetchInterval: ({ state }) => {
+      if (!expiryRecovery || Date.now() >= expiryRecovery.refreshUntil) return false
+      if (state.error instanceof ApiError && state.error.status === 404) return false
+      // Reservation detail can report EXPIRED before the worker releases its seats.
+      const stillHeld = state.data?.some((seat) =>
+        seat.status === 'HELD' && expiryRecovery.seatIds.includes(seat.seatId),
+      )
+      return stillHeld !== false ? expiryRefreshIntervalMs : false
+    },
   })
 }
 
@@ -61,9 +74,9 @@ function ScreeningSummary({ showtime, children }: { showtime: MovieShowtime; chi
   )
 }
 
-function SeatPicker({ showtimeId }: { showtimeId: string }) {
+function SeatPicker({ showtimeId, expiryRecovery }: { showtimeId: string; expiryRecovery?: ExpiryRecovery }) {
   const screening = useScreening(showtimeId)
-  const seats = useSeats(showtimeId)
+  const seats = useSeats(showtimeId, expiryRecovery)
   const session = useAuthSession()
   const storageKey = `cinex:hold:${session?.user.id ?? 'guest'}:${showtimeId}`
   const [attempt, setAttempt] = useState(() => loadHoldAttempt(storageKey))
@@ -236,13 +249,14 @@ function ActiveCountdown({ expiresAt, onElapsed }: { expiresAt: string; onElapse
   )
 }
 
-function HoldDetails({ hold, checking, refresh, release, releasing, releaseError }: {
+function HoldDetails({ hold, checking, refresh, release, releasing, releaseError, onExpiredReselect }: {
   hold: Reservation
   checking: boolean
   refresh: () => void
   release: () => void
   releasing: boolean
   releaseError: boolean
+  onExpiredReselect: (hold: Reservation) => void
 }) {
   const screening = useScreening(hold.showtimeId)
   const seats = useSeats(hold.showtimeId)
@@ -257,7 +271,13 @@ function HoldDetails({ hold, checking, refresh, release, releasing, releaseError
           {releasing ? 'Đang kiểm tra…' : 'Bỏ giữ ghế'}
         </button>
       )}
-      {canReselect && <Link className="home-button home-button-primary" href={seatPath(hold.showtimeId)}>Chọn lại ghế</Link>}
+      {canReselect && (
+        <Link
+          className="home-button home-button-primary"
+          href={seatPath(hold.showtimeId)}
+          onClick={status === 'EXPIRED' ? () => onExpiredReselect(hold) : undefined}
+        >Chọn lại ghế</Link>
+      )}
     </>
   )
 
@@ -280,7 +300,11 @@ function HoldDetails({ hold, checking, refresh, release, releasing, releaseError
   )
 }
 
-function SignedInHold({ id, session }: { id: string; session: NonNullable<ReturnType<typeof useAuthSession>> }) {
+function SignedInHold({ id, session, onExpiredReselect }: {
+  id: string
+  session: NonNullable<ReturnType<typeof useAuthSession>>
+  onExpiredReselect: (hold: Reservation) => void
+}) {
   const queryKey = ['reservation', session.user.id, id]
   const query = useQuery({
     queryKey,
@@ -333,16 +357,24 @@ function SignedInHold({ id, session }: { id: string; session: NonNullable<Return
       release={() => release.mutate()}
       releasing={release.isPending}
       releaseError={release.isError}
+      onExpiredReselect={onExpiredReselect}
     />
   )
 }
 
 function ReservationContent({ id, held }: { id: string; held: boolean }) {
   const session = useAuthSession()
+  const [expiryRecovery, setExpiryRecovery] = useState<ExpiryRecovery>()
   if (!movieIdIsValid(id)) {
     return <section className="seat-panel seat-notice"><h1>Không tìm thấy trang</h1><Link className="home-text-action" href="/movies">Danh sách phim</Link></section>
   }
-  if (!held) return <SeatPicker key={`${id}:${session?.user.id ?? 'guest'}`} showtimeId={id} />
+  if (!held) return (
+    <SeatPicker
+      key={`${id}:${session?.user.id ?? 'guest'}`}
+      showtimeId={id}
+      expiryRecovery={expiryRecovery?.showtimeId === id ? expiryRecovery : undefined}
+    />
+  )
   if (!session || session.user.role !== 'CUSTOMER') {
     return (
       <section className="seat-panel seat-notice">
@@ -352,7 +384,16 @@ function ReservationContent({ id, held }: { id: string; held: boolean }) {
       </section>
     )
   }
-  return <SignedInHold key={`${id}:${session.user.id}`} id={id} session={session} />
+  return (
+    <SignedInHold
+      key={`${id}:${session.user.id}`}
+      id={id}
+      session={session}
+      onExpiredReselect={({ showtimeId, seatIds }) => {
+        setExpiryRecovery({ showtimeId, seatIds, refreshUntil: Date.now() + expiryRefreshWindowMs })
+      }}
+    />
+  )
 }
 
 export function ReservationPage({ id, held }: { id: string; held: boolean }) {

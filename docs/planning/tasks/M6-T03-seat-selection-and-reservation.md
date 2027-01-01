@@ -18,4 +18,18 @@ VIP chairs carry a diamond marker in every state. Available VIP chairs have a di
 
 The hold opens at `/reservations/:id`. The client reads its current status, price, and expiry from the API. Customers can release an active hold or return to a refreshed seat map after release, expiry, or failure. The payment-pending view reads the reservation's status after the original hold deadline. Checkout and payment initiation are covered by M6-T04.
 
+When a customer chooses seats again from an expired hold, the seat map rechecks the API every two seconds for up to 30 seconds while any seats from that hold still appear held. The map stops polling once the API reports those seats are no longer held, even if other customers are holding seats.
+
 **Verification.** Web production build and lint passed. Chromium verified the production build with controlled API responses for showtime handoff, access after sign-in, keyboard selection, the ten-seat limit, replay after reload, server price and expiry, release, inventory conflict, and payment-pending recovery. The seat layout fit widths of 1440, 834, 390, and 320 pixels, with horizontal scrolling contained in the map. The API reservation-state unit suite passed 7 tests. The existing PostgreSQL integration suite passed 79 tests matching `atomic reservations|public showtimes` on a disposable database with all 13 migrations applied.
+
+### Live API verification
+
+Chromium ran the production web build against the CineX API, disposable PostgreSQL with all 13 migrations applied, and Redis. The API used a one-minute hold for this run.
+
+| Scenario | Observed result |
+| --- | --- |
+| Lost create response | After reload and sign-in, the browser replayed the original request and idempotency key. The API returned the same hold, price, and expiry. |
+| Two customers contend for seats | One request returned `201` and the other returned `409 SEAT_UNAVAILABLE`. The losing browser refreshed the map. Its uncontested seat remained selectable. |
+| Explicit release | Returning to the seat map made a fresh API request and the released seats were selectable. |
+| Expiry before the worker starts | The first map response still showed the expired hold's seat as `HELD`. After the BullMQ worker released it, the same page made it selectable without a reload and stopped polling. A different customer's seat stayed held. |
+| Responsive layout | The summary stacked below the map at 390 and 320 pixels. Horizontal scrolling stayed within the map. |
