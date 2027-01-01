@@ -140,6 +140,8 @@ Tasks
 - [M6-T06 — Admin catalogue and scheduling](tasks/M6-T06-admin-catalogue-and-scheduling.md)
 - [M6-T07 — Staff ticket admission](tasks/M6-T07-staff-ticket-admission.md)
 
+**M6-T02 progress.** Public movie discovery and showtime selection are implemented in `679bf15`, including the handoff to M6-T03 seat selection. The [task verification record](tasks/M6-T02-catalogue-and-showtimes.md#verification) records the browser checks with controlled API responses and the remaining Docker API title-search retest.
+
 **Exit.** The required customer, admin, and staff flows work against CineX APIs, with evidence for input validation, authorization errors, seat conflict and expiry recovery, distinct payment outcomes, and single-use admission. Customer flows are usable on desktop and mobile and use consistent VND amounts and cinema-local showtimes.
 
 ## M7 — Verified delivery
