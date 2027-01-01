@@ -4,6 +4,10 @@ export function useCurrentUser() {
   return useAuthStore((state) => state.session?.user)
 }
 
+export function useAuthSession() {
+  return useAuthStore((state) => state.session)
+}
+
 export function useLogoutError() {
   return useAuthStore((state) => state.logoutError)
 }

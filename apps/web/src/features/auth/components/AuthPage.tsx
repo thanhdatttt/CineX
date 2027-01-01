@@ -14,10 +14,12 @@ const pageTitles = {
 
 export function AuthPage({
   mode,
+  returnTo,
   onRegistered,
   onSignedIn,
 }: {
   mode: keyof typeof pageTitles
+  returnTo?: string
   onRegistered: () => void
   onSignedIn: (role: User['role']) => void
 }) {
@@ -63,7 +65,7 @@ export function AuthPage({
       <AuthForm key={mode} register={isRegister} initialEmail={registeredEmail} onSubmit={submit} />
       <p className="account-switch">
         {isRegister ? 'Đã có tài khoản?' : 'Bạn chưa có tài khoản?'}{' '}
-        <Link href={isRegister ? '/login' : '/register'}>{isRegister ? 'Đăng nhập' : 'Đăng ký'}</Link>
+        <Link href={(isRegister ? '/login' : '/register') + (returnTo ? `?${new URLSearchParams({ returnTo })}` : '')}>{isRegister ? 'Đăng nhập' : 'Đăng ký'}</Link>
       </p>
     </>
   )

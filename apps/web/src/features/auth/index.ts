@@ -1,5 +1,5 @@
 export { AccountPage } from './components/AccountPage'
 export { AuthPage } from './components/AuthPage'
-export { useCurrentUser, useLogoutError, useSignOut } from './hooks/use-auth-session'
+export { useAuthSession, useCurrentUser, useLogoutError, useSignOut } from './hooks/use-auth-session'
 export { useSessionRefresh } from './hooks/use-session-refresh'
 export type { User } from './api/auth-api'

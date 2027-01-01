@@ -289,7 +289,6 @@
 
 .home-section,
 .home-movie,
-.home-listing-search input,
 .home-page:focus {
   scroll-margin-top: 5.5rem;
 }
@@ -489,22 +488,8 @@
 .home-info p { margin-block-start: .5rem; color: var(--muted); font: var(--type-body-md); }
 .home-info .home-text-action { margin-block-start: .375rem; }
 
-.home-listing { display: grid; gap: 1.25rem; }
-.home-listing-search { display: grid; gap: .5rem; width: min(100%, 36rem); }
-.home-listing-search label { font: var(--type-label-lg); }
-.home-listing-search > div,
 .home-listing-filters,
 .home-listing-pagination { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
-.home-listing-search input[type='search'] {
-  flex: 1 1 12rem;
-  min-width: 0;
-  min-height: 2.75rem;
-  padding-inline: .875rem;
-  border: 1px solid var(--input-border);
-  border-radius: .625rem;
-  background: var(--panel);
-  color: var(--text);
-}
 .home-listing-filters [aria-current='page'] {
   border-color: var(--secondary);
   background: var(--primary-container);

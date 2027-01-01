@@ -1,10 +1,14 @@
 import { useEffect } from 'react'
 import { AccountPage, AuthPage, useCurrentUser, useLogoutError, useSessionRefresh } from '../features/auth'
 import { HomeHeader } from '../features/home/HomeHeader'
-import { HomeFooter, HomePage, MovieListingPage } from '../features/home/HomePage'
+import { HomeFooter, HomePage } from '../features/home/HomePage'
+import { MovieDetailPage } from '../features/movies/MovieDetailPage'
+import { MovieListingPage } from '../features/movies/MovieListingPage'
+import { movieIdIsValid } from '../features/home/home-api'
+import { ReservationPage } from '../features/reservations/ReservationPage'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { SiteLayout } from '../layouts/SiteLayout'
-import { usePath } from '../shared/hooks/use-path'
+import { usePath, useSearch } from '../shared/hooks/use-path'
 import { navigate } from '../shared/lib/navigation'
 import { Link } from '../shared/ui/Link'
 import { SiteHeader } from './SiteHeader'
@@ -20,9 +24,22 @@ function authMode(path: string, needsSignIn: boolean) {
   if (path === '/login' || needsSignIn) return 'login'
 }
 
+function reservationRoute(path: string) {
+  const seats = /^\/showtimes\/([^/]+)\/seats$/.exec(path)
+  if (seats) return { id: seats[1], held: false }
+  const hold = /^\/reservations\/([^/]+)$/.exec(path)
+  if (hold) return { id: hold[1], held: true }
+}
+
 function App() {
   const path = usePath()
+  const search = useSearch()
   const isHome = path === '/'
+  const movieId = /^\/movies\/([^/]+)\/?$/.exec(path)?.[1]
+  const reservation = reservationRoute(path)
+  const candidate = new URLSearchParams(search).get('returnTo')
+  const returnRoute = candidate && reservationRoute(candidate)
+  const returnTo = returnRoute && movieIdIsValid(returnRoute.id) ? candidate ?? undefined : undefined
   const user = useCurrentUser()
   const logoutError = useLogoutError()
   const rolePage = path === '/admin' || path === '/staff' ? rolePages[path] : undefined
@@ -34,8 +51,8 @@ function App() {
 
   useEffect(() => {
     if (needsSignIn) redirectToLogin()
-    else if (user && entryMode) navigate(accountPath(user.role), true)
-  }, [needsSignIn, user, entryMode])
+    else if (user && entryMode) navigate((user.role === 'CUSTOMER' && returnTo) || accountPath(user.role), true)
+  }, [needsSignIn, user, entryMode, returnTo])
 
   let page = (
     <section className="account-panel" aria-labelledby="page-title">
@@ -49,17 +66,19 @@ function App() {
       <AuthLayout>
         <AuthPage
           mode={entryMode}
-          onRegistered={redirectToLogin}
-          onSignedIn={(role) => navigate(accountPath(role), true)}
+          returnTo={returnTo}
+          onRegistered={() => navigate(returnTo ? `/login?${new URLSearchParams({ returnTo })}` : '/login', true)}
+          onSignedIn={(role) => navigate((role === 'CUSTOMER' && returnTo) || accountPath(role), true)}
         />
       </AuthLayout>
     )
   }
 
-  if (isHome || path === '/movies') {
+  if (isHome || path === '/movies' || movieId || reservation) {
     return (
       <SiteLayout path={path} header={<HomeHeader />} footer={<HomeFooter />} pageClassName="home-page">
-        {isHome ? <HomePage /> : <MovieListingPage />}
+        {isHome ? <HomePage /> : movieId ? <MovieDetailPage movieId={movieId} />
+          : reservation ? <ReservationPage {...reservation} /> : <MovieListingPage />}
       </SiteLayout>
     )
   }
